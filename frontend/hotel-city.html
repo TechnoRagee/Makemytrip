@@ -1,0 +1,2306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hotels in India - Verified Stays & Directory | Maps of India</title>
+  <link rel="icon" type="image/png" href="/assets/M%2050%20x%2050.png">
+  <link rel="shortcut icon" type="image/png" href="/assets/M%2050%20x%2050.png">
+  <link rel="apple-touch-icon" href="/assets/M%2050%20x%2050.png">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Core Stylesheets -->
+  <link rel="stylesheet" href="/css/style.css?v=20261015_rev19">
+  <link rel="stylesheet" href="/css/hotels.css?v=20261118_v1">
+
+  <!-- Leaflet CSS & MarkerCluster CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="stylesheet" href="/css/MarkerCluster.css">
+  <link rel="stylesheet" href="/css/MarkerCluster.Default.css">
+
+  <style>
+    /* Maps of India Modern Marker Cluster Styling */
+    .marker-cluster-small {
+      background-color: rgba(2, 132, 199, 0.25) !important;
+    }
+    .marker-cluster-small div {
+      background-color: #0284c7 !important;
+      color: #ffffff !important;
+      font-weight: 800 !important;
+      font-family: inherit !important;
+      font-size: 12px !important;
+    }
+    .marker-cluster-medium {
+      background-color: rgba(3, 105, 161, 0.3) !important;
+    }
+    .marker-cluster-medium div {
+      background-color: #0369a1 !important;
+      color: #ffffff !important;
+      font-weight: 800 !important;
+      font-family: inherit !important;
+      font-size: 12px !important;
+    }
+    .marker-cluster-large {
+      background-color: rgba(7, 89, 133, 0.35) !important;
+    }
+    .marker-cluster-large div {
+      background-color: #075985 !important;
+      color: #ffffff !important;
+      font-weight: 800 !important;
+      font-family: inherit !important;
+      font-size: 13px !important;
+    }
+    /* ================= CITY PAGE STYLING ================= */
+    .city-page-wrapper {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 16px 20px 80px;
+    }
+
+    /* Modern Light Hero Card */
+    .city-hero-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 28px 32px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+      position: relative;
+      overflow: hidden;
+    }
+    .city-hero-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: linear-gradient(90deg, #0284c7 0%, #38bdf8 50%, #0ea5e9 100%);
+    }
+
+    .city-kicker-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #0284c7;
+      background: #e0f2fe;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      margin-bottom: 12px;
+    }
+
+    .city-hero-title {
+      font-size: 30px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0 0 10px;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+
+    .city-hero-subtitle {
+      font-size: 14px;
+      color: #64748b;
+      max-width: 880px;
+      margin: 0 0 18px;
+      line-height: 1.6;
+    }
+
+    .city-quick-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      border-top: 1px solid #f1f5f9;
+      padding-top: 16px;
+    }
+    .stat-chip {
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 5px 12px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Layout Grid */
+    .city-layout-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 28px;
+      align-items: start;
+    }
+
+    /* Filter Pills Bar */
+    .filter-pills-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+      background: #ffffff;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    }
+    .cat-pill {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .cat-pill:hover {
+      border-color: #0284c7;
+      color: #0284c7;
+      background: #f0f9ff;
+    }
+    .cat-pill.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #0284c7;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+    }
+    .cat-pill .count-badge {
+      background: #e2e8f0;
+      color: #334155;
+      padding: 1px 7px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .cat-pill.active .count-badge {
+      background: rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+    }
+
+    /* Navbar Stacking Fix - Always on top of Leaflet layers & controls */
+    .navbar {
+      position: sticky !important;
+      top: 0 !important;
+      z-index: 99999 !important;
+      background: #ffffff !important;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06) !important;
+    }
+
+    /* Map Card */
+    .map-wrapper-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      overflow: hidden;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+      position: relative;
+      z-index: 5;
+    }
+    .map-header {
+      padding: 12px 18px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .map-header h3 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .map-controls-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .badge-pins {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0284c7;
+      background: #e0f2fe;
+      padding: 2px 8px;
+      border-radius: 9999px;
+    }
+    .btn-toggle-map {
+      font-size: 11px;
+      font-weight: 700;
+      color: #475569;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      padding: 3px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-toggle-map:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    #cityHotelsMap {
+      width: 100%;
+      height: 390px;
+      background: #f1f5f9;
+      transition: height 0.3s ease;
+    }
+
+    /* Map Location Search Bar */
+    .map-search-bar-wrap {
+      padding: 10px 18px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      position: relative;
+    }
+    .map-search-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 5px 8px 5px 12px;
+      transition: all 0.2s ease;
+    }
+    .map-search-box:focus-within {
+      border-color: #dc2626;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+    }
+    .map-search-icon {
+      width: 16px;
+      height: 16px;
+      color: #94a3b8;
+      flex-shrink: 0;
+    }
+    #mapLocationSearchInput {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 13.5px;
+      color: #1e293b;
+      font-family: inherit;
+      background: transparent;
+    }
+    .btn-map-search-submit {
+      padding: 6px 14px;
+      background: #dc2626;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-map-search-submit:hover {
+      background: #b91c1c;
+    }
+    .map-autocomplete-drop {
+      position: absolute;
+      top: 100%;
+      left: 18px;
+      right: 18px;
+      z-index: 1000;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.12);
+      max-height: 280px;
+      overflow-y: auto;
+      margin-top: 4px;
+    }
+    .map-ac-item {
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .map-ac-item:last-child {
+      border-bottom: none;
+    }
+    .map-ac-item:hover {
+      background: #fef2f2;
+    }
+    .map-ac-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: #0f172a;
+    }
+    .map-ac-sub {
+      font-size: 11px;
+      color: #64748b;
+    }
+    .map-ac-badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: #dc2626;
+      background: #fee2e2;
+      padding: 2px 8px;
+      border-radius: 9999px;
+    }
+
+    /* Leaflet Zoom Control Reset */
+    .leaflet-control-zoom {
+      border: 1px solid #cbd5e1 !important;
+      border-radius: 8px !important;
+      overflow: hidden !important;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1) !important;
+    }
+    .leaflet-control-zoom a {
+      width: 32px !important;
+      height: 32px !important;
+      line-height: 32px !important;
+      font-size: 16px !important;
+      font-weight: 700 !important;
+      color: #1e293b !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      background: #ffffff !important;
+      text-decoration: none !important;
+      border-bottom: 1px solid #f1f5f9 !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background: #f8fafc !important;
+      color: #0284c7 !important;
+    }
+
+    /* Hotel Result Cards */
+    .city-hotel-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 22px 26px;
+      margin-bottom: 18px;
+      transition: all 0.2s ease;
+      display: grid;
+      grid-template-columns: 1fr 220px;
+      gap: 20px;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    }
+    .city-hotel-card:hover {
+      border-color: #38bdf8;
+      box-shadow: 0 8px 24px rgba(2, 132, 199, 0.09);
+      transform: translateY(-2px);
+    }
+    .card-top-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .hotel-title-text {
+      font-size: 18px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0;
+      line-height: 1.3;
+    }
+    .category-badge-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: #eff6ff;
+      color: #0284c7;
+      border: 1px solid #bfdbfe;
+      text-transform: capitalize;
+    }
+    .area-badge-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #f8fafc;
+      color: #475569;
+      border: 1px solid #e2e8f0;
+    }
+    .rating-gold-badge {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fde68a;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .hotel-address-line {
+      font-size: 13px;
+      color: #475569;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      line-height: 1.45;
+    }
+    .hotel-features-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .feature-chip {
+      font-size: 11px;
+      font-weight: 600;
+      color: #475569;
+      background: #f1f5f9;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+    .feature-chip.amenity {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+    }
+    .operational-details-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .op-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .card-contact-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .contact-link-item {
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 12px;
+      border-radius: 6px;
+      transition: all 0.15s ease;
+    }
+    .contact-link-item.phone-btn {
+      color: #0284c7;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+    }
+    .contact-link-item.phone-btn:hover {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #0284c7;
+    }
+    .contact-link-item.maps-url-btn {
+      color: #15803d;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      font-weight: 700;
+    }
+    .contact-link-item.maps-url-btn:hover {
+      background: #15803d;
+      color: #ffffff;
+      border-color: #15803d;
+    }
+    .contact-link-item.pin-btn {
+      color: #475569;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      cursor: pointer;
+    }
+    .contact-link-item.pin-btn:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    /* Right Action Block */
+    .card-pricing-block {
+      text-align: right;
+      padding-left: 18px;
+      border-left: 1px solid #f1f5f9;
+    }
+    .price-tariff-val {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0284c7;
+      letter-spacing: -0.01em;
+      margin-bottom: 2px;
+    }
+    .price-tariff-sub {
+      font-size: 11px;
+      color: #64748b;
+      margin-bottom: 12px;
+    }
+    .btn-book-action {
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      width: 100%;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25);
+      display: inline-block;
+      text-align: center;
+      text-decoration: none;
+      box-sizing: border-box;
+    }
+    .btn-book-action:hover {
+      background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px rgba(2, 132, 199, 0.35);
+      color: #ffffff;
+    }
+    .btn-book-action.maps-action-primary {
+      background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+      box-shadow: 0 4px 10px rgba(22, 163, 74, 0.25);
+    }
+    .btn-book-action.maps-action-primary:hover {
+      background: linear-gradient(135deg, #15803d 0%, #166534 100%);
+    }
+
+    /* Right Sidebar Widgets */
+    .sidebar-widget {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    }
+    .sidebar-widget-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-bottom: 1px solid #f1f5f9;
+      padding-bottom: 10px;
+    }
+    .sidebar-widget-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0;
+    }
+    .sidebar-widget-link {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0284c7;
+      text-decoration: none;
+    }
+    .sidebar-widget-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Curated State Travel Guide Panel inside City/UT Sidebar */
+    .lp-city-banner {
+      background: linear-gradient(135deg, #0072c6 0%, #0369a1 100%);
+      color: #ffffff;
+      padding: 12px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .lp-section-block {
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .lp-section-block:last-child {
+      border-bottom: none;
+    }
+    .lp-section-head {
+      background: #f0f7fd;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #0369a1;
+      border-bottom: 1px solid #e0f2fe;
+    }
+    .lp-section-head a {
+      color: #0369a1;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .lp-section-head a:hover {
+      color: #0f172a;
+      text-decoration: underline;
+    }
+    .lp-links-list {
+      list-style: none;
+      margin: 0;
+      padding: 5px 14px;
+    }
+    .lp-links-list li {
+      border-bottom: 1px dashed #f1f5f9;
+    }
+    .lp-links-list li:last-child {
+      border-bottom: none;
+    }
+    .lp-links-list a {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 5px 0;
+      font-size: 12px;
+      font-weight: 500;
+      color: #334155;
+      text-decoration: none;
+      line-height: 1.35;
+    }
+    .lp-links-list a:hover {
+      color: #0284c7;
+      padding-left: 3px;
+    }
+    .lp-links-list .lp-arrow {
+      color: #0284c7;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .lp-more-wrap {
+      padding: 3px 14px 8px;
+      text-align: right;
+    }
+    .lp-more-wrap a {
+      font-size: 11px;
+      font-weight: 700;
+      color: #dc2626;
+      text-decoration: none;
+    }
+    .sibling-city-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .sibling-city-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid #f8fafc;
+      font-size: 13px;
+    }
+    .sibling-city-item:last-child {
+      border-bottom: none;
+    }
+    .sibling-city-link {
+      color: #334155;
+      text-decoration: none;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: color 0.15s ease;
+    }
+    .sibling-city-link:hover {
+      color: #0284c7;
+    }
+    .sibling-city-badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748b;
+      background: #f1f5f9;
+      padding: 2px 8px;
+      border-radius: 9999px;
+    }
+
+    @media (max-width: 992px) {
+      .city-layout-grid {
+        grid-template-columns: 1fr;
+      }
+      .city-hotel-card {
+        grid-template-columns: 1fr;
+      }
+      .card-pricing-block {
+        border-left: none;
+        border-top: 1px solid #f1f5f9;
+        padding-left: 0;
+        padding-top: 14px;
+        text-align: left;
+      }
+      .btn-book-action {
+        width: auto;
+        display: inline-block;
+      }
+    }
+
+    /* Property Detail Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 100000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-dialog {
+      background: #ffffff;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+      overflow: hidden;
+      animation: modalFadeIn 0.2s ease;
+    }
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-header {
+      padding: 18px 22px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      background: #f8fafc;
+    }
+    .modal-category-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      color: #dc2626;
+      background: #fee2e2;
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+    }
+    .modal-hotel-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0;
+      line-height: 1.3;
+    }
+    .modal-close-btn {
+      background: none;
+      border: none;
+      font-size: 26px;
+      line-height: 1;
+      color: #94a3b8;
+      cursor: pointer;
+      padding: 0 4px;
+      border-radius: 6px;
+      transition: color 0.15s;
+    }
+    .modal-close-btn:hover {
+      color: #0f172a;
+    }
+    .modal-body {
+      padding: 20px 22px;
+      max-height: 65vh;
+      overflow-y: auto;
+      font-size: 13.5px;
+      color: #334155;
+    }
+    .modal-info-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+      align-items: flex-start;
+    }
+    .modal-info-row svg {
+      width: 16px;
+      height: 16px;
+      color: #64748b;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .modal-amenities-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .modal-amenity-chip {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #065f46;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .modal-footer {
+      padding: 14px 22px;
+      border-top: 1px solid #e2e8f0;
+      background: #f8fafc;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .btn-modal-secondary {
+      padding: 8px 16px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      color: #475569;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-modal-primary {
+      padding: 8px 16px;
+      background: #dc2626;
+      border: none;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      color: #ffffff;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+    }
+    .btn-modal-primary:hover {
+      background: #b91c1c;
+    }
+
+    /* ================= HOTELS PAGINATION ================= */
+    .hotels-pagination-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 24px;
+      margin-bottom: 30px;
+      padding: 16px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    }
+    .page-btn {
+      min-width: 38px;
+      height: 38px;
+      padding: 0 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: #ffffff;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .page-btn:hover:not(:disabled) {
+      background: #f0f9ff;
+      border-color: #7dd3fc;
+      color: #0284c7;
+    }
+    .page-btn.active {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);
+      cursor: default;
+    }
+    .page-btn:disabled {
+      background: #f8fafc;
+      border-color: #f1f5f9;
+      color: #cbd5e1;
+      cursor: not-allowed;
+    }
+    .page-ellipsis {
+      padding: 0 6px;
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .page-status-badge {
+      font-size: 12.5px;
+      color: #64748b;
+      font-weight: 600;
+      margin-left: 10px;
+      padding: 4px 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+    }
+    @media (max-width: 640px) {
+      .hotels-listing-header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .hotels-pagination-bar {
+        gap: 6px;
+        padding: 12px 8px;
+      }
+      .page-btn {
+        min-width: 34px;
+        height: 34px;
+        padding: 0 8px;
+        font-size: 12px;
+      }
+      .page-status-badge {
+        width: 100%;
+        text-align: center;
+        margin-left: 0;
+        margin-top: 6px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= UNIFIED MAPS OF INDIA NAVBAR ================= -->
+  <header class="navbar">
+    <div class="nav-container">
+      
+      <!-- Brand Logo -->
+      <a href="/flight-schedule/" class="brand" title="Maps of India">
+        <img src="/assets/Logo.png" alt="Maps of India" class="brand-logo-img" onerror="this.onerror=null;this.src='/logo.png'">
+      </a>
+
+      <!-- Navigation Links -->
+      <nav class="nav-links">
+        <a href="/flight-schedule/" class="nav-link">Flight Schedules</a>
+        <a href="/railway-timetable/" class="nav-link">Railway Timetable</a>
+        <a href="/buses.html" class="nav-link">Intercity Buses</a>
+        <a href="/hotels.html" class="nav-link active-pill">Hotels</a>
+        <a href="/city-buses.html" class="nav-link">City Buses</a>
+      </nav>
+
+      <!-- Navigation Right Controls -->
+      <div class="nav-right"></div>
+
+    </div>
+  </header>
+
+  <!-- ================= MAIN CONTENT WRAPPER ================= -->
+  <main class="city-page-wrapper">
+
+    <!-- Breadcrumb Trail -->
+    <nav class="hotels-breadcrumb" aria-label="Breadcrumb" id="breadcrumbTrail">
+      <a href="/">Home</a>
+      <span class="sep">/</span>
+      <a href="/hotels.html">Hotels</a>
+      <span class="sep">/</span>
+      <a href="#" id="bcStateLink">State</a>
+      <span class="sep">/</span>
+      <span class="current" id="bcCityText">City Hotels</span>
+    </nav>
+
+    <!-- Modern City Hero Card -->
+    <section class="city-hero-card">
+      <div class="city-kicker-badge">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span id="heroStateKicker">Official City Hotel Directory</span>
+      </div>
+      <h1 class="city-hero-title" id="heroCityTitle">Hotels in Loading...</h1>
+      <p class="city-hero-subtitle" id="heroCitySubtitle">
+        Complete directory of verified hotels, resorts, guest houses, and stays. Verified contact telephone numbers, Google Maps navigation links, addresses, and interactive GPS locations below.
+      </p>
+      <div class="city-quick-stats">
+        <span class="stat-chip" id="chipTotalStays">🏢 Verified Stays</span>
+        <span class="stat-chip" id="chipMapLocations">📍 GPS Map Pins</span>
+        <span class="stat-chip">⭐ Star Rated &amp; Budget Accommodations</span>
+        <span class="stat-chip">📞 Direct Phone &amp; Official Booking Links</span>
+      </div>
+    </section>
+
+    <!-- Main Grid Content -->
+    <div class="city-layout-grid">
+
+      <!-- Left Column: Filters + Map + Hotel Stays -->
+      <div class="city-main-col">
+
+        <!-- Dynamic Category Filter Pills -->
+        <div class="filter-pills-bar" id="categoryPillsBar">
+          <button type="button" class="cat-pill active">Loading categories...</button>
+        </div>
+
+        <!-- Interactive Leaflet Map -->
+        <div class="map-wrapper-card" id="mapCardContainer">
+          <div class="map-header">
+            <h3>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+              <span>Interactive City Map &amp; Hotel Locations</span>
+            </h3>
+            <div class="map-controls-row">
+              <span class="badge-pins" id="mapPinCount" style="color: #dc2626; background: #fee2e2;">Plotting stays...</span>
+              <button type="button" class="btn-toggle-map" id="btnResetView" onclick="resetCityMapView()" title="Fit full city outline" style="margin-right: 6px;">⟲ Full City Outline</button>
+              <button type="button" class="btn-toggle-map" id="btnToggleMap" onclick="toggleMapVisibility()">Hide Map ▴</button>
+            </div>
+          </div>
+
+          <!-- Location Search Bar for Map -->
+          <div class="map-search-bar-wrap">
+            <div class="map-search-box">
+              <svg class="map-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="mapLocationSearchInput" placeholder="Type destination to view outline (e.g. Delhi, Goa, Jaipur, Agra, Mumbai)..." autocomplete="off">
+              <button type="button" id="btnMapLocationSearch" class="btn-map-search-submit">Search</button>
+            </div>
+            <div id="mapSearchAutocompleteDropdown" class="map-autocomplete-drop" style="display: none;"></div>
+          </div>
+
+          <div id="cityHotelsMap"></div>
+        </div>
+
+        <!-- Hotel Listing Cards -->
+        <div id="hotelsListContainer">
+          <div style="padding: 40px; text-align: center; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; color: #64748b;">
+            <p style="margin: 0; font-size: 14px;">Loading verified properties...</p>
+          </div>
+        </div>
+
+        <!-- Pagination Controls Bottom Bar -->
+        <div id="hotelsPaginationContainer" class="hotels-pagination-bar" style="display: none;"></div>
+
+      </div>
+
+      <!-- Right Column: Sidebar Widgets -->
+      <aside class="city-sidebar-col">
+
+        <!-- Sibling Destinations Widget -->
+        <div class="sidebar-widget">
+          <div class="sidebar-widget-header">
+            <h4 class="sidebar-widget-title" id="sideStateWidgetTitle">Explore <span id="sideStateName">State</span></h4>
+            <a href="#" id="sideStateLink" class="sidebar-widget-link">View Hub &rsaquo;</a>
+          </div>
+          <ul class="sibling-city-list" id="siblingCitiesList">
+            <li style="color: #94a3b8; font-size: 12px; padding: 10px 0;">Loading destinations...</li>
+          </ul>
+        </div>
+
+        <!-- Partner / List Property Widget -->
+        <div class="sidebar-widget" style="background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%); border-color: #a7f3d0;">
+          <h4 class="sidebar-widget-title" style="color: #065f46; margin-bottom: 8px;">List Your Hotel / Resort</h4>
+          <p style="font-size: 13px; color: #047857; margin: 0 0 14px; line-height: 1.5;">
+            Are you a hotelier or resort manager in this destination? List your property directly in Maps of India's official directory.
+          </p>
+          <a href="mailto:partner@mapsofindia.com?subject=Hotel%20Listing%20Inquiry" class="btn-book-action" style="background: #059669; text-align: center; text-decoration: none; display: block; box-shadow: 0 4px 10px rgba(5, 150, 105, 0.25);">
+            Partner With Us &rarr;
+          </a>
+        </div>
+
+        <!-- Transit Shortcuts Widget -->
+        <div class="sidebar-widget">
+          <div class="sidebar-widget-header">
+            <h4 class="sidebar-widget-title">Travel &amp; Mobility Hub</h4>
+          </div>
+          <ul class="sibling-city-list">
+            <li class="sibling-city-item">
+              <a href="/flight-schedule/" class="sibling-city-link">✈ Flight Schedules &amp; Routes</a>
+            </li>
+            <li class="sibling-city-item">
+              <a href="/railway-timetable/" class="sibling-city-link">🚆 Railway Timetable &amp; Trains</a>
+            </li>
+            <li class="sibling-city-item">
+              <a href="/buses.html" class="sibling-city-link">🚌 Intercity Bus Tickets</a>
+            </li>
+            <li class="sibling-city-item">
+              <a href="/city-buses.html" class="sibling-city-link">🚍 Metropolitan City Buses</a>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Curated State Travel & Guide Panel (from left-panels) -->
+        <div class="sidebar-widget" id="cityStateLeftPanelWidget" style="display: none; padding: 0; overflow: hidden;">
+          <div class="lp-city-banner">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span id="cityLpBannerTitle">State Travel Guide</span>
+          </div>
+          <div id="cityLeftPanelBody"></div>
+        </div>
+
+      </aside>
+
+    </div>
+
+    <!-- ================= PROPERTY DETAIL MODAL ================= -->
+    <div class="modal-backdrop" id="hotelDetailModal" style="display: none;">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <div>
+            <span class="modal-category-badge" id="modalHotelCategory">Hotel</span>
+            <h2 class="modal-hotel-title" id="modalHotelName">Property Name</h2>
+          </div>
+          <button type="button" class="modal-close-btn" onclick="closeHotelModal()">&times;</button>
+        </div>
+        <div class="modal-body" id="modalHotelBody"></div>
+        <div class="modal-footer" id="modalHotelFooter">
+          <button type="button" class="btn-modal-secondary" onclick="closeHotelModal()">Close</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ================= STANDARDIZED 7-COLUMN MAPS OF INDIA FOOTER ================= -->
+  <footer class="footer">
+    <!-- Link columns -->
+    <nav class="panel cols" aria-label="Site map">
+      <div class="col">
+        <a href="https://www.mapsofindia.com/india/">
+          <h3>About India</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/maps/india/national-flag.htm">Flag of India</a></li>
+          <li><a href="https://www.mapsofindia.com/india/india-facts.html">Facts about India</a></li>
+          <li><a href="https://www.mapsofindia.com/geography/">Geography of India</a></li>
+          <li><a href="https://www.mapsofindia.com/history/">History of India</a></li>
+          <li><a href="https://www.mapsofindia.com/economy/">Economy of India</a></li>
+          <li><a href="https://www.mapsofindia.com/culture/">Culture of India</a></li>
+          <li><a href="https://www.mapsofindia.com/census/">India Census Maps</a></li>
+          <li><a href="https://www.mapsofindia.com/who-is-who/">Who is Who</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/google-map.html">Google Map India</a></li>
+        </ul>
+      </div>
+
+      <div class="col">
+        <a href="https://www.mapsofindia.com/infrastructure/">
+          <h3>Transport in India</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/roads/">Road Map of India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/national-highway.htm">National Highways in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/india-railway-map.htm">Indian Railways</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/metro-maps.html">Metro Maps</a></li>
+          <li><a href="https://www.mapsofindia.com/air-network/">Air Network in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/airportmaps.htm">Airports in India</a></li>
+          <li><a href="https://www.mapsofindia.com/water/">Ports in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/konkanrailway.html">Konkan Railway</a></li>
+        </ul>
+      </div>
+
+      <div class="col">
+        <a href="https://www.mapsofindia.com/states/">
+          <h3>India States &amp; UTs</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/andhra-pradesh/">Andhra Pradesh</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/gujarat/">Gujarat</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/goa/">Goa</a></li>
+          <li><a href="https://www.mapsofindia.com/punjab/">Punjab</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/kerala/">Kerala</a></li>
+          <li><a href="https://www.mapsofindia.com/west-bengal/">West Bengal</a></li>
+          <li><a href="https://www.mapsofindia.com/madhya-pradesh/">Madhya Pradesh</a></li>
+          <li><a href="https://www.mapsofindia.com/uttarakhand/">Uttarakhand</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/telangana/">Telangana</a></li>
+        </ul>
+      </div>
+
+      <div class="col">
+        <a href="https://www.mapsofindia.com/maps/cities/">
+          <h3>Cities Of India</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/top-ten-cities-of-india/">Top Ten Cities in India</a></li>
+          <li><a href="https://www.mapsofindia.com/agra/">Agra</a></li>
+          <li><a href="https://www.mapsofindia.com/hyderabad/">Hyderabad</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/maharashtra/pune.htm">Pune</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/rajasthan/jaipurcity.htm">Jaipur</a></li>
+          <li><a href="https://www.mapsofindia.com/chandigarh/">Chandigarh</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/uttarpradesh/kanpur.htm">Kanpur</a></li>
+          <li><a href="https://www.mapsofindia.com/amritsar/">Amritsar</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/kerala/kochi.htm">Kochi</a></li>
+        </ul>
+      </div>
+
+      <div class="col">
+        <a href="https://www.mapsofindia.com/tourism/">
+          <h3>Travel to India</h3>
+        </a>
+        <ul>
+          <li><a href="/hotels.html">Hotels in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/tourist-centers.htm">Tourist Places in India</a></li>
+          <li><a href="https://www.mapsofindia.com/tourism/">India Tour</a></li>
+          <li><a href="https://www.mapsofindia.com/agra/taj-mahal.html">Taj Mahal India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/religious-places.htm">Religious Places</a></li>
+          <li><a href="https://www.mapsofindia.com/hill-stations-india/">Hill Stations in India</a></li>
+          <li><a href="https://www.mapsofindia.com/tourism/beaches-in-india.html">Beaches in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/wildlife/">Wildlife Sanctuaries</a></li>
+          <li><a href="https://www.mapsofindia.com/my-india/travel/top-10-monuments-of-india">Monuments of India</a></li>
+        </ul>
+      </div>
+
+      <div class="col">
+        <a href="https://www.mapsofindia.com/productprofile.htm">
+          <h3>Product &amp; Services</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/custom-maps/">Custom Mapping</a></li>
+          <li><a href="https://www.mapsofindia.com/gis/">GIS Services</a></li>
+          <li><a href="https://www.mapsofindia.com/on-this-day/">On this Day in History</a></li>
+          <li><a href="https://www.mapsofindia.com/events/">Current Events</a></li>
+          <li><a href="https://www.mapsofindia.com/events/">India Events</a></li>
+          <li><a href="https://www.mapsofindia.com/my-india/">My India</a></li>
+          <li><a href="https://www.mapsofindia.com/games/">Map Games</a></li>
+          <li><a href="https://www.mapsofindia.com/ikaailand/">Ikaai Land</a></li>
+          <li><a href="https://www.mapsofindia.com/games/iknowmyindia.html">I Know My India Game</a></li>
+        </ul>
+      </div>
+
+      <div class="col">
+        <a href="https://www.mapsofindia.com/world-map/">
+          <h3>World Map</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/world-map/latitude-longitude.html">World Lat Long Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/physical.html">World Physical Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/continents.html">Continents Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/blank.html">Blank World Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/large.html">World Map Image</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/hindi/">World Map in Hindi</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/countries-capitals.html">Countries and Capitals of the World</a></li>
+          <li><a href="https://www.mapsofindia.com/neighbouring-countries-maps/location-map-of-nepal.html">Where is Nepal</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <!-- Utilities -->
+    <section class="panel utils" aria-labelledby="utils-title">
+      <a href="https://www.mapsofindia.com/utilities/">
+        <h4 id="utils-title">India Utilities:</h4>
+      </a>
+      <ul>
+        <li><a href="https://www.mapsofindia.com/distance/">Distance Calculator India</a></li>
+        <li><a href="https://www.mapsofindia.com/pincode/">Pin Code</a></li>
+        <li><a href="/flight-schedule/">Flight Schedule</a></li>
+        <li><a href="https://www.mapsofindia.com/ifsccode/">IFSC Code</a></li>
+        <li><a href="https://www.mapsofindia.com/railway-timetable/">Railway Time Table</a></li>
+        <li><a href="https://www.mapsofindia.com/driving-directions-maps/">Driving Direction Maps</a></li>
+        <li><a href="https://www.mapsofindia.com/maps/pocketmaps/">Road Maps</a></li>
+        <li><a href="https://www.mapsofindia.com/delhi/information/mcd-circle-rates.html">MCD Delhi Circle Rate</a></li>
+        <li><a href="https://www.mapsofindia.com/std/">STD Search</a></li>
+        <li><a href="https://www.mapsofindia.com/bus-schedule/">Bus Schedule</a></li>
+        <li><a href="https://www.mapsofindia.com/census/">India census</a></li>
+        <li><a href="https://www.mapsofindia.com/cricket/">Live Cricket Score</a></li>
+        <li><a href="https://www.mapsofindia.com/international-flight-schedule/">International Flights Schedule</a></li>
+      </ul>
+    </section>
+
+    <!-- Bottom links -->
+    <div class="bottom">
+      <ul>
+        <li><a href="https://www.mapsofindia.com/testimonials.html">Testimonials</a></li>
+        <li><a href="https://www.mapsofindia.com/sponsors/index.html">Sponsors Directory</a></li>
+        <li><a href="https://www.mapsofindia.com/disclaim.htm">Disclaimer</a></li>
+        <li><a href="https://www.mapsofindia.com/faq.html">FAQs</a></li>
+        <li><a href="https://www.mapsofindia.com/affiliatenetwork.htm">Our Affiliates</a></li>
+        <li><a href="https://www.mapsofindia.com/suggestamap.htm">Suggest a Map</a></li>
+        <li><a href="https://www.mapsofindia.com/become-our-sponsor.html">Become Our Sponsor</a></li>
+        <li><a href="https://www.mapsofindia.com/copyright/index.html">Copyright &amp; Terms of Use</a></li>
+        <li><a href="https://www.mapsofindia.com/privacy-policy/index.html">Privacy Policy</a></li>
+        <li><a href="https://www.mapsofindia.com/aboutus.html">About Us</a></li>
+        <li><a href="https://www.mapsofindia.com/aboutus.html#contact">Contact Us</a></li>
+        <li><a href="https://www.mapsofindia.com/feedback.html">Feedback</a></li>
+        <li><a href="https://www.mapsofindia.com/careers.html">Careers</a></li>
+        <li><a href="https://www.mapsofindia.com/sitemap.htm">Site Map</a></li>
+        <li><a href="https://www.mapsofindia.com/link/">Link to Us</a></li>
+        <li><a href="https://www.mapsofindia.com/press-release.html">Press Release</a></li>
+        <li><a href="https://www.mapsofindia.com/newsletter/">Get the latest Issue of Weekly Newsletter</a></li>
+      </ul>
+      <p class="copy">&copy; Copyright 2026 | All rights reserved | <a href="https://www.mapsofindia.com/">www.mapsofindia.com</a></p>
+    </div>
+  </footer>
+
+  <!-- Leaflet JS & MarkerCluster JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/js/leaflet.markercluster.js"></script>
+
+  <script>
+    let globalHotelsData = [];
+    let currentFilteredHotels = [];
+    let currentPage = 1;
+    let pageSize = 15;
+    let globalCityCenter = { lat: 28.6139, lng: 77.2090 };
+    let globalStateSlug = 'delhi';
+    let globalCitySlug = 'delhi';
+    let currentCityBounds = null;
+    let mapInstance = null;
+    let markersLayer = null;
+    let cityOutlineLayer = null;
+    let currentCategory = 'all';
+    let isMapVisible = true;
+    let currentCityName = 'India';
+
+    const CATEGORY_AMENITIES_MAP = {
+      "hotel": [
+        "Free Wi-Fi", "Parking", "Air Conditioning", "Attached Bathroom", "Hot Water", 
+        "Television", "Room Service", "Housekeeping", "24-Hour Reception", "Restaurant", 
+        "Breakfast", "Laundry", "Power Backup", "CCTV Security", "Luggage Storage"
+      ],
+      "luxury_hotel": [
+        "Free Wi-Fi", "Parking", "Air Conditioning", "Attached Bathroom", "Hot Water", 
+        "Television", "Room Service", "Housekeeping", "24-Hour Reception", "Restaurant", 
+        "Breakfast", "Laundry", "Power Backup", "CCTV Security", "Luggage Storage",
+        "Swimming Pool", "Spa", "Gym / Fitness Centre", "Fine Dining Restaurant", "Bar / Lounge", 
+        "Concierge", "Valet Parking", "Business Centre", "Conference Room", "Banquet Hall", 
+        "Airport Transfer", "Butler Service", "Premium Toiletries", "In-Room Dining", "Jacuzzi", 
+        "Sauna", "Steam Room"
+      ],
+      "budget_hotel": [
+        "Free Wi-Fi", "Parking", "Air Conditioning", "Attached Bathroom", "Hot Water", 
+        "Television", "Housekeeping", "Drinking Water", "Reception", "Luggage Storage", 
+        "Power Backup", "CCTV Security", "Laundry"
+      ],
+      "heritage_hotel": [
+        "Free Wi-Fi", "Parking", "Restaurant", "Breakfast", "Air Conditioning", 
+        "Hot Water", "Room Service", "Housekeeping", "Heritage Architecture", "Cultural Experience", 
+        "Traditional Dining", "Courtyard / Garden", "Guided Heritage Tours", "Swimming Pool", 
+        "Banquet / Event Space", "Antique Furniture", "Local Cultural Activities"
+      ],
+      "resort": [
+        "Free Wi-Fi", "Parking", "Restaurant", "Swimming Pool", "Spa", 
+        "Gym", "Garden", "Outdoor Activities", "Indoor Games", "Children's Play Area", 
+        "Room Service", "Housekeeping", "Breakfast", "Bar / Lounge", "Conference Facilities", 
+        "Bonfire", "Sports Facilities", "Laundry"
+      ],
+      "resort_hotel": [
+        "Free Wi-Fi", "Parking", "Restaurant", "Swimming Pool", "Spa", 
+        "Gym", "Garden", "Outdoor Activities", "Indoor Games", "Children's Play Area", 
+        "Room Service", "Housekeeping", "Breakfast", "Bar / Lounge", "Conference Facilities", 
+        "Bonfire", "Sports Facilities", "Laundry",
+        "Multiple Restaurants", "Fitness Centre", "Kids Club", "Outdoor Games", "Water Sports", 
+        "Adventure Activities", "Banquet Hall", "Conference Centre", "Entertainment Programs", 
+        "Airport Transfer", "Concierge"
+      ],
+      "farmhouse_resort": [
+        "Free Wi-Fi", "Parking", "Restaurant", "Garden", "Swimming Pool", 
+        "Outdoor Seating", "Bonfire", "Barbecue / BBQ", "Farm Activities", "Pet-Friendly Areas", 
+        "Children's Play Area", "Outdoor Games", "Nature Walks", "Campfire", "Kitchen", 
+        "Power Backup", "Housekeeping"
+      ],
+      "cottage": [
+        "Free Wi-Fi", "Parking", "Private Bathroom", "Hot Water", "Air Conditioning / Heating", 
+        "Kitchen / Kitchenette", "Refrigerator", "Television", "Balcony", "Garden", 
+        "Outdoor Seating", "Housekeeping", "Dining Area", "Room Service", "Fireplace"
+      ],
+      "villa": [
+        "Free Wi-Fi", "Private Swimming Pool", "Parking", "Fully Equipped Kitchen", "Refrigerator", 
+        "Living Room", "Dining Area", "Private Bathroom", "Air Conditioning", "Television", 
+        "Garden", "Balcony / Terrace", "BBQ Facilities", "Washing Machine", "Housekeeping", 
+        "Private Entrance", "Security", "Caretaker"
+      ],
+      "homestay": [
+        "Free Wi-Fi", "Parking", "Private / Shared Bathroom", "Hot Water", "Breakfast", 
+        "Home-Cooked Meals", "Kitchen Access", "Dining Area", "Housekeeping", "Laundry", 
+        "Television", "Garden", "Balcony", "Local Experiences", "Luggage Storage", "Drinking Water"
+      ],
+      "dormitory": [
+        "Free Wi-Fi", "Shared Bathroom", "Shared Washroom", "Individual Beds", "Lockers", 
+        "Charging Points", "Common Lounge", "Common Kitchen", "Drinking Water", "Hot Water", 
+        "Housekeeping", "CCTV Security", "Reception", "Laundry", "Bunk Beds", "Reading Lights", 
+        "Privacy Curtains", "Luggage Storage"
+      ],
+      "campground_glamping": [
+        "Tent Accommodation", "Sleeping Bags", "Bedding", "Shared / Private Washroom", "Drinking Water", 
+        "Electricity", "Charging Points", "Campfire", "BBQ Facilities", "Outdoor Seating", 
+        "Parking", "Security", "First Aid", "Nature Walks", "Hiking", "Outdoor Activities", 
+        "Dining Area", "Portable Toilets", "Shower Facilities"
+      ],
+      "lodge": [
+        "Free Wi-Fi", "Parking", "Restaurant", "Breakfast", "Private Bathroom", 
+        "Hot Water", "Housekeeping", "Room Service", "Television", "Reception", 
+        "Luggage Storage", "Laundry", "Power Backup", "Heating", "Travel Assistance"
+      ],
+      "motel": [
+        "Free Wi-Fi", "Parking", "Private Bathroom", "Air Conditioning", "Hot Water", 
+        "Television", "Housekeeping", "Reception", "24-Hour Check-in", "Restaurant", 
+        "Breakfast", "Laundry", "Roadside Accessibility", "Vehicle Parking", "Security"
+      ],
+      "guest_house": [
+        "Free Wi-Fi", "Parking", "Private / Shared Bathroom", "Hot Water", "Air Conditioning", 
+        "Television", "Housekeeping", "Kitchen Access", "Dining Area", "Breakfast", 
+        "Laundry", "Drinking Water", "Reception", "Luggage Storage", "Power Backup"
+      ],
+      "bed_and_breakfast": [
+        "Free Wi-Fi", "Breakfast Included", "Private Bathroom", "Hot Water", "Air Conditioning", 
+        "Television", "Housekeeping", "Dining Area", "Parking", "Kitchen Access", 
+        "Garden", "Balcony", "Drinking Water", "Luggage Storage", "Laundry"
+      ],
+      "service_villa": [
+        "Free Wi-Fi", "Parking", "Fully Equipped Kitchen", "Refrigerator", "Air Conditioning", 
+        "Private Bathroom", "Hot Water", "Television", "Living Room", "Dining Area", 
+        "Housekeeping", "Laundry", "Room Service", "Balcony", "Security", "Power Backup"
+      ]
+    };
+
+    function getCategoryAmenities(catName) {
+      if (!catName) return CATEGORY_AMENITIES_MAP["hotel"];
+      const c = catName.trim().toLowerCase();
+      let key = "hotel";
+      if (c.includes("luxury")) key = "luxury_hotel";
+      else if (c.includes("budget")) key = "budget_hotel";
+      else if (c.includes("heritage")) key = "heritage_hotel";
+      else if (c.includes("resort hotel")) key = "resort_hotel";
+      else if (c.includes("farmhouse")) key = "farmhouse_resort";
+      else if (c.includes("resort")) key = "resort";
+      else if (c.includes("cottage")) key = "cottage";
+      else if (c.includes("service villa")) key = "service_villa";
+      else if (c.includes("villa")) key = "villa";
+      else if (c.includes("homestay")) key = "homestay";
+      else if (c.includes("dormitory") || c.includes("hostel")) key = "dormitory";
+      else if (c.includes("campground") || c.includes("glamping")) key = "campground_glamping";
+      else if (c.includes("lodge")) key = "lodge";
+      else if (c.includes("motel")) key = "motel";
+      else if (c.includes("guest house")) key = "guest_house";
+      else if (c.includes("bed & breakfast") || c.includes("bed and breakfast") || c.includes("b&b")) key = "bed_and_breakfast";
+      return CATEGORY_AMENITIES_MAP[key] || CATEGORY_AMENITIES_MAP["hotel"];
+    }
+
+    const DESTINATION_CONFIGS = {
+      delhi: {
+        center: [28.6139, 77.2090],
+        zoom: 11,
+        // Official high-precision administrative boundary polygon for NCT Delhi
+        polygon: [
+          [28.883, 77.085], [28.870, 77.135], [28.825, 77.165], [28.765, 77.245],
+          [28.715, 77.235], [28.695, 77.318], [28.648, 77.318], [28.600, 77.320],
+          [28.590, 77.315], [28.545, 77.312], [28.500, 77.320], [28.485, 77.300],
+          [28.485, 77.280], [28.420, 77.250], [28.405, 77.215], [28.410, 77.170],
+          [28.470, 77.125], [28.515, 77.085], [28.535, 77.040], [28.560, 76.960],
+          [28.570, 76.880], [28.600, 76.840], [28.650, 76.920], [28.690, 76.965],
+          [28.710, 77.010], [28.740, 77.000], [28.810, 76.990], [28.850, 77.020],
+          [28.883, 77.085]
+        ],
+        bounds: [[28.405, 76.840], [28.883, 77.320]]
+      },
+      'new-delhi': { alias: 'delhi' },
+      'newdelhi': { alias: 'delhi' },
+      goa: {
+        center: [15.38, 73.85],
+        zoom: 10,
+        polygon: [
+          [15.80, 73.68], [15.80, 74.00], [15.70, 74.25], [15.45, 74.34],
+          [15.20, 74.32], [14.95, 74.20], [14.89, 74.10], [14.92, 74.02],
+          [15.15, 73.92], [15.35, 73.78], [15.52, 73.74], [15.65, 73.70],
+          [15.80, 73.68]
+        ],
+        bounds: [[14.89, 73.68], [15.80, 74.34]]
+      },
+      panaji: {
+        center: [15.4989, 73.8278],
+        zoom: 11,
+        polygon: [
+          [15.58, 73.74], [15.58, 73.88], [15.52, 73.92], [15.44, 73.89],
+          [15.44, 73.78], [15.50, 73.74], [15.58, 73.74]
+        ],
+        bounds: [[15.40, 73.72], [15.60, 73.95]]
+      },
+      jaipur: {
+        center: [26.9124, 75.7873],
+        zoom: 11,
+        polygon: [
+          [27.02, 75.72], [27.02, 75.88], [26.95, 75.92], [26.82, 75.90],
+          [26.78, 75.78], [26.85, 75.70], [27.02, 75.72]
+        ],
+        bounds: [[26.75, 75.65], [27.05, 75.95]]
+      },
+      agra: {
+        center: [27.1767, 78.0081],
+        zoom: 12,
+        polygon: [
+          [27.24, 77.94], [27.24, 78.07], [27.18, 78.09], [27.12, 78.04],
+          [27.14, 77.95], [27.24, 77.94]
+        ],
+        bounds: [[27.10, 77.92], [27.26, 78.10]]
+      },
+      mumbai: {
+        center: [19.0760, 72.8777],
+        zoom: 11,
+        polygon: [
+          [19.29, 72.84], [19.26, 72.98], [19.14, 72.96], [19.04, 72.92],
+          [18.90, 72.83], [18.92, 72.79], [19.05, 72.82], [19.20, 72.80],
+          [19.29, 72.84]
+        ],
+        bounds: [[18.88, 72.75], [19.28, 73.02]]
+      }
+    };
+
+    function getPathParams() {
+      const path = window.location.pathname.replace(/^\/|\/$/g, '');
+      const parts = path.split('/');
+      let stateSlug = 'goa';
+      let citySlug = 'panaji';
+
+      if (parts.length >= 2 && (parts[0] === 'hotels' || parts[0] === 'hotels-india')) {
+        stateSlug = parts[1];
+        if (parts.length >= 3 && parts[2]) {
+          citySlug = parts[2].replace('.html', '');
+        } else {
+          // Single-city state slug fallback (e.g. /hotels/delhi -> city is delhi)
+          citySlug = (stateSlug === 'goa') ? 'panaji' : stateSlug;
+        }
+      }
+      return { stateSlug, citySlug };
+    }
+
+    async function loadCityHotels() {
+      const { stateSlug, citySlug } = getPathParams();
+
+      if (!stateSlug || stateSlug === 'null' || stateSlug === 'undefined' ||
+          !citySlug || citySlug === 'null' || citySlug === 'undefined') {
+        window.location.replace('/hotels.html');
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/v1/hotels/${stateSlug}/${citySlug}`);
+        if (!res.ok) throw new Error('Destination not found');
+        const data = await res.json();
+
+        globalHotelsData = data.hotels || [];
+        currentFilteredHotels = globalHotelsData;
+        globalCityCenter = data.city_center || { lat: 28.6139, lng: 77.2090 };
+        globalStateSlug = data.stateslug || stateSlug;
+        globalCitySlug = data.cityslug || citySlug;
+        currentCityName = data.city || 'City';
+
+        // Update Header Titles
+        document.title = `Hotels in ${data.city}: Verified Stays in ${data.city}, ${data.state} | Maps of India`;
+        document.getElementById('heroCityTitle').textContent = `Hotels in ${data.city}`;
+        document.getElementById('heroStateKicker').textContent = `${data.state} • ${data.total_hotels} Verified Properties`;
+        document.getElementById('heroCitySubtitle').textContent = `Complete directory of verified hotels, resorts, guest houses, and stays in ${data.city}, ${data.state}. Full telephone numbers, Google Maps navigation links, published addresses, and interactive GPS locations below.`;
+
+        // Update Chips
+        document.getElementById('chipTotalStays').textContent = `🏢 ${data.total_hotels} Verified Properties`;
+        document.getElementById('chipMapLocations').textContent = `📍 ${data.markers.length} Pinned on Map`;
+
+        // Update Breadcrumbs
+        document.getElementById('bcStateLink').textContent = data.state;
+        document.getElementById('bcStateLink').href = `/hotels/${data.stateslug}`;
+        document.getElementById('bcCityText').textContent = `Hotels in ${data.city}`;
+
+        // Update Sibling Destinations
+        if (data.is_popular_destinations) {
+          document.getElementById('sideStateWidgetTitle').textContent = 'Popular Destinations in India';
+          document.getElementById('sideStateLink').textContent = 'All Hubs ›';
+          document.getElementById('sideStateLink').href = '/hotels.html';
+        } else {
+          document.getElementById('sideStateWidgetTitle').innerHTML = `Explore <span id="sideStateName">${escapeHtml(data.state)}</span>`;
+          document.getElementById('sideStateLink').textContent = 'View Hub ›';
+          document.getElementById('sideStateLink').href = `/hotels/${data.stateslug}`;
+        }
+        renderSiblingCities(data.sibling_cities, data.stateslug, data.is_popular_destinations);
+
+        // Render Curated State Left Panel (from left-panels)
+        renderCityLeftPanel(data.left_panel, data.state);
+
+        // Render Dynamic Category Filter Pills
+        renderDynamicCategoryPills(data.categories, data.total_hotels);
+
+        // Initialize Leaflet Map Centered on City
+        initLeafletMap(data.markers, data.city, globalCityCenter);
+
+        // Render Hotel Cards with Pagination
+        updateListing(true);
+
+      } catch (err) {
+        console.error('Error loading hotels:', err);
+        document.getElementById('hotelsListContainer').innerHTML = `
+          <div style="padding: 40px; text-align: center; background: #fff; border-radius: 12px; border: 1px solid #e2e8f0;">
+            <h3 style="color: #e11d48; margin-top: 0;">Destination Not Found</h3>
+            <p style="color: #64748b;">Could not load hotels for this destination. Please explore other destinations or return to the hotels portal.</p>
+            <a href="/hotels.html" class="cat-pill active" style="text-decoration: none; display: inline-block; margin-top: 10px;">Return to Hotels Directory</a>
+          </div>
+        `;
+      }
+    }
+
+    function renderDynamicCategoryPills(categories, total) {
+      const container = document.getElementById('categoryPillsBar');
+      if (!container) return;
+
+      let html = `
+        <button type="button" class="cat-pill active" onclick="filterCategory('all', this)">
+          All Stays <span class="count-badge">${total || 0}</span>
+        </button>
+      `;
+
+      if (categories && Array.isArray(categories)) {
+        // Filter out empty or null categories and sort by count descending
+        const validCats = categories
+          .filter(c => c.category && String(c.category).trim() !== '')
+          .slice(0, 10); // Display top 10 categories
+
+        validCats.forEach(c => {
+          const catName = String(c.category).trim();
+          html += `
+            <button type="button" class="cat-pill" onclick="filterCategory('${escapeHtml(catName)}', this)">
+              ${escapeHtml(catName)} <span class="count-badge">${c.cnt}</span>
+            </button>
+          `;
+        });
+      }
+
+      container.innerHTML = html;
+    }
+
+    function initLeafletMap(markers, cityName, cityCenter) {
+      const mapEl = document.getElementById('cityHotelsMap');
+      if (!mapEl) return;
+
+      const cLat = (cityCenter && cityCenter.lat) ? parseFloat(cityCenter.lat) : 28.6139;
+      const cLng = (cityCenter && cityCenter.lng) ? parseFloat(cityCenter.lng) : 77.2090;
+
+      // Cleanly teardown any prior instance
+      if (mapInstance) {
+        try {
+          mapInstance.remove();
+        } catch (e) {
+          console.warn(e);
+        }
+        mapInstance = null;
+      }
+
+      if (mapEl._leaflet_id) {
+        mapEl._leaflet_id = null;
+      }
+
+      try {
+        mapInstance = L.map('cityHotelsMap', {
+          center: [cLat, cLng],
+          zoom: 11,
+          scrollWheelZoom: true,   // Full mouse wheel zoom enabled!
+          preferCanvas: true
+        });
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+          attribution: '&copy; OpenStreetMap contributors | Maps of India'
+        }).addTo(mapInstance);
+
+        // FeatureGroup for individual single red markers (no clustering)
+        markersLayer = L.featureGroup().addTo(mapInstance);
+
+        updateMapMarkers(markers, cityName);
+        initMapSearch();
+
+        setTimeout(() => {
+          if (mapInstance) {
+            mapInstance.invalidateSize();
+          }
+        }, 200);
+      } catch (err) {
+        console.error('Leaflet initialization error:', err);
+      }
+    }
+
+    function updateMapMarkers(markers, cityName) {
+      if (!markersLayer || !mapInstance) return;
+      markersLayer.clearLayers();
+
+      if (cityOutlineLayer) {
+        try { mapInstance.removeLayer(cityOutlineLayer); } catch (e) {}
+        cityOutlineLayer = null;
+      }
+
+      const { citySlug, stateSlug } = getPathParams();
+      const rawKey = (citySlug || stateSlug || cityName || '').toLowerCase().trim();
+      const cfgKey = DESTINATION_CONFIGS[rawKey]?.alias || rawKey;
+      const destCfg = DESTINATION_CONFIGS[cfgKey];
+
+      // Draw boundary outline if configured (e.g. Delhi, Goa, Panaji, Jaipur, Agra, Mumbai)
+      if (destCfg && destCfg.polygon) {
+        cityOutlineLayer = L.polygon(destCfg.polygon, {
+          color: '#dc2626',      // Red dashed boundary outline
+          weight: 2.2,
+          dashArray: '6, 6',     // Crisp dashed outline
+          fillColor: '#ef4444',  // Light red fill
+          fillOpacity: 0.05,     // Transparent fill so streets & tiles remain clear
+          interactive: false
+        }).addTo(mapInstance);
+      }
+
+      const validMarkers = (markers || []).filter(m => {
+        const latVal = (m.lat !== undefined && m.lat !== null && m.lat !== '') ? m.lat : (m.latitude !== undefined && m.latitude !== null && m.latitude !== '' ? m.latitude : null);
+        const lngVal = (m.lng !== undefined && m.lng !== null && m.lng !== '') ? m.lng : (m.longitude !== undefined && m.longitude !== null && m.longitude !== '' ? m.longitude : null);
+        if (latVal === null || lngVal === null) return false;
+        const fLat = parseFloat(latVal);
+        const fLng = parseFloat(lngVal);
+        return !isNaN(fLat) && !isNaN(fLng);
+      });
+
+      const bounds = [];
+
+      if (validMarkers.length > 0) {
+        validMarkers.forEach(m => {
+          const latVal = (m.lat !== undefined && m.lat !== null && m.lat !== '') ? m.lat : m.latitude;
+          const lngVal = (m.lng !== undefined && m.lng !== null && m.lng !== '') ? m.lng : m.longitude;
+          const lat = parseFloat(latVal);
+          const lng = parseFloat(lngVal);
+          bounds.push([lat, lng]);
+
+          const ratingScore = m.rating ? parseFloat(m.rating).toFixed(1) : '4.0';
+          const phoneClean = (m.phone || m.contact_phone) ? String(m.phone || m.contact_phone).split(',')[0].trim() : '';
+          const areaClean = m.area || m.city || '';
+
+          const popupContent = `
+            <div style="font-family: inherit; font-size: 12px; line-height: 1.45; max-width: 250px;">
+              <strong style="font-size: 13px; color: #0f172a; display: block; margin-bottom: 4px;">${escapeHtml(m.name)}</strong>
+              <div style="display:flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap;">
+                <span style="background: #fee2e2; color: #dc2626; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 10px;">${escapeHtml(m.category || 'Hotel')}</span>
+                <span style="background: #fef3c7; color: #b45309; padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 10px;">★ ${ratingScore}${m.review ? ' • ' + escapeHtml(m.review) : ''}</span>
+              </div>
+              <p style="margin: 0 0 6px; color: #475569; font-size: 11px;">📍 ${escapeHtml(areaClean || m.address || '')}</p>
+              ${phoneClean ? `<p style="margin: 0 0 6px; font-size: 11px;"><strong>📞 Phone:</strong> <a href="tel:${escapeHtml(phoneClean)}" style="color: #0284c7; text-decoration: none;">${escapeHtml(phoneClean)}</a></p>` : ''}
+              <a href="/hotels/${m.stateslug || globalStateSlug}/${m.cityslug || globalCitySlug}/${m.slug || m.id}" style="display: inline-block; font-size: 11.5px; font-weight: 700; color: #0284c7; background: #e0f2fe; border: 1px solid #bae6fd; padding: 4px 10px; border-radius: 5px; cursor: pointer; margin-top: 6px; font-family: inherit; text-decoration: none;">View More &rarr;</a>
+            </div>
+          `;
+
+          // Single red point circleMarker with crisp white border
+          const mk = L.circleMarker([lat, lng], {
+            radius: 6,
+            fillColor: '#dc2626', // Vibrant red color
+            color: '#ffffff',     // Crisp white border
+            weight: 1.5,
+            opacity: 1,
+            fillOpacity: 0.95,
+            pane: 'markerPane'
+          });
+
+          mk.on('mouseover', function () {
+            this.setRadius(9);
+            this.setStyle({ fillColor: '#991b1b', weight: 2.5 });
+            this.bringToFront();
+          });
+          mk.on('mouseout', function () {
+            this.setRadius(6);
+            this.setStyle({ fillColor: '#dc2626', weight: 1.5 });
+          });
+
+          mk.bindPopup(popupContent, { maxWidth: 280 });
+          markersLayer.addLayer(mk);
+        });
+
+        // Set zoom level as per query of location so full outline shows
+        if (cityOutlineLayer) {
+          currentCityBounds = cityOutlineLayer.getBounds();
+          mapInstance.fitBounds(currentCityBounds, { padding: [25, 25] });
+        } else if (bounds.length > 0 && mapInstance) {
+          currentCityBounds = L.latLngBounds(bounds);
+          mapInstance.fitBounds(currentCityBounds, { padding: [35, 35], maxZoom: 13 });
+        }
+
+        document.getElementById('mapPinCount').textContent = `${validMarkers.length} properties pinned`;
+        document.getElementById('chipMapLocations').textContent = `📍 ${validMarkers.length} Pinned on Map`;
+      } else {
+        if (cityOutlineLayer) {
+          currentCityBounds = cityOutlineLayer.getBounds();
+          mapInstance.fitBounds(currentCityBounds, { padding: [25, 25] });
+        } else {
+          const cLat = globalCityCenter.lat || 28.6139;
+          const cLng = globalCityCenter.lng || 77.2090;
+          mapInstance.setView([cLat, cLng], destCfg?.zoom || 11);
+        }
+        document.getElementById('mapPinCount').textContent = `0 properties pinned`;
+        document.getElementById('chipMapLocations').textContent = `📍 0 Pinned on Map`;
+      }
+
+      setTimeout(() => {
+        if (mapInstance) mapInstance.invalidateSize();
+      }, 150);
+    }
+
+    function resetCityMapView() {
+      if (mapInstance && currentCityBounds) {
+        mapInstance.fitBounds(currentCityBounds, { padding: [25, 25], animate: true });
+      } else if (mapInstance && globalCityCenter) {
+        mapInstance.setView([globalCityCenter.lat, globalCityCenter.lng], 11, { animate: true });
+      }
+    }
+
+    function initMapSearch() {
+      const searchInput = document.getElementById('mapLocationSearchInput');
+      const dropdown = document.getElementById('mapSearchAutocompleteDropdown');
+      const searchBtn = document.getElementById('btnMapLocationSearch');
+      if (!searchInput || !dropdown) return;
+
+      let debounceTimer = null;
+
+      const triggerSearch = async (val) => {
+        const query = (val || searchInput.value || '').trim().toLowerCase();
+        if (!query) return;
+
+        if (query === 'delhi' || query === 'new delhi' || query === 'newdelhi') {
+          window.location.href = '/hotels/delhi/delhi';
+          return;
+        }
+        if (query === 'goa' || query === 'panaji' || query === 'panjim') {
+          window.location.href = '/hotels/goa/panaji';
+          return;
+        }
+
+        try {
+          const res = await fetch(`/api/v1/hotels/search/autocomplete?q=${encodeURIComponent(query)}`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.cities && data.cities.length > 0) {
+              const c = data.cities[0];
+              window.location.href = `/hotels/${c.stateslug}/${c.cityslug}`;
+              return;
+            }
+          }
+        } catch (e) {
+          console.error(e);
+        }
+        window.location.href = `/hotels/${encodeURIComponent(query)}`;
+      };
+
+      searchInput.addEventListener('input', (e) => {
+        const query = e.target.value.trim();
+        clearTimeout(debounceTimer);
+        if (query.length < 2) {
+          dropdown.style.display = 'none';
+          dropdown.innerHTML = '';
+          return;
+        }
+        debounceTimer = setTimeout(async () => {
+          try {
+            const res = await fetch(`/api/v1/hotels/search/autocomplete?q=${encodeURIComponent(query)}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            const cities = data.cities || [];
+            if (cities.length === 0) {
+              dropdown.style.display = 'none';
+              return;
+            }
+            dropdown.innerHTML = cities.slice(0, 6).map(c => `
+              <div class="map-ac-item" data-sslug="${c.stateslug}" data-cslug="${c.cityslug}">
+                <div>
+                  <div class="map-ac-title">${escapeHtml(c.city)}, ${escapeHtml(c.state)}</div>
+                  <div class="map-ac-sub">Full outline &amp; verified hotel map</div>
+                </div>
+                <span class="map-ac-badge">${c.hotel_count} Stays</span>
+              </div>
+            `).join('');
+            dropdown.style.display = 'block';
+
+            dropdown.querySelectorAll('.map-ac-item').forEach(item => {
+              item.addEventListener('click', () => {
+                dropdown.style.display = 'none';
+                window.location.href = `/hotels/${item.dataset.sslug}/${item.dataset.cslug}`;
+              });
+            });
+          } catch (err) {
+            console.error(err);
+          }
+        }, 200);
+      });
+
+      searchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          dropdown.style.display = 'none';
+          triggerSearch(searchInput.value);
+        }
+      });
+
+      if (searchBtn) {
+        searchBtn.addEventListener('click', () => {
+          dropdown.style.display = 'none';
+          triggerSearch(searchInput.value);
+        });
+      }
+
+      document.addEventListener('click', (e) => {
+        if (!searchInput.contains(e.target) && !dropdown.contains(e.target)) {
+          dropdown.style.display = 'none';
+        }
+      });
+    }
+
+    function toggleMapVisibility() {
+      const mapEl = document.getElementById('cityHotelsMap');
+      const btn = document.getElementById('btnToggleMap');
+      if (isMapVisible) {
+        mapEl.style.display = 'none';
+        btn.textContent = 'Show Map ▾';
+        isMapVisible = false;
+      } else {
+        mapEl.style.display = 'block';
+        btn.textContent = 'Hide Map ▴';
+        isMapVisible = true;
+        if (mapInstance) {
+          setTimeout(() => mapInstance.invalidateSize(), 150);
+        }
+      }
+    }
+
+    function renderHotelCards(hotels) {
+      const container = document.getElementById('hotelsListContainer');
+      if (!hotels || hotels.length === 0) {
+        container.innerHTML = `
+          <div style="padding: 30px; text-align: center; background: #fff; border-radius: 12px; border: 1px solid #e2e8f0;">
+            <p style="color: #64748b; margin: 0; font-size: 14px;">No properties found matching the selected category.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = hotels.map(h => {
+        const rating = h.rating ? parseFloat(h.rating).toFixed(1) : '4.0';
+        const rawPhone = h.phone || h.contact_phone;
+        const phoneClean = (rawPhone && rawPhone !== 'N/A' && rawPhone !== 'nan') ? String(rawPhone).split(',')[0].trim() : '';
+        const lat = h.latitude !== undefined && h.latitude !== null ? h.latitude : (h.lat ? parseFloat(h.lat) : null);
+        const lng = h.longitude !== undefined && h.longitude !== null ? h.longitude : (h.lng ? parseFloat(h.lng) : null);
+        const hasCoords = (lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng));
+        const areaText = h.area || h.city || '';
+        const mapsUrl = (h.maps_url && h.maps_url !== 'nan') ? h.maps_url : '';
+
+        // Amenities chip list
+        let amenitiesHtml = '';
+        let parts = [];
+        if (h.amenity && String(h.amenity).trim() !== '' && String(h.amenity).toLowerCase() !== 'nan') {
+          parts = String(h.amenity).split(',').map(s => s.trim()).filter(s => s && !['hotel', 'resort', 'villa', 'dormitory', 'student dormitory'].includes(s.toLowerCase()));
+        }
+        if (parts.length === 0) {
+          parts = getCategoryAmenities(h.category);
+        }
+        amenitiesHtml = parts.slice(0, 4).map(a => `<span class="feature-chip amenity">✓ ${escapeHtml(a)}</span>`).join('');
+
+        return `
+          <article class="city-hotel-card">
+            <div>
+              <div class="card-top-row">
+                <h3 class="hotel-title-text">${escapeHtml(h.name)}</h3>
+                <span class="category-badge-pill">${escapeHtml(h.category || 'Hotel')}</span>
+                ${areaText ? `<span class="area-badge-pill">📍 ${escapeHtml(areaText)}</span>` : ''}
+                <span class="rating-gold-badge">★ ${rating}${h.review ? ' • ' + escapeHtml(h.review) : ''}</span>
+              </div>
+
+              <div class="hotel-address-line">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" style="flex-shrink: 0; margin-top: 2px;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span>${escapeHtml(h.address || '')}${h.pincode ? ' - ' + escapeHtml(h.pincode) : ''}</span>
+              </div>
+
+              <div class="hotel-features-chips">
+                ${amenitiesHtml}
+                ${h.rooms ? `<span class="feature-chip">${h.rooms} Rooms</span>` : ''}
+                <span class="feature-chip">Verified Stay</span>
+              </div>
+
+              <div class="operational-details-row">
+                ${(h.distance_km !== null && h.distance_km !== undefined && !isNaN(h.distance_km)) ? `<span class="op-item">🚗 ${parseFloat(h.distance_km).toFixed(1)} km from center</span>` : ''}
+                ${(h.opening_hours && String(h.opening_hours).toLowerCase() !== 'nan') ? `<span class="op-item">🕒 ${escapeHtml(h.opening_hours)}</span>` : ''}
+              </div>
+
+              <div class="card-contact-row">
+                ${phoneClean ? `<a href="tel:${escapeHtml(phoneClean)}" class="contact-link-item phone-btn">📞 ${escapeHtml(phoneClean)}</a>` : ''}
+                ${hasCoords ? `<button type="button" onclick="zoomToHotel(${Number(lat)}, ${Number(lng)})" class="contact-link-item pin-btn">📍 Pin on Map</button>` : ''}
+              </div>
+            </div>
+
+            <div class="card-pricing-block">
+              <div class="price-tariff-val">Verified Directory</div>
+              <div class="price-tariff-sub">Direct Stays &amp; Accommodation</div>
+              <a href="/hotels/${encodeURIComponent(h.stateslug || globalStateSlug)}/${encodeURIComponent(h.cityslug || globalCitySlug)}/${encodeURIComponent(h.slug || h.id)}" class="btn-book-action" style="text-decoration: none; text-align: center; display: inline-flex; align-items: center; justify-content: center;">
+                View More &rarr;
+              </a>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderCityLeftPanel(leftPanel, stateName) {
+      const widget = document.getElementById('cityStateLeftPanelWidget');
+      const body = document.getElementById('cityLeftPanelBody');
+      const title = document.getElementById('cityLpBannerTitle');
+      if (!widget || !body) return;
+
+      if (!leftPanel || !Array.isArray(leftPanel.sections) || leftPanel.sections.length === 0) {
+        widget.style.display = 'none';
+        return;
+      }
+
+      if (title) {
+        title.textContent = `${stateName || leftPanel.state || 'State'} Travel Guide`;
+      }
+      widget.style.display = 'block';
+      body.innerHTML = leftPanel.sections.map(sec => {
+        const headTarget = sec.external ? ' target="_blank" rel="noopener noreferrer"' : '';
+        const headHtml = sec.url
+          ? `<a href="${escapeHtml(sec.url)}"${headTarget}><span>${escapeHtml(sec.title)}</span><span>&rsaquo;</span></a>`
+          : `<span>${escapeHtml(sec.title)}</span>`;
+
+        const linksHtml = (sec.links && sec.links.length > 0)
+          ? `<ul class="lp-links-list">${sec.links.map(link => {
+              const tAttr = link.external ? ' target="_blank" rel="noopener noreferrer"' : '';
+              return `<li><a href="${escapeHtml(link.url)}"${tAttr}><span class="lp-arrow">&rsaquo;</span><span>${escapeHtml(link.label)}</span></a></li>`;
+            }).join('')}</ul>`
+          : '';
+
+        const moreHtml = sec.more_url
+          ? `<div class="lp-more-wrap"><a href="${escapeHtml(sec.more_url)}"${sec.more_external ? ' target="_blank" rel="noopener noreferrer"' : ''}>more &rarr;</a></div>`
+          : '';
+
+        return `
+          <div class="lp-section-block">
+            <div class="lp-section-head">${headHtml}</div>
+            ${linksHtml}
+            ${moreHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSiblingCities(cities, stateslug, isPopular) {
+      const container = document.getElementById('siblingCitiesList');
+      if (!cities || cities.length === 0) {
+        container.innerHTML = '<li style="color: #94a3b8; font-size: 12px; padding: 8px 0;">No sibling destinations found.</li>';
+        return;
+      }
+      container.innerHTML = cities.map(c => {
+        const sSlug = c.stateslug || stateslug;
+        return `
+          <li class="sibling-city-item">
+            <a href="/hotels/${encodeURIComponent(sSlug)}/${encodeURIComponent(c.cityslug)}" class="sibling-city-link">
+              <span style="color: #0284c7;">&bull;</span> Hotels in ${escapeHtml(c.city)}
+            </a>
+            <span class="sibling-city-badge">${c.hotel_count} ${c.hotel_count === 1 ? 'stay' : 'stays'}</span>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function filterCategory(cat, btn) {
+      currentCategory = cat;
+      document.querySelectorAll('.cat-pill').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+
+      if (cat === 'all') {
+        currentFilteredHotels = globalHotelsData;
+      } else {
+        currentFilteredHotels = globalHotelsData.filter(h => {
+          const hCat = String(h.category || '').toLowerCase();
+          const target = cat.toLowerCase();
+          return hCat.includes(target) || target.includes(hCat);
+        });
+      }
+
+      updateListing(true);
+      updateMapMarkers(currentFilteredHotels);
+    }
+
+    // =========================================================================
+    // PAGINATION CONTROLS & SLICING LOGIC
+    // =========================================================================
+    function updateListing(resetPage = false) {
+      if (resetPage) currentPage = 1;
+      const total = currentFilteredHotels.length;
+      const totalPages = Math.ceil(total / pageSize) || 1;
+      if (currentPage > totalPages) currentPage = totalPages;
+      if (currentPage < 1) currentPage = 1;
+
+      const startIndex = (currentPage - 1) * pageSize;
+      const endIndex = Math.min(startIndex + pageSize, total);
+      const pageHotels = currentFilteredHotels.slice(startIndex, endIndex);
+
+      // Render the slice of hotels for this page
+      renderHotelCards(pageHotels);
+
+      // Render Pagination Bar
+      renderPaginationControls(totalPages);
+    }
+
+    function setPageSize(newSize) {
+      pageSize = parseInt(newSize, 10) || 15;
+      updateListing(true);
+      scrollToListingTop();
+    }
+
+    function goToPage(pageNum) {
+      const totalPages = Math.ceil(currentFilteredHotels.length / pageSize) || 1;
+      if (pageNum < 1 || pageNum > totalPages || pageNum === currentPage) return;
+      currentPage = pageNum;
+      updateListing(false);
+      scrollToListingTop();
+    }
+
+    function scrollToListingTop() {
+      const listEl = document.getElementById('hotelsListContainer');
+      if (listEl) {
+        const topPos = listEl.getBoundingClientRect().top + window.pageYOffset - 80;
+        window.scrollTo({ top: topPos, behavior: 'smooth' });
+      }
+    }
+
+    function renderPaginationControls(totalPages) {
+      const container = document.getElementById('hotelsPaginationContainer');
+      if (!container) return;
+
+      if (totalPages <= 1) {
+        container.style.display = 'none';
+        container.innerHTML = '';
+        return;
+      }
+
+      container.style.display = 'flex';
+
+      let html = '';
+      const isFirst = (currentPage === 1);
+      const isLast = (currentPage === totalPages);
+
+      html += `<button type="button" class="page-btn" ${isFirst ? 'disabled' : ''} onclick="goToPage(1)" title="First Page">&laquo; First</button>`;
+      html += `<button type="button" class="page-btn" ${isFirst ? 'disabled' : ''} onclick="goToPage(${currentPage - 1})" title="Previous Page">&lsaquo; Prev</button>`;
+
+      const pages = getPaginationPageList(currentPage, totalPages);
+      for (const p of pages) {
+        if (p === '...') {
+          html += `<span class="page-ellipsis">&hellip;</span>`;
+        } else {
+          const activeClass = (p === currentPage) ? 'active' : '';
+          html += `<button type="button" class="page-btn ${activeClass}" onclick="goToPage(${p})">${p}</button>`;
+        }
+      }
+
+      html += `<button type="button" class="page-btn" ${isLast ? 'disabled' : ''} onclick="goToPage(${currentPage + 1})" title="Next Page">Next &rsaquo;</button>`;
+      html += `<button type="button" class="page-btn" ${isLast ? 'disabled' : ''} onclick="goToPage(${totalPages})" title="Last Page">Last &raquo;</button>`;
+      html += `<span class="page-status-badge">Page ${currentPage} of ${totalPages}</span>`;
+
+      container.innerHTML = html;
+    }
+
+    function getPaginationPageList(current, total) {
+      if (total <= 7) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+      }
+      if (current <= 4) {
+        return [1, 2, 3, 4, 5, '...', total];
+      }
+      if (current >= total - 3) {
+        return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+      }
+      return [1, '...', current - 1, current, current + 1, '...', total];
+    }
+
+    function zoomToHotel(lat, lng) {
+      if (!isMapVisible) {
+        toggleMapVisibility();
+      }
+      const fLat = parseFloat(lat);
+      const fLng = parseFloat(lng);
+      if (mapInstance && !isNaN(fLat) && !isNaN(fLng)) {
+        const mapCard = document.getElementById('mapCardContainer');
+        if (mapCard) {
+          window.scrollTo({ top: mapCard.offsetTop - 70, behavior: 'smooth' });
+        }
+
+        let targetMarker = null;
+        if (markersLayer) {
+          markersLayer.eachLayer(layer => {
+            if (layer.getLatLng && Math.abs(layer.getLatLng().lat - fLat) < 0.0003 && Math.abs(layer.getLatLng().lng - fLng) < 0.0003) {
+              targetMarker = layer;
+            }
+          });
+        }
+
+        mapInstance.setView([fLat, fLng], 15, { animate: true });
+        if (targetMarker) {
+          targetMarker.openPopup();
+          if (targetMarker.setRadius) {
+            targetMarker.setRadius(12);
+            targetMarker.setStyle({ fillColor: '#991b1b', color: '#ffedd5', weight: 3 });
+            setTimeout(() => {
+              targetMarker.setRadius(6);
+              targetMarker.setStyle({ fillColor: '#dc2626', color: '#ffffff', weight: 1.5 });
+            }, 3000);
+          }
+        }
+      }
+    }
+
+    function showHotelDetails(id) {
+      const h = globalHotelsData.find(item => String(item.id) === String(id) || String(item.slug) === String(id));
+      const sSlug = h?.stateslug || globalStateSlug || 'india';
+      const cSlug = h?.cityslug || globalCitySlug || 'hotels';
+      const target = h?.slug || id;
+      window.location.href = `/hotels/${sSlug}/${cSlug}/${target}`;
+    }
+
+    function closeHotelModal() {
+      const modal = document.getElementById('hotelDetailModal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    document.addEventListener('click', (e) => {
+      const modal = document.getElementById('hotelDetailModal');
+      if (modal && e.target === modal) {
+        closeHotelModal();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeHotelModal();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (mapInstance && isMapVisible) {
+        mapInstance.invalidateSize();
+      }
+    });
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    document.addEventListener('DOMContentLoaded', loadCityHotels);
+  </script>
+</body>
+</html>

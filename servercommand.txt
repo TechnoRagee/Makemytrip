@@ -1,0 +1,53 @@
+# ====================================================================
+# HOW TO START THE SERVER
+# ====================================================================
+
+# OPTION A (From project root Makemytrip folder in PowerShell or CMD):
+python -m uvicorn flight_aggregator.api.app:app --app-dir backend/src --host 0.0.0.0 --port 8000 --reload
+
+# OPTION B (If inside backend folder):
+cd C:\Users\User\OneDrive\Desktop\Makemytrip\backend
+python -m uvicorn flight_aggregator.api.app:app --app-dir src --host 0.0.0.0 --port 8000 --reload
+
+# ====================================================================
+# REDIS CONFIGURATION & STATUS
+# ====================================================================
+# Redis is configured in .env:
+#   CACHE_BACKEND=redis
+#   REDIS_URL=redis://localhost:6379/0
+#
+# Check Redis Health via API:
+#   http://localhost:8000/api/v1/health
+#   (shows "cache": "connected", "cache_backend": "RedisCache")
+
+# ====================================================================
+# HOW TO OPEN IN BROWSER
+# ====================================================================
+
+# 1. On THIS computer (Laptop/PC):
+#    http://localhost:8000/admin (New Modern CRUD & Multi-format File Importer)
+#    http://localhost:8000/hotels.html (New Hotels Booking & Directory)
+#    http://localhost:8000/
+#    http://localhost:8000/railway-timetable/
+#    http://localhost:8000/flight-schedule/
+#    http://localhost:8000/buses.html
+#    http://localhost:8000/city-buses.html
+
+# 2. On OTHER phones/laptops on the SAME Wi-Fi (BEST & FASTEST):
+#    http://192.168.1.244:8000/admin
+#    http://192.168.1.244:8000/hotels.html
+#    http://192.168.1.244:8000/railway-timetable/
+#    http://192.168.1.244:8000/flight-schedule/
+#    http://192.168.1.244:8000/buses.html
+#    http://192.168.1.244:8000/city-buses.html
+
+# 3. Over the INTERNET (Official Cloudflare Tunnel - Permanent & Zero Drop):
+#    Live Active Tunnel URL:
+#    https://gps-intensity-primarily-valuable.trycloudflare.com/hotels.html
+#    https://gps-intensity-primarily-valuable.trycloudflare.com/admin
+#    https://gps-intensity-primarily-valuable.trycloudflare.com/railway-timetable/
+#    https://gps-intensity-primarily-valuable.trycloudflare.com/flight-schedule/
+#    https://gps-intensity-primarily-valuable.trycloudflare.com/buses.html
+#
+#    To launch Cloudflare Tunnel manually anytime:
+#    .\cloudflared.exe tunnel --url http://127.0.0.1:8000

@@ -1,0 +1,131 @@
+"""
+Configuration module using pydantic-settings.
+Supports environment variables and .env file loading.
+"""
+
+from typing import List, Optional
+from pydantic import model_validator, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    # App Info
+    APP_NAME: str = "Enterprise Flight Data Aggregator"
+    APP_VERSION: str = "1.0.0"
+    DEBUG: bool = False
+    LOG_LEVEL: str = "INFO"
+
+    # Database (MySQL only)
+    DATABASE_URL: str = ""
+    DB_ECHO: bool = False
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+
+    # MySQL Configuration
+    MYSQL_HOST: str = "localhost"
+    MYSQL_PORT: int = 3306
+    MYSQL_USER: str = "root"
+    MYSQL_PASSWORD: str = "root"
+    MYSQL_DATABASE: str = "flight_aggregator"
+    MYSQL_SSL_CA: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _ensure_mysql_database_url(self):
+        url = (self.DATABASE_URL or "").strip()
+        if not url:
+            self.DATABASE_URL = (
+                f"mysql+aiomysql://{self.MYSQL_USER}:{self.MYSQL_PASSWORD}"
+                f"@{self.MYSQL_HOST}:{self.MYSQL_PORT}/{self.MYSQL_DATABASE}"
+            )
+        elif url.lower().startswith("sqlite"):
+            raise ValueError("SQLite is disabled; configure a MySQL DATABASE_URL.")
+        return self
+
+    # Cache Configuration (auto falls back to memory if redis unreachable)
+    REDIS_URL: str = "redis://localhost:6379/0"
+    CACHE_BACKEND: str = "auto"  # 'auto', 'redis', 'memory'
+    CACHE_TTL_SECONDS: int = 900  # 15 minutes default for flight search cache
+
+    # Queue & Worker Configuration
+    QUEUE_BACKEND: str = "auto"  # 'auto', 'celery', 'asyncio'
+    WORKER_CONCURRENCY: int = 4
+    COLLECTION_TIMEOUT_SECONDS: int = 15
+
+    # Security & API Authentication
+    SECRET_KEY: str = "change-this-secret-key-in-production-min-32-chars-long"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
+    API_KEYS: str = "dev-api-key-123,enterprise-partner-key-456"
+    TRUSTED_PROXY_IPS: str = "127.0.0.1,::1"
+
+    # Admin Panel Session & Brute-Force Protection
+    ADMIN_SESSION_EXPIRE_MINUTES: int = 480  # 8 hours
+    ADMIN_COOKIE_NAME: str = "admin_session"
+    ADMIN_COOKIE_SECURE: bool = False  # Set True behind HTTPS in production
+    ADMIN_LOGIN_MAX_ATTEMPTS: int = 5
+    ADMIN_LOGIN_LOCKOUT_MINUTES: int = 15
+    ADMIN_INITIAL_USER: Optional[str] = None
+    ADMIN_INITIAL_PASSWORD: Optional[str] = None
+    CORS_ALLOW_ORIGINS: str = ""  # Comma-separated origins when cross-origin credentials are needed
+
+    # API Rate Limiting (Configurable / Can be disabled)
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_PER_MINUTE: int = 60
+    RATE_LIMIT_BURST: int = 10
+
+    # Scraping & Source Compliance
+    PLAYWRIGHT_HEADLESS: bool = True
+    PLAYWRIGHT_TIMEOUT_MS: int = 30000
+    DEFAULT_SOURCE: str = "mock"  # 'mock', 'playwright', 'ndc', 'airlabs'
+    ENABLE_LIVE_SCRAPING: bool = False  # Set to True only when authorized credentials/URLs configured
+    MMT_BASE_URL: str = "https://www.makemytrip.com/flight/search"
+    AIRLABS_API_KEY: str = ""
+
+    # Scheduled Fare Refresher
+    SCHEDULER_ENABLED: bool = False
+    SCHEDULER_INTERVAL_HOURS: int = 2
+    SCHEDULED_ROUTES: str = "DEL-BOM,BOM-DEL,BLR-DEL,DEL-BLR,BOM-BLR,DEL-HYD"
+    SCHEDULED_DAYS_AHEAD: int = 3  # Refreshes next 3 days ahead for top routes
+
+    # Localization & Normalization Defaults
+    DEFAULT_CURRENCY: str = "INR"
+    SUPPORTED_CURRENCIES: List[str] = ["INR", "USD", "EUR", "GBP", "AED", "SGD"]
+
+    @field_validator("SUPPORTED_CURRENCIES", mode="before")
+    @classmethod
+    def parse_currencies(cls, v):
+        if isinstance(v, str):
+            return [x.strip().upper() for x in v.split(",") if x.strip()]
+        return v
+
+    @property
+    def valid_api_keys(self) -> List[str]:
+        return [k.strip() for k in self.API_KEYS.split(",") if k.strip()]
+
+    @property
+    def trusted_proxy_ips(self) -> set[str]:
+        return {ip.strip() for ip in self.TRUSTED_PROXY_IPS.split(",") if ip.strip()}
+
+    @property
+    def is_weak_secret_key(self) -> bool:
+        key = (self.SECRET_KEY or "").strip()
+        return len(key) < 32 or "change-this-secret-key" in key or "replace-with-a-secure" in key
+
+    @property
+    def target_routes(self) -> List[tuple[str, str]]:
+        routes = []
+        for r in self.SCHEDULED_ROUTES.split(","):
+            parts = r.strip().split("-")
+            if len(parts) == 2:
+                routes.append((parts[0].strip().upper(), parts[1].strip().upper()))
+        return routes
+
+
+settings = Settings()

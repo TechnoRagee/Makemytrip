@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <rect width="48" height="48" rx="10" fill="#0f172a"/>
+  <!-- Aerodynamic Vande Bharat Bullet Nose -->
+  <path d="M12 36 L16 18 C18 12 30 12 32 18 L36 36 Z" fill="#ffffff"/>
+  <!-- Dark Blue Driver Cab Windshield -->
+  <path d="M18 20 C20 16 28 16 30 20 L31 25 L17 25 Z" fill="#1e3a8a"/>
+  <!-- Blue signature ribbon stripe -->
+  <rect x="14" y="27" width="20" height="3" fill="#2563eb"/>
+  <!-- Saffron speed stripe -->
+  <rect x="15" y="31" width="18" height="2" fill="#f97316"/>
+  <!-- Twin LED Headlights -->
+  <circle cx="19" cy="34" r="1.5" fill="#facc15"/>
+  <circle cx="29" cy="34" r="1.5" fill="#facc15"/>
+</svg>

@@ -1,0 +1,756 @@
+import json
+"""
+Railway Timetable Service Layer:
+Provides high-performance MySQL lookups for Indian Railways train schedules,
+intermediate halt itineraries, inter-station train searches, and live autocomplete.
+"""
+
+import re
+from typing import Dict, List, Optional, Any
+from flight_aggregator.core.security import dumps_safe_json_ld, escape_like_wildcards
+
+
+def slugify(text: str) -> str:
+    if not text:
+        return ""
+    text = text.lower().strip()
+    text = re.sub(r"[\s\/\(\)\.\,]+", "-", text)
+    text = re.sub(r"-+", "-", text)
+    return text.strip("-")
+
+
+def calculate_duration(dep_time_str: str, arr_time_str: str, day_diff: int = 0) -> str:
+    """Calculates formatted trip duration given departure and arrival time strings."""
+    try:
+        dep_parts = [int(p) for p in dep_time_str.split(":")[:2]]
+        arr_parts = [int(p) for p in arr_time_str.split(":")[:2]]
+        dep_mins = dep_parts[0] * 60 + dep_parts[1]
+        arr_mins = (day_diff * 24 * 60) + (arr_parts[0] * 60 + arr_parts[1])
+        if arr_mins < dep_mins:
+            arr_mins += 24 * 60
+        diff = arr_mins - dep_mins
+        hrs = diff // 60
+        mins = diff % 60
+        if hrs > 0 and mins > 0:
+            return f"{hrs}h {mins}m"
+        elif hrs > 0:
+            return f"{hrs}h"
+        return f"{mins}m"
+    except Exception:
+        return "--"
+
+
+STATION_ALIASES: Dict[str, str] = {
+    # Renamed Indian Railway station codes and modern equivalents
+    "PRAYAGRAJ": "ALLAHABAD JN",
+    "PRYJ": "ALD",
+    "VIRANGANA LAKSHMIBAI": "JHANSI JN",
+    "VGLJ": "JHS",
+    "AYODHYA CANTT": "FAIZABAD JN",
+    "AYC": "FD",
+    "RANI KAMLAPATI": "HABIBGANJ",
+    "RKMP": "HBJ",
+    "MUGHALSARAI": "DD UPADHYAYA JN",
+    "MGS": "DDU",
+}
+
+
+def resolve_station_alias(text: str) -> str:
+    """Translates modern renamed station names/codes to database records."""
+    if not text:
+        return text
+    clean = text.strip().upper()
+    for alias, target in STATION_ALIASES.items():
+        if clean == alias:
+            return target
+        if f" {alias} " in f" {clean} ":
+            return clean.replace(alias, target)
+    return text
+
+
+class RailwayTimetableService:
+    @staticmethod
+    def _get_connection():
+        from flight_aggregator.core.db_helper import get_db_connection
+        return get_db_connection("railway_timetable")
+
+    @classmethod
+    def get_premier_trains_by_category(cls) -> Dict[str, List[Dict[str, Any]]]:
+        """Returns categorized trains for Rajdhani, Shatabdi, Duronto, Garib Rath, and Jan Shatabdi."""
+        categories = {
+            "vande_bharat": "Vande",
+            "rajdhani": "Rajdhani",
+            "shatabdi": "Shatabdi",
+            "duronto": "Duronto",
+            "garib_rath": "Garib",
+            "jan_shatabdi": "Jan",
+        }
+
+        result = {}
+        with cls._get_connection() as conn:
+            for key, pattern in categories.items():
+                rows = conn.execute("""
+                    SELECT 
+                        trainno,
+                        trainname,
+                        origin_stationname,
+                        dept_time,
+                        destination_stationname,
+                        arrv_time,
+                        mon, tue, wed, thu, fri, sat, sun,
+                        slug
+                    FROM rail_time
+                    WHERE traintype LIKE ? OR trainname LIKE ?
+                    ORDER BY trainno ASC
+                """, (f"%{pattern}%", f"%{pattern}%")).fetchall()
+
+                trains_list = []
+                for r in rows:
+                    days_active = []
+                    for day_code, day_name in [
+                        ("mon", "MON"), ("tue", "TUE"), ("wed", "WED"),
+                        ("thu", "THU"), ("fri", "FRI"), ("sat", "SAT"), ("sun", "SUN")
+                    ]:
+                        if r[day_code] == "Y":
+                            days_active.append(day_name)
+
+                    trains_list.append({
+                        "trainno": str(r["trainno"]),
+                        "trainname": r["trainname"],
+                        "origin": r["origin_stationname"],
+                        "dept_time": r["dept_time"],
+                        "destination": r["destination_stationname"],
+                        "arrv_time": r["arrv_time"],
+                        "running_days_str": ",".join(days_active) if days_active else "Daily",
+                        "slug": r["slug"],
+                    })
+
+                result[key] = trains_list
+
+        return result
+
+    @classmethod
+    def get_popular_corridors(cls) -> List[Dict[str, Any]]:
+        """Returns top high-frequency train corridors with count of scheduled trains."""
+        with cls._get_connection() as conn:
+            rows = conn.execute("""
+                SELECT 
+                    origin_stationname,
+                    destination_stationname,
+                    origin_slug,
+                    dest_slug,
+                    COUNT(*) as train_count,
+                    MIN(dept_time) as first_dep,
+                    MAX(dept_time) as last_dep
+                FROM rail_time
+                GROUP BY origin_slug, origin_stationname, dest_slug, origin_stationname, destination_stationname
+                HAVING COUNT(*) >= 5
+                ORDER BY train_count DESC
+                LIMIT 24
+            """).fetchall()
+
+            corridors = []
+            for r in rows:
+                corridors.append({
+                    "origin": r["origin_stationname"],
+                    "destination": r["destination_stationname"],
+                    "origin_slug": r["origin_slug"],
+                    "dest_slug": r["dest_slug"],
+                    "train_count": r["train_count"],
+                    "route_url": f"/railway-timetable/trains-from-{r['origin_slug']}-to-{r['dest_slug']}.html",
+                })
+            return corridors
+
+    @classmethod
+    def get_top_stations(cls, limit: int = 40) -> List[Dict[str, Any]]:
+        """Returns major hub stations ordered by connectivity."""
+        with cls._get_connection() as conn:
+            rows = conn.execute("""
+                SELECT stationcode, stationname, station_slug, train_count
+                FROM rail_stations
+                ORDER BY train_count DESC
+                LIMIT ?
+            """, (limit,)).fetchall()
+
+            return [
+                {
+                    "code": r["stationcode"],
+                    "name": r["stationname"],
+                    "slug": r["station_slug"],
+                    "train_count": r["train_count"],
+                    "url": f"/railway-timetable/trains-to-{r['station_slug']}.html",
+                }
+                for r in rows
+            ]
+
+    @classmethod
+    def get_trains_between_stations(cls, source: str, destination: str) -> Dict[str, Any]:
+        """
+        Finds all trains connecting source and destination.
+        Matches direct trains as well as intermediate station boarding/deboarding.
+        """
+        source_clean = resolve_station_alias(source)
+        dest_clean = resolve_station_alias(destination)
+        src_slug = slugify(source_clean)
+        dest_slug = slugify(dest_clean)
+
+        with cls._get_connection() as conn:
+            # 1. Resolve source and destination station names & codes (supporting modern aliases)
+            src_info = conn.execute("""
+                SELECT stationcode, stationname, station_slug FROM rail_stations 
+                WHERE station_slug = ? OR stationcode = ? OR stationname LIKE ? OR stationcode = ? OR stationname LIKE ?
+                LIMIT 1
+            """, (src_slug, source.upper(), f"%{source}%", source_clean.upper(), f"%{source_clean}%")).fetchone()
+
+            dest_info = conn.execute("""
+                SELECT stationcode, stationname, station_slug FROM rail_stations 
+                WHERE station_slug = ? OR stationcode = ? OR stationname LIKE ? OR stationcode = ? OR stationname LIKE ?
+                LIMIT 1
+            """, (dest_slug, destination.upper(), f"%{destination}%", dest_clean.upper(), f"%{dest_clean}%")).fetchone()
+
+            src_code = src_info["stationcode"] if src_info else source_clean.upper()
+            src_name = src_info["stationname"] if src_info else source_clean.upper()
+            dest_code = dest_info["stationcode"] if dest_info else dest_clean.upper()
+            dest_name = dest_info["stationname"] if dest_info else dest_clean.upper()
+
+            # 2. Query trains where source stop appears before destination stop
+            query = """
+                SELECT 
+                    a.trainno,
+                    t.trainname,
+                    t.traintype,
+                    a.stationcode as origin_code,
+                    a.stationname as origin_name,
+                    b.stationcode as dest_code,
+                    b.stationname as dest_name,
+                    a.departuretime as dept_time,
+                    b.arrivaltime as arrv_time,
+                    t.mon, t.tue, t.wed, t.thu, t.fri, t.sat, t.sun,
+                    t.slug,
+                    (b.distance - a.distance) as distance_km,
+                    (b.day - a.day) as day_diff
+                FROM rail_route a
+                JOIN rail_route b ON a.trainno = b.trainno AND a.stationno < b.stationno
+                JOIN rail_time t ON CAST(a.trainno AS SIGNED) = CAST(t.trainno AS SIGNED)
+                WHERE (a.station_slug = ? OR a.stationcode = ? OR a.stationname = ?)
+                  AND (b.station_slug = ? OR b.stationcode = ? OR b.stationname = ?)
+                ORDER BY a.departuretime ASC
+            """
+
+            rows = conn.execute(query, (
+                src_slug, src_code, src_name,
+                dest_slug, dest_code, dest_name
+            )).fetchall()
+
+            # If no route halts matched (e.g. station names only in rail_time), check rail_time directly
+            if not rows:
+                direct_rows = conn.execute("""
+                    SELECT 
+                        trainno,
+                        trainname,
+                        traintype,
+                        origin_stationname as origin_name,
+                        destination_stationname as dest_name,
+                        dept_time,
+                        arrv_time,
+                        mon, tue, wed, thu, fri, sat, sun,
+                        slug,
+                        0 as distance_km,
+                        0 as day_diff
+                    FROM rail_time
+                    WHERE (origin_slug = ? OR origin_stationname LIKE ?)
+                      AND (dest_slug = ? OR destination_stationname LIKE ?)
+                    ORDER BY dept_time ASC
+                """, (src_slug, f"%{source}%", dest_slug, f"%{destination}%")).fetchall()
+                rows = direct_rows
+
+            trains = []
+            for r in rows:
+                days = {
+                    "mon": r["mon"] == "Y",
+                    "tue": r["tue"] == "Y",
+                    "wed": r["wed"] == "Y",
+                    "thu": r["thu"] == "Y",
+                    "fri": r["fri"] == "Y",
+                    "sat": r["sat"] == "Y",
+                    "sun": r["sun"] == "Y",
+                }
+                day_diff = r["day_diff"] if "day_diff" in r.keys() else 0
+                duration = calculate_duration(r["dept_time"], r["arrv_time"], day_diff)
+
+                trains.append({
+                    "trainno": str(r["trainno"]),
+                    "trainname": r["trainname"],
+                    "traintype": r["traintype"] or "Express",
+                    "dept_time": r["dept_time"],
+                    "arrv_time": r["arrv_time"],
+                    "duration": duration,
+                    "distance_km": r["distance_km"] if "distance_km" in r.keys() else 0,
+                    "days": days,
+                    "slug": r["slug"],
+                    "schedule_url": f"/railway-timetable/{r['slug']}.html",
+                })
+
+            return {
+                "source": src_name,
+                "destination": dest_name,
+                "source_slug": src_slug,
+                "dest_slug": dest_slug,
+                "source_found": bool(src_info),
+                "dest_found": bool(dest_info),
+                "train_count": len(trains),
+                "trains": trains,
+            }
+
+    @classmethod
+    def get_trains_to_destination(cls, destination: str) -> Dict[str, Any]:
+        """Finds all origin stations and trains running to a specified destination station or city."""
+        dest_slug = slugify(destination)
+        with cls._get_connection() as conn:
+            stn = conn.execute("""
+                SELECT stationcode, stationname, station_slug FROM rail_stations
+                WHERE station_slug = ? OR stationcode = ? OR stationname LIKE ?
+                LIMIT 1
+            """, (dest_slug, destination.upper(), f"%{destination}%")).fetchone()
+
+            dest_name = stn["stationname"] if stn else destination.upper()
+            dest_code = stn["stationcode"] if stn else ""
+
+            # Distinct origins running to this destination
+            origins = conn.execute("""
+                SELECT DISTINCT 
+                    origin_stationname,
+                    origin_slug,
+                    COUNT(*) as count
+                FROM rail_time
+                WHERE dest_slug = ? OR destination_stationname LIKE ?
+                GROUP BY origin_slug, origin_stationname
+                ORDER BY count DESC
+            """, (dest_slug, f"%{dest_name}%")).fetchall()
+
+            # Train list
+            trains_rows = conn.execute("""
+                SELECT 
+                    trainno, trainname, traintype, origin_stationname, dept_time,
+                    destination_stationname, arrv_time, mon, tue, wed, thu, fri, sat, sun, slug
+                FROM rail_time
+                WHERE dest_slug = ? OR destination_stationname LIKE ?
+                ORDER BY dept_time ASC
+                LIMIT 100
+            """, (dest_slug, f"%{dest_name}%")).fetchall()
+
+            train_list = []
+            for r in trains_rows:
+                days = {
+                    "mon": r["mon"] == "Y",
+                    "tue": r["tue"] == "Y",
+                    "wed": r["wed"] == "Y",
+                    "thu": r["thu"] == "Y",
+                    "fri": r["fri"] == "Y",
+                    "sat": r["sat"] == "Y",
+                    "sun": r["sun"] == "Y",
+                }
+                train_list.append({
+                    "trainno": str(r["trainno"]),
+                    "trainname": r["trainname"],
+                    "traintype": r["traintype"] or "Express",
+                    "origin": r["origin_stationname"],
+                    "dept_time": r["dept_time"],
+                    "arrv_time": r["arrv_time"],
+                    "days": days,
+                    "slug": r["slug"],
+                    "schedule_url": f"/railway-timetable/{r['slug']}.html",
+                })
+
+            return {
+                "destination": dest_name,
+                "dest_code": dest_code,
+                "dest_slug": dest_slug,
+                "total_trains": len(train_list),
+                "origins": [
+                    {
+                        "origin": o["origin_stationname"],
+                        "origin_slug": o["origin_slug"],
+                        "count": o["count"],
+                        "url": f"/railway-timetable/trains-from-{o['origin_slug']}-to-{dest_slug}.html"
+                    }
+                    for o in origins
+                ],
+                "trains": train_list
+            }
+
+    @classmethod
+    def get_train_schedule(
+        cls,
+        slug: Optional[str] = None,
+        trainno: Optional[str] = None,
+        source: Optional[str] = None,
+        destination: Optional[str] = None,
+        train_name: Optional[str] = None
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Finds a train and its full station-by-station itinerary halts.
+        Supports lookup by slug, train number, or source-destination-train parameters.
+        """
+        with cls._get_connection() as conn:
+            train_row = None
+
+            if slug:
+                # Direct slug match
+                train_row = conn.execute("SELECT * FROM rail_time WHERE slug = ? LIMIT 1", (slug,)).fetchone()
+
+            if not train_row and trainno:
+                # Direct trainno match
+                train_row = conn.execute("SELECT * FROM rail_time WHERE trainno = ? LIMIT 1", (int(trainno) if trainno.isdigit() else 0,)).fetchone()
+
+            if not train_row and source and destination:
+                src_slug = slugify(source)
+                dest_slug = slugify(destination)
+                if train_name:
+                    train_row = conn.execute("""
+                        SELECT * FROM rail_time 
+                        WHERE origin_slug = ? AND dest_slug = ? AND trainname LIKE ?
+                        LIMIT 1
+                    """, (src_slug, dest_slug, f"%{train_name}%")).fetchone()
+                if not train_row:
+                    train_row = conn.execute("""
+                        SELECT * FROM rail_time 
+                        WHERE origin_slug = ? AND dest_slug = ?
+                        LIMIT 1
+                    """, (src_slug, dest_slug)).fetchone()
+
+            if not train_row:
+                return None
+
+            tno = str(train_row["trainno"])
+
+            # Query all intermediate halts in sequence
+            halts_rows = conn.execute("""
+                SELECT 
+                    stationno,
+                    stationcode,
+                    stationname,
+                    route,
+                    arrivaltime,
+                    departuretime,
+                    halttime,
+                    distance,
+                    day,
+                    station_slug
+                FROM rail_route
+                WHERE trainno = ?
+                ORDER BY stationno ASC
+            """, (tno,)).fetchall()
+
+            halts = []
+            num_halts = len(halts_rows)
+            for idx, h in enumerate(halts_rows):
+                arr = "Source" if idx == 0 else h["arrivaltime"]
+                dep = "Destination" if idx == num_halts - 1 else h["departuretime"]
+                halt_str = h["halttime"] if h["halttime"] and h["halttime"] != "--" else "2m"
+                if idx in (0, num_halts - 1):
+                    halt_str = "--"
+
+                halts.append({
+                    "stationno": h["stationno"],
+                    "code": h["stationcode"],
+                    "name": h["stationname"],
+                    "route": h["route"],
+                    "arr": arr,
+                    "dep": dep,
+                    "halt": halt_str,
+                    "distance": h["distance"],
+                    "day": h["day"],
+                    "station_slug": h["station_slug"],
+                })
+
+            days = {
+                "mon": train_row["mon"] == "Y",
+                "tue": train_row["tue"] == "Y",
+                "wed": train_row["wed"] == "Y",
+                "thu": train_row["thu"] == "Y",
+                "fri": train_row["fri"] == "Y",
+                "sat": train_row["sat"] == "Y",
+                "sun": train_row["sun"] == "Y",
+            }
+
+            total_dist = halts[-1]["distance"] if halts else 0
+            day_diff = (halts[-1]["day"] - halts[0]["day"]) if halts else 0
+            duration = calculate_duration(train_row["dept_time"], train_row["arrv_time"], day_diff)
+
+            # Helper functions for SEO and Schema.org metadata
+            def clean_stn_name(name):
+                title = name.title().strip()
+                title = title.replace(" Jn", " Jn").replace(" T", " Terminal").replace(" Ctr", " Central")
+                if "Rajendranagar" in title:
+                    title = "Rajendra Nagar Terminal"
+                if "Allahabad" in title:
+                    title = "Prayagraj Jn"
+                if "Dd Upadhyaya" in title:
+                    title = "DD Upadhyaya Jn"
+                return title
+
+            from_code = halts[0]["code"] if halts else ""
+            to_code = halts[-1]["code"] if halts else ""
+            from_stn = clean_stn_name(halts[0]["name"]) if halts else clean_stn_name(train_row["origin_stationname"])
+            to_stn = clean_stn_name(halts[-1]["name"]) if halts else clean_stn_name(train_row["destination_stationname"])
+
+            city_map = {
+                'NDLS': 'New Delhi', 'DLI': 'Delhi', 'NZM': 'Delhi', 'ANVT': 'Delhi',
+                'MMCT': 'Mumbai', 'BCT': 'Mumbai', 'CSMT': 'Mumbai', 'LTT': 'Mumbai', 'BDTS': 'Mumbai',
+                'SBC': 'Bengaluru', 'YPR': 'Bengaluru', 'SMVB': 'Bengaluru',
+                'MAS': 'Chennai', 'MS': 'Chennai',
+                'HWH': 'Kolkata', 'SDAH': 'Kolkata', 'KOAA': 'Kolkata',
+                'HYB': 'Hyderabad', 'SC': 'Secunderabad', 'KCG': 'Hyderabad',
+                'PNBE': 'Patna', 'RJPB': 'Patna', 'DNR': 'Patna',
+                'ADI': 'Ahmedabad', 'PUNE': 'Pune', 'LKO': 'Lucknow', 'BSB': 'Varanasi',
+                'CNB': 'Kanpur', 'ALD': 'Prayagraj', 'PRYJ': 'Prayagraj', 'DDU': 'DD Upadhyaya Jn'
+            }
+
+            def extract_city(code, stn_clean):
+                if code in city_map:
+                    return city_map[code]
+                for suf in [' Terminal', ' Central', ' Jn', ' Junction', ' Cantt', ' Cantonment']:
+                    if stn_clean.endswith(suf):
+                        return stn_clean[:-len(suf)].strip()
+                return stn_clean
+
+            from_city = extract_city(from_code, from_stn)
+            to_city = extract_city(to_code, to_stn)
+
+            # Train type & clean display name
+            raw_tname = train_row["trainname"].title().strip()
+            ttype = train_row["traintype"] or "Express"
+            if "Rajdhani" in raw_tname:
+                ttype = "Rajdhani Express"
+                tname_clean = "Rajdhani Express"
+            elif "Shatabdi" in raw_tname:
+                ttype = "Shatabdi Express"
+                tname_clean = "Shatabdi Express"
+            elif "Vande Bharat" in raw_tname:
+                ttype = "Vande Bharat Express"
+                tname_clean = "Vande Bharat Express"
+            elif not raw_tname.endswith("Express") and not raw_tname.endswith("Mail") and not raw_tname.endswith("Special"):
+                tname_clean = f"{raw_tname} Express"
+            else:
+                tname_clean = raw_tname
+
+            dep_hh_mm = train_row["dept_time"][:5]
+            arr_hh_mm = train_row["arrv_time"][:5]
+            dist_formatted = f"{total_dist:,}"
+
+            # Duration words (e.g. 12h 15m -> 12 hours 15 minutes)
+            dur_words_list = []
+            for p in duration.split():
+                if p.endswith('h'):
+                    dur_words_list.append(f"{p[:-1]} hours")
+                elif p.endswith('m'):
+                    dur_words_list.append(f"{p[:-1]} minutes")
+            duration_words = " ".join(dur_words_list) if dur_words_list else duration
+
+            # Days text
+            all_days = all(days.values())
+            days_text = "daily" if all_days else ", ".join([d.title() for d, v in days.items() if v])
+
+            # Next day text
+            next_day_text = ""
+            if halts and halts[-1]["day"] > halts[0]["day"]:
+                arr_hour = int(arr_hh_mm.split(':')[0]) if ':' in arr_hh_mm else 0
+                if arr_hour < 12:
+                    next_day_text = " the next morning"
+                else:
+                    next_day_text = " the next day"
+
+            # Intermediate stop list
+            mid_halts = halts[1:-1]
+            mid_names = [clean_stn_name(h["name"]) for h in mid_halts]
+            if len(mid_names) > 6:
+                mid_names = mid_names[:6]
+            if len(mid_names) == 1:
+                stop_list = mid_names[0]
+            elif len(mid_names) > 1:
+                stop_list = ", ".join(mid_names[:-1]) + " and " + mid_names[-1]
+            else:
+                stop_list = "intermediate stations"
+
+            to_stn_with_city = to_stn if to_city in to_stn else f"{to_stn}, {to_city}"
+            to_stn_paren = to_stn if to_city in to_stn else f"{to_stn} ({to_city})"
+
+            # Titles & Descriptions matching exact requested templates
+            seo_title = f"{tno} {ttype} Timetable: {from_city} to {to_city} Route"
+            meta_description = f"{tno} {tname_clean} runs {days_text} from {from_stn} ({dep_hh_mm}) to {to_stn_with_city} ({arr_hh_mm}). {dist_formatted} km in {duration}. See route, stops and halt times."
+            h1_title = f"{tno} {tname_clean}: {from_stn} to {to_stn_paren} Route & Timetable"
+            intro_text = f"Train {tno} is the {days_text} {tname_clean} from {from_stn} ({from_code}) to {to_stn} ({to_code}) in {to_city}. It departs at {dep_hh_mm}, arrives at {arr_hh_mm}{next_day_text}, covers {dist_formatted} km in {duration_words}, and stops at {stop_list}."
+
+            page_url = f"https://www.mapsofindia.com/railway-timetable/{train_row['slug']}.html"
+            route_page_url = f"https://www.mapsofindia.com/railway-timetable/trains-from-{train_row['origin_slug']}-to-{train_row['dest_slug']}.html"
+            last_verified_date = "2026-11-04"
+
+            # Schema.org JSON-LD graph matching exact prompt specification
+            schema_dict = {
+                "@context": "https://schema.org",
+                "@graph": [
+                    {
+                        "@type": "WebPage",
+                        "@id": f"{page_url}#webpage",
+                        "url": page_url,
+                        "name": seo_title,
+                        "description": meta_description,
+                        "inLanguage": "en-IN",
+                        "dateModified": last_verified_date,
+                        "isPartOf": { "@id": "https://www.mapsofindia.com/#website" },
+                        "breadcrumb": { "@id": f"{page_url}#breadcrumb" },
+                        "about": { "@id": f"{page_url}#trip" }
+                    },
+                    {
+                        "@type": "BreadcrumbList",
+                        "@id": f"{page_url}#breadcrumb",
+                        "itemListElement": [
+                            { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.mapsofindia.com/" },
+                            { "@type": "ListItem", "position": 2, "name": "Indian Railways Timetable", "item": "https://www.mapsofindia.com/railway-timetable/" },
+                            { "@type": "ListItem", "position": 3, "name": f"{from_stn} to {to_stn}", "item": route_page_url },
+                            { "@type": "ListItem", "position": 4, "name": f"{tno} {tname_clean}" }
+                        ]
+                    },
+                    {
+                        "@type": "TrainTrip",
+                        "@id": f"{page_url}#trip",
+                        "trainName": tname_clean,
+                        "trainNumber": str(tno),
+                        "departureStation": { "@type": "TrainStation", "name": from_stn, "branchCode": from_code },
+                        "arrivalStation": { "@type": "TrainStation", "name": to_stn, "branchCode": to_code },
+                        "departureTime": f"{dep_hh_mm}:00+05:30",
+                        "arrivalTime": f"{arr_hh_mm}:00+05:30"
+                    },
+                    {
+                        "@type": "FAQPage",
+                        "mainEntity": [
+                            {
+                                "@type": "Question",
+                                "name": f"What time does train {tno} leave {from_stn}?",
+                                "acceptedAnswer": { "@type": "Answer", "text": f"{tname_clean} ({tno}) departs {from_stn} at {dep_hh_mm} and runs {days_text}." }
+                            },
+                            {
+                                "@type": "Question",
+                                "name": f"How long does {tno} take to reach {to_stn}?",
+                                "acceptedAnswer": { "@type": "Answer", "text": f"It arrives at {to_stn_paren} at {arr_hh_mm}{next_day_text}, a journey of about {duration_words} covering {dist_formatted} km." }
+                            },
+                            {
+                                "@type": "Question",
+                                "name": f"Which stations does {tno} stop at?",
+                                "acceptedAnswer": { "@type": "Answer", "text": f"{stop_list}." }
+                            }
+                        ]
+                    }
+                ]
+            }
+            schema_json = dumps_safe_json_ld(schema_dict)
+
+            return {
+                "trainno": tno,
+                "trainname": train_row["trainname"],
+                "train_name_clean": tname_clean,
+                "traintype": ttype,
+                "origin": train_row["origin_stationname"],
+                "destination": train_row["destination_stationname"],
+                "from_stn": from_stn,
+                "to_stn": to_stn,
+                "from_code": from_code,
+                "to_code": to_code,
+                "from_city": from_city,
+                "to_city": to_city,
+                "to_stn_paren": to_stn_paren,
+                "dept_time": train_row["dept_time"],
+                "arrv_time": train_row["arrv_time"],
+                "dep_hh_mm": dep_hh_mm,
+                "arr_hh_mm": arr_hh_mm,
+                "duration": duration,
+                "duration_words": duration_words,
+                "total_distance_km": total_dist,
+                "dist_formatted": dist_formatted,
+                "days_text": days_text,
+                "next_day_text": next_day_text,
+                "stop_list": stop_list,
+                "slug": train_row["slug"],
+                "page_url": page_url,
+                "route_page_url": route_page_url,
+                "seo_title": seo_title,
+                "meta_description": meta_description,
+                "h1_title": h1_title,
+                "intro_text": intro_text,
+                "schema_json": schema_json,
+                "days": days,
+                "halts_count": len(halts),
+                "halts": halts,
+            }
+
+    @classmethod
+    def search_stations(cls, query: str, limit: int = 12) -> List[Dict[str, str]]:
+        """Autocomplete for station name and code."""
+        if not query or len(query.strip()) < 1:
+            return []
+
+        q = query.strip()
+        esc_q = escape_like_wildcards(q)
+        q_alias = resolve_station_alias(q)
+        esc_alias = escape_like_wildcards(q_alias)
+        with cls._get_connection() as conn:
+            rows = conn.execute("""
+                SELECT stationcode, stationname, train_count
+                FROM rail_stations
+                WHERE stationcode LIKE ? ESCAPE '!' OR stationname LIKE ? ESCAPE '!' OR stationcode LIKE ? ESCAPE '!' OR stationname LIKE ? ESCAPE '!'
+                ORDER BY 
+                    CASE WHEN stationcode = ? OR stationcode = ? THEN 0
+                         WHEN stationcode LIKE ? ESCAPE '!' OR stationcode LIKE ? ESCAPE '!' THEN 1
+                         WHEN stationname LIKE ? ESCAPE '!' OR stationname LIKE ? ESCAPE '!' THEN 2
+                         ELSE 3 END,
+                    train_count DESC
+                LIMIT ?
+            """, (f"{esc_q.upper()}%", f"%{esc_q}%", f"{esc_alias.upper()}%", f"%{esc_alias}%", 
+                  q.upper(), q_alias.upper(),
+                  f"{esc_q.upper()}%", f"{esc_alias.upper()}%",
+                  f"{esc_q}%", f"{esc_alias}%", limit)).fetchall()
+
+            return [
+                {
+                    "code": r["stationcode"],
+                    "name": r["stationname"],
+                    "display": f"{r['stationcode']} - {r['stationname']}",
+                    "value": f"{r['stationcode']} ({r['stationname']})"
+                }
+                for r in rows
+            ]
+
+    @classmethod
+    def search_trains(cls, query: str, limit: int = 12) -> List[Dict[str, str]]:
+        """Autocomplete for train numbers and names."""
+        if not query or len(query.strip()) < 1:
+            return []
+
+        q = query.strip()
+        esc_q = escape_like_wildcards(q)
+        with cls._get_connection() as conn:
+            rows = conn.execute("""
+                SELECT trainno, trainname, origin_stationname, destination_stationname, slug
+                FROM rail_time
+                WHERE CAST(trainno AS CHAR) LIKE ? ESCAPE '!' OR trainname LIKE ? ESCAPE '!'
+                ORDER BY 
+                    CASE WHEN CAST(trainno AS CHAR) = ? THEN 0
+                         WHEN CAST(trainno AS CHAR) LIKE ? ESCAPE '!' THEN 1
+                         WHEN trainname LIKE ? ESCAPE '!' THEN 2
+                         ELSE 3 END,
+                    trainno ASC
+                LIMIT ?
+            """, (f"{esc_q}%", f"%{esc_q}%", q, f"{esc_q}%", f"{esc_q}%", limit)).fetchall()
+
+            return [
+                {
+                    "trainno": str(r["trainno"]),
+                    "trainname": r["trainname"],
+                    "display": f"{r['trainno']} - {r['trainname']} ({r['origin_stationname']} -> {r['destination_stationname']})",
+                    "value": f"{r['trainno']} - {r['trainname']}",
+                    "slug": r["slug"],
+                    "url": f"/railway-timetable/{r['slug']}.html"
+                }
+                for r in rows
+            ]

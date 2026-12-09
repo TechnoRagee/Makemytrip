@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40" width="160" height="40">
+  <!-- MakeMyTrip official style badge / logo -->
+  <rect width="160" height="40" rx="8" fill="#ffffff"/>
+  <!-- "my" red badge -->
+  <rect x="52" y="7" width="34" height="26" rx="5" fill="#eb2226"/>
+  <text x="14" y="26" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="800" fill="#000000">make</text>
+  <text x="57" y="26" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="900" fill="#ffffff">my</text>
+  <text x="92" y="26" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="800" fill="#008cff">trip</text>
+</svg>

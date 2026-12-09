@@ -1,0 +1,69 @@
+{% extends "flight_schedule/base.html" %}
+
+{% block meta_tags %}
+<title>Flight Route Not Found | Maps of India Flight Schedules</title>
+<meta name="description" content="The requested flight schedule route could not be found. Search official domestic flight schedules and airline timetables across India.">
+<meta name="robots" content="noindex, follow">
+{% endblock %}
+
+{% block hero_title %}Indian Domestic Flight Schedules{% endblock %}
+{% block hero_subtitle %}Official timings, airlines, and timetable schedules across 100+ Indian airports{% endblock %}
+
+{% block content %}
+<div class="flight-card" style="padding: 40px 24px; text-align: center; border: 1px solid #e2e8f0; border-radius: 14px; background: #ffffff; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04); margin-bottom: 28px;">
+  <div style="font-size: 48px; margin-bottom: 12px;">🧭</div>
+  <h2 style="font-size: 22px; font-weight: 800; color: #0f172a; margin: 0 0 8px 0;">
+    Route Not Found
+  </h2>
+  <p style="font-size: 14.5px; color: #64748b; max-width: 580px; margin: 0 auto 24px auto; line-height: 1.6;">
+    We could not find active commercial flight schedules for 
+    <strong style="color: #0f172a;">{{ invalid_route|default('the requested route') }}</strong>.
+    Please verify the city or airport names above, or choose from one of India's high-frequency domestic flight corridors below.
+  </p>
+
+  <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+    <a href="/flight-schedule/" style="background: #0284c7; color: #ffffff; padding: 10px 22px; border-radius: 8px; font-weight: 700; font-size: 14px; text-decoration: none; box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);">
+      ✈ Explore All Flight Schedules
+    </a>
+    <a href="/railway-timetable/" style="background: #f1f5f9; color: #334155; padding: 10px 22px; border-radius: 8px; font-weight: 700; font-size: 14px; text-decoration: none; border: 1px solid #e2e8f0;">
+      🚆 Search Train Timetable
+    </a>
+  </div>
+</div>
+
+<!-- Popular Alternative Corridors -->
+<div style="margin-top: 30px;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+    <h3 style="font-size: 18px; font-weight: 800; color: #0f172a; margin: 0;">Popular Domestic Corridors</h3>
+    <a href="/flight-schedule/" style="font-size: 13px; font-weight: 700; color: #0284c7; text-decoration: none;">View All Routes →</a>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px;">
+    <a href="/flight-schedule/delhi-mumbai.html" class="corridor-card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; text-decoration: none; color: inherit; display: block; transition: all 0.2s;">
+      <div style="font-weight: 700; color: #0f172a; font-size: 14px;">Delhi to Mumbai</div>
+      <div style="font-size: 12px; color: #64748b; margin-top: 3px;">1,150 km • 86 daily flights</div>
+    </a>
+    <a href="/flight-schedule/delhi-agartala.html" class="corridor-card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; text-decoration: none; color: inherit; display: block; transition: all 0.2s;">
+      <div style="font-weight: 700; color: #0f172a; font-size: 14px;">Delhi to Agartala</div>
+      <div style="font-size: 12px; color: #64748b; margin-top: 3px;">1,502 km • Daily direct &amp; connecting</div>
+    </a>
+    <a href="/flight-schedule/delhi-bengaluru.html" class="corridor-card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; text-decoration: none; color: inherit; display: block; transition: all 0.2s;">
+      <div style="font-weight: 700; color: #0f172a; font-size: 14px;">Delhi to Bengaluru</div>
+      <div style="font-size: 12px; color: #64748b; margin-top: 3px;">1,740 km • 85 daily flights</div>
+    </a>
+    <a href="/flight-schedule/mumbai-bengaluru.html" class="corridor-card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; text-decoration: none; color: inherit; display: block; transition: all 0.2s;">
+      <div style="font-weight: 700; color: #0f172a; font-size: 14px;">Mumbai to Bengaluru</div>
+      <div style="font-size: 12px; color: #64748b; margin-top: 3px;">840 km • 113 daily flights</div>
+    </a>
+    <a href="/flight-schedule/delhi-kolkata.html" class="corridor-card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; text-decoration: none; color: inherit; display: block; transition: all 0.2s;">
+      <div style="font-weight: 700; color: #0f172a; font-size: 14px;">Delhi to Kolkata</div>
+      <div style="font-size: 12px; color: #64748b; margin-top: 3px;">1,310 km • 50 daily flights</div>
+    </a>
+    <a href="/flight-schedule/mumbai-goa.html" class="corridor-card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; text-decoration: none; color: inherit; display: block; transition: all 0.2s;">
+      <div style="font-weight: 700; color: #0f172a; font-size: 14px;">Mumbai to Goa</div>
+      <div style="font-size: 12px; color: #64748b; margin-top: 3px;">440 km • 35 daily flights</div>
+    </a>
+  </div>
+</div>
+{% endblock %}
+

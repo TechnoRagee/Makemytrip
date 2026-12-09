@@ -1,0 +1,315 @@
+{% extends "flight_schedule/base.html" %}
+
+{% block meta_tags %}
+<title>{{ seo_title }}</title>
+<meta name="description" content="{{ meta_description }}">
+<meta name="keywords" content="{{ origin_airport.city }} to {{ destination_airport.city }} flight schedule, {{ origin_airport.city }} to {{ destination_airport.city }} flights, {{ origin_airport.city }} to {{ destination_airport.city }} flight timings, Flights from {{ origin_airport.city }} to {{ destination_airport.city }}">
+<link rel="canonical" href="{{ page_url }}">
+
+<!-- Open Graph / Social SEO -->
+<meta property="og:title" content="{{ seo_title }}">
+<meta property="og:description" content="{{ meta_description }}">
+<meta property="og:url" content="{{ page_url }}">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ seo_title }}">
+<meta name="twitter:description" content="{{ meta_description }}">
+
+<!-- Schema.org JSON-LD Structured Data -->
+<script type="application/ld+json">
+{{ schema_json | safe }}
+</script>
+{% endblock %}
+
+{% block breadcrumbs %}
+<a href="/">Home</a> <span>/</span> <a href="/flight-schedule/">Flight Schedule</a> <span>/</span> <strong>{{ origin_airport.city }} to {{ destination_airport.city }} Flights</strong>
+{% endblock %}
+
+{% block hero_title %}{{ origin_airport.city }} to {{ destination_airport.city }} Flight Schedule{% endblock %}
+{% block hero_subtitle %}Timetables for direct flights between {{ origin_airport.name }} and {{ destination_airport.name }}{% endblock %}
+{% block origin_val %}{{ origin_airport.city }}{% endblock %}
+{% block dest_val %}{{ destination_airport.city }}{% endblock %}
+
+{% block content %}
+<!-- Corridor Summary Header -->
+<div class="flight-card" style="background: linear-gradient(to right, #ffffff, #f0f9ff); border-left: 5px solid #0284c7;">
+  <h1 style="font-size: 22px; font-weight: 800; color: #0f172a; margin: 0 0 10px 0; line-height: 1.35;">
+    {{ h1_title }}
+  </h1>
+  <div style="font-size: 14.5px; color: #334155; margin: 0 0 16px 0; line-height: 1.6; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px;">
+    {{ intro_text }}
+  </div>
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+    <div>
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+        <span style="font-size: 24px; font-weight: 800; color: #0f172a;">{{ origin_airport.city }} ({{ origin_airport.iata_code }})</span>
+        <span style="font-size: 22px; color: #0284c7;">➔</span>
+        <span style="font-size: 24px; font-weight: 800; color: #0f172a;">{{ destination_airport.city }} ({{ destination_airport.iata_code }})</span>
+      </div>
+      <div style="font-size: 14px; color: #64748b; display: flex; gap: 16px; flex-wrap: wrap;">
+        <span>📏 Aerial Distance: <strong>{{ distance_km|int }} km</strong></span>
+        <span>⏱ Approx Flight Time: <strong>{{ flights[0].duration_str if flights else '2h 10m' }}</strong></span>
+        <span>✈ Daily Frequency: <strong id="scheduleTotalCount">{{ total_flights }} scheduled flights</strong></span>
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+      <button type="button" onclick="openFlightMapModal()" style="background: #0284c7; color: white; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 700; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(2, 132, 199, 0.2);">
+        🗺 View Route Map
+      </button>
+      <a href="/flight-schedule/{{ reverse_slug }}.html" style="background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; padding: 10px 18px; border-radius: 8px; font-weight: 700; font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s;" onmouseover="this.style.background='#f8fafc';" onmouseout="this.style.background='#ffffff';">
+        🔄 Return Journey ({{ destination_airport.city }} ➔ {{ origin_airport.city }})
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Flight Timetable Table with Internal Scroll respective to Sidebar -->
+<div class="flight-card" style="padding: 0; overflow: hidden; margin-bottom: 24px; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);">
+  <div style="padding: 18px 22px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: #ffffff;">
+    <div>
+      <h3 style="font-size: 18px; font-weight: 800; color: #0f172a; margin: 0 0 3px 0;">
+        All Scheduled Flights ({{ flights|length }} options)
+      </h3>
+      <div style="font-size: 13px; color: #64748b;">
+        Sorted by departure time • Direct non-stop &amp; connecting services
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <span style="font-size: 12px; font-weight: 700; color: #0284c7; background: #e0f2fe; padding: 5px 12px; border-radius: 20px; display: inline-flex; align-items: center; gap: 5px;">
+        <span>↕</span> Scroll table to view all {{ flights|length }} flights
+      </span>
+    </div>
+  </div>
+
+  <div class="flight-table-scroll-container" style="max-height: 560px; overflow-y: auto; overflow-x: auto; scrollbar-width: thin; scrollbar-color: #cbd5e1 #f8fafc;">
+    <table style="width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 14px;">
+      <thead>
+        <tr style="background: #f8fafc; color: #475569; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;">
+          <th style="padding: 14px 20px; position: sticky; top: 0; background: #f8fafc; z-index: 10; border-bottom: 2px solid #e2e8f0;">Airline &amp; Flight</th>
+          <th style="padding: 14px 20px; position: sticky; top: 0; background: #f8fafc; z-index: 10; border-bottom: 2px solid #e2e8f0;">Departure</th>
+          <th style="padding: 14px 20px; position: sticky; top: 0; background: #f8fafc; z-index: 10; border-bottom: 2px solid #e2e8f0;">Arrival</th>
+          <th style="padding: 14px 20px; position: sticky; top: 0; background: #f8fafc; z-index: 10; border-bottom: 2px solid #e2e8f0;">Duration</th>
+          <th style="padding: 14px 20px; position: sticky; top: 0; background: #f8fafc; z-index: 10; border-bottom: 2px solid #e2e8f0;">Days of Operation</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if flights %}
+        {% for f in flights %}
+        <tr class="flight-schedule-row" data-stops="{{ f.stops }}" style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f0f9ff';" onmouseout="this.style.background='#ffffff';">
+          <td style="padding: 16px 20px;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <span style="font-weight: 800; font-size: 12px; color: #ffffff; background: #0f172a; padding: 4px 8px; border-radius: 6px;">{{ f.airline_code }}</span>
+              <div>
+                <strong style="color: #0f172a; font-size: 15px;">{{ f.airline_name }}</strong>
+                <div style="font-size: 12px; color: #64748b; font-weight: 600;">{{ f.flight_number }}</div>
+              </div>
+            </div>
+          </td>
+          <td style="padding: 16px 20px;">
+            <div style="font-size: 16px; font-weight: 800; color: #0f172a;">{{ f.departure_time }}</div>
+            <div style="font-size: 12px; color: #64748b;">{{ origin_airport.city }} ({{ f.terminal_origin }})</div>
+          </td>
+          <td style="padding: 16px 20px;">
+            <div style="font-size: 16px; font-weight: 800; color: #0f172a;">{{ f.arrival_time }}</div>
+            <div style="font-size: 12px; color: #64748b;">{{ destination_airport.city }} ({{ f.terminal_destination }})</div>
+          </td>
+          <td style="padding: 16px 20px;">
+            <div style="font-weight: 700; color: #0f172a;">{{ f.duration_str }}</div>
+            {% if f.stops == 0 %}
+            <div style="font-size: 12px; color: #16a34a; font-weight: 700;">Non-stop</div>
+            {% else %}
+            <div style="font-size: 12px; color: #d97706; font-weight: 700;">{{ f.stops }} Stop</div>
+            {% if f.stopover_airports %}
+            <div style="font-size: 11px; color: #64748b; font-weight: 500;">via {{ f.stopover_airports }}</div>
+            {% endif %}
+            {% endif %}
+          </td>
+          <td style="padding: 16px 20px;">
+            {% if f.is_daily %}
+            <span style="background: #dcfce7; color: #15803d; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 20px;">Daily</span>
+            {% else %}
+            <div style="display: flex; gap: 4px; font-size: 11px; font-weight: 700;">
+              {% for day in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}
+              <span style="padding: 2px 5px; border-radius: 4px; {% if day in f.days_list %}background: #e0f2fe; color: #0369a1;{% else %}background: #f1f5f9; color: #94a3b8;{% endif %}">{{ day[:1] }}</span>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        {% else %}
+        <tr>
+          <td colspan="5" style="padding: 44px 20px; text-align: center; background: #ffffff;">
+            <div style="max-width: 480px; margin: 0 auto;">
+              <div style="font-size: 34px; margin-bottom: 10px;">✈️</div>
+              <h4 style="font-size: 17px; font-weight: 800; color: #0f172a; margin: 0 0 6px 0;">No flights match the selected filter</h4>
+              <p style="font-size: 13.5px; color: #64748b; margin: 0 0 18px 0; line-height: 1.5;">
+                {% if stops_filter == 'nonstop' %}
+                There are currently no direct non-stop flights matching your criteria on the <strong>{{ origin_airport.city }} to {{ destination_airport.city }}</strong> route.
+                {% else %}
+                No scheduled flights found between {{ origin_airport.city }} and {{ destination_airport.city }} for the selected parameters.
+                {% endif %}
+              </p>
+              <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                <a href="/flight-schedule/{{ source_slug }}-{{ destination_slug }}.html" style="background: #0284c7; color: #ffffff; padding: 8px 18px; border-radius: 8px; font-weight: 700; font-size: 13px; text-decoration: none;">
+                  View All Flights ({{ unfiltered_total|default(all_flights|length) }} options)
+                </a>
+                <a href="/flight-schedule/{{ source_slug }}-flight-schedule.html" style="background: #f1f5f9; color: #475569; padding: 8px 18px; border-radius: 8px; font-weight: 700; font-size: 13px; text-decoration: none; border: 1px solid #e2e8f0;">
+                  Departures from {{ origin_airport.city }}
+                </a>
+              </div>
+            </div>
+          </td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Airport Information Cards (Matching legacy airport_detail) -->
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px;">
+  <!-- Origin Airport -->
+  <div class="flight-card" style="margin-bottom: 0;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+      <h4 style="font-size: 16px; font-weight: 800; color: #0f172a; margin: 0;">Origin Airport</h4>
+      <span style="font-size: 13px; font-weight: 800; color: #0284c7; background: #e0f2fe; padding: 3px 8px; border-radius: 4px;">{{ origin_airport.iata_code }}</span>
+    </div>
+    <div style="font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 8px;">{{ origin_airport.name }}</div>
+    <p style="font-size: 13px; color: #64748b; margin: 0 0 12px 0;">City: <strong>{{ origin_airport.city }}</strong>, Country: <strong>{{ origin_airport.country }}</strong></p>
+    <div style="border-top: 1px solid #f1f5f9; padding-top: 12px; font-size: 13px; color: #475569;">
+      <div>• <strong>Terminals:</strong> Domestic (T1, T2, T3)</div>
+      <div>• <strong>Coordinates:</strong> {{ origin_airport.latitude }}, {{ origin_airport.longitude }}</div>
+      <div>• <strong>Services:</strong> Metro link, Prepaid Taxis, DigiYatra enabled</div>
+    </div>
+    <div style="margin-top: 14px;">
+      <a href="/flight-schedule/{{ source_slug }}-flight-schedule.html" style="color: #0284c7; font-size: 13px; font-weight: 700; text-decoration: none;">
+        View all departures from {{ origin_airport.city }} ➔
+      </a>
+    </div>
+  </div>
+
+  <!-- Destination Airport -->
+  <div class="flight-card" style="margin-bottom: 0;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+      <h4 style="font-size: 16px; font-weight: 800; color: #0f172a; margin: 0;">Destination Airport</h4>
+      <span style="font-size: 13px; font-weight: 800; color: #ea580c; background: #ffedd5; padding: 3px 8px; border-radius: 4px;">{{ destination_airport.iata_code }}</span>
+    </div>
+    <div style="font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 8px;">{{ destination_airport.name }}</div>
+    <p style="font-size: 13px; color: #64748b; margin: 0 0 12px 0;">City: <strong>{{ destination_airport.city }}</strong>, Country: <strong>{{ destination_airport.country }}</strong></p>
+    <div style="border-top: 1px solid #f1f5f9; padding-top: 12px; font-size: 13px; color: #475569;">
+      <div>• <strong>Terminals:</strong> Domestic &amp; International (T1, T2)</div>
+      <div>• <strong>Coordinates:</strong> {{ destination_airport.latitude }}, {{ destination_airport.longitude }}</div>
+      <div>• <strong>Services:</strong> Airport express line, App cab pick-up points, Lounges</div>
+    </div>
+    <div style="margin-top: 14px;">
+      <a href="/flight-schedule/flights-to-{{ destination_slug }}.html" style="color: #ea580c; font-size: 13px; font-weight: 700; text-decoration: none;">
+        View all arrivals at {{ destination_airport.city }} ➔
+      </a>
+    </div>
+  </div>
+</div>
+
+
+<!-- ================= VISIBLE FAQ SECTION (EXACT PARITY WITH SCHEMA.ORG) ================= -->
+<section id="faq" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 24px 26px; margin-bottom: 24px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);">
+  <h2 style="font-size: 20px; font-weight: 800; color: #0f172a; margin: 0 0 18px 0; border-bottom: 2px solid #0284c7; padding-bottom: 10px; display: inline-block;">
+    {{ origin_airport.city }} to {{ destination_airport.city }} Flights: Frequently Asked Questions
+  </h2>
+
+  {% for item in faq_items %}
+  <div style="margin-bottom: 18px; border-bottom: 1px solid #f1f5f9; padding-bottom: 14px;">
+    <h3 style="font-size: 15.5px; font-weight: 700; color: #0f172a; margin: 0 0 6px 0;">
+      {{ item.q }}
+    </h3>
+    <p style="font-size: 14px; color: #475569; margin: 0; line-height: 1.6;">
+      {{ item.a }}
+    </p>
+  </div>
+  {% endfor %}
+</section>
+
+{% endblock %}
+
+{% block modal %}
+<!-- ================= ROUTE MAP MODAL WITH GLOBAL OVERLAY & SCROLL LOCK ================= -->
+<div id="flightMapModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(6px); z-index: 9999999; align-items: center; justify-content: center; padding: 20px;" onclick="if(event.target === this) closeFlightMapModal()">
+  <div style="background: white; border-radius: 16px; width: 100%; max-width: 900px; height: 80vh; max-height: 600px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4); position: relative; z-index: 10000000;">
+    <div style="padding: 16px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #ffffff;">
+      <h3 style="font-size: 17px; font-weight: 800; color: #0f172a; margin: 0;">
+        ✈ Aerial Flight Corridor: {{ origin_airport.city }} ({{ origin_airport.iata_code }}) ➔ {{ destination_airport.city }} ({{ destination_airport.iata_code }})
+      </h3>
+      <button type="button" onclick="closeFlightMapModal()" style="background: #f1f5f9; border: none; font-size: 18px; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: #64748b; display: flex; align-items: center; justify-content: center;">✕</button>
+    </div>
+    <div id="flightMapContainer" style="flex: 1; width: 100%; height: 100%;"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_head %}
+<!-- Leaflet CSS for Interactive Airport Map -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+{% endblock %}
+
+{% block extra_scripts %}
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  let flightMapInstance = null;
+  const origLat = {{ origin_airport.latitude }};
+  const origLon = {{ origin_airport.longitude }};
+  const destLat = {{ destination_airport.latitude }};
+  const destLon = {{ destination_airport.longitude }};
+  const origCity = "{{ origin_airport.city }}";
+  const origIata = "{{ origin_airport.iata_code }}";
+  const destCity = "{{ destination_airport.city }}";
+  const destIata = "{{ destination_airport.iata_code }}";
+
+  function openFlightMapModal() {
+    const modal = document.getElementById('flightMapModal');
+    modal.style.display = 'flex';
+    document.body.classList.add('modal-open');
+    document.documentElement.classList.add('modal-open');
+
+    setTimeout(() => {
+      if (!flightMapInstance) {
+        flightMapInstance = L.map('flightMapContainer');
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+          attribution: '© OpenStreetMap contributors'
+        }).addTo(flightMapInstance);
+
+        const origMarker = L.marker([origLat, origLon]).addTo(flightMapInstance)
+          .bindPopup(`<b>${origCity} (${origIata})</b><br>{{ origin_airport.name }}`)
+          .openPopup();
+
+        const destMarker = L.marker([destLat, destLon]).addTo(flightMapInstance)
+          .bindPopup(`<b>${destCity} (${destIata})</b><br>{{ destination_airport.name }}`);
+
+        const latlngs = [[origLat, origLon], [destLat, destLon]];
+        const polyline = L.polyline(latlngs, {color: '#0284c7', weight: 4, dashArray: '6, 8'}).addTo(flightMapInstance);
+
+        flightMapInstance.fitBounds(polyline.getBounds(), {padding: [50, 50]});
+      } else {
+        flightMapInstance.invalidateSize();
+      }
+    }, 150);
+  }
+
+  function closeFlightMapModal() {
+    const modal = document.getElementById('flightMapModal');
+    modal.style.display = 'none';
+    document.body.classList.remove('modal-open');
+    document.documentElement.classList.remove('modal-open');
+  }
+
+  // Close on outside click or ESC key
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeFlightMapModal();
+  });
+  document.getElementById('flightMapModal').addEventListener('click', (e) => {
+    if (e.target.id === 'flightMapModal') closeFlightMapModal();
+  });
+</script>
+{% endblock %}

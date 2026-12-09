@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="/assets/M%2050%20x%2050.png">
+  <link rel="shortcut icon" type="image/png" href="/assets/M%2050%20x%2050.png">
+  <link rel="apple-touch-icon" href="/assets/M%2050%20x%2050.png">
+  <title>Maps of India City Buses - Metropolitan DTC, BEST, BMTC & MTC Transit Explorer</title>
+  <meta name="description"
+    content="Explore intracity municipal bus networks across Delhi (DTC/DIMTS), Mumbai (BEST), Bengaluru (BMTC), and Chennai (MTC). Active bus counts, depots, fare tiers, and timetables.">
+  <link rel="stylesheet" href="css/style.css?v=20261015_rev19">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap"
+    rel="stylesheet">
+  <style>
+    /* Specific Page Styling for City Buses */
+    .transit-guide-section {
+      background: #ffffff;
+      padding: 64px 24px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .transit-guide-container {
+      max-width: 1220px;
+      margin: 0 auto;
+    }
+
+    .transit-guide-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+      margin-top: 32px;
+    }
+
+    .transit-guide-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 20px;
+      transition: all 0.2s ease;
+    }
+
+    .transit-guide-card:hover {
+      border-color: #93c5fd;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.04);
+    }
+
+    .transit-agency-tag {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+
+    .tag-delhi {
+      background: #dbeafe;
+      color: #1e40af;
+    }
+
+    .tag-mumbai {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .tag-blr {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .tag-chennai {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .transit-guide-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 8px;
+    }
+
+    .transit-guide-desc {
+      font-size: 13px;
+      color: #64748b;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 1024px) {
+
+      .transit-guide-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 640px) {
+
+      .transit-guide-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ================= TOP NAVIGATION NAVBAR ================= -->
+  <!-- ================= UNIFIED MAPS OF INDIA NAVBAR ================= -->
+  <header class="navbar">
+    <div class="nav-container">
+
+
+      <!-- Brand Logo -->
+      <a href="/flight-schedule/" class="brand" title="Maps of India">
+        <img src="/assets/Logo.png" alt="Maps of India" class="brand-logo-img">
+      </a>
+
+      <!-- Navigation Links -->
+      <nav class="nav-links">
+        <a href="/flight-schedule/" class="nav-link">Flight Schedules</a>
+        <a href="/railway-timetable/" class="nav-link">Railway Timetable</a>
+        <a href="/buses.html" class="nav-link">Intercity Buses</a>
+        <a href="/hotels.html" class="nav-link">Hotels</a>
+        <a href="/city-buses.html" class="nav-link active-pill">City Buses</a>
+      </nav>
+
+      <!-- Navigation Right Controls -->
+      <div class="nav-right"></div>
+
+    </div>
+  </header>
+
+  <!-- ================= HERO & SEARCH SECTION ================= -->
+  <section class="hero-section" id="metro-buses-section">
+    <div class="hero-container">
+
+      <!-- Badge -->
+      <div class="hero-badge">
+        <span class="sparkle-icon">&#10022;</span> COMMUTER TRANSIT GUIDE
+      </div>
+
+      <!-- Heading -->
+      <h1 class="hero-title">Metropolitan City Buses &amp; Local Transit Routes</h1>
+      <p class="hero-subtitle">Search live timetables, stops, depot origins, route maps, and operational schedules
+        across Delhi DTC, Mumbai BEST, Bengaluru BMTC &amp; Chennai MTC.</p>
+
+      <!-- Main Floating Search Card -->
+      <div class="search-card">
+        <div class="search-card-top">
+          <div class="transit-mode-tabs">
+            <a href="/flight-schedule/" class="transit-tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2">
+                <path
+                  d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" />
+              </svg> Flight Schedules</a>
+            <a href="/railway-timetable/" class="transit-tab"><svg width="14" height="14" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="4" y="3" width="16" height="16" rx="2" />
+                <path d="M4 11h16M12 3v8M8 19l-2 3M16 19l2 3" />
+              </svg> Railway Timetable</a>
+            <a href="/buses.html" class="transit-tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2">
+                <rect x="3" y="6" width="18" height="12" rx="2" />
+                <circle cx="7" cy="18" r="2" />
+                <circle cx="17" cy="18" r="2" />
+              </svg> Intercity Buses</a>
+            <a href="/hotels.html" class="transit-tab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                <polyline points="9 22 9 12 15 12 15 22" />
+              </svg> Hotels</a>
+            <a href="/city-buses.html" class="transit-tab active"><svg width="14" height="14" viewBox="0 0 24 24"
+                fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="6" width="18" height="12" rx="2" />
+                <circle cx="7" cy="18" r="2" />
+                <circle cx="17" cy="18" r="2" />
+              </svg> City Buses</a>
+          </div>
+          <div class="trip-type-pillgroup">
+            <button class="type-pill active">All City Routes</button>
+            <button class="type-pill">AC &amp; Electric</button>
+            <button class="type-pill">Express / Airport</button>
+          </div>
+        </div>
+
+        <!-- 5 Search Input Modules + Search Button -->
+        <div class="search-inputs-row city-bus-search-row">
+
+            <!-- FROM MODULE -->
+            <div class="input-module" onclick="document.getElementById('city-origin-input').focus()">
+              <div class="module-content">
+                <span class="module-label">FROM (BOARDING STOP / TERMINAL)</span>
+                <div class="module-value">
+                  <input type="text" id="city-origin-input" placeholder="e.g. Kashmere Gate, Majestic, CSMT..."
+                    autocomplete="off" style="width: 100%; min-width: 0; font-size: 15px;"
+                    oninput="handleCityOriginChange(this.value)"
+                    onkeydown="if(event.key==='Enter') triggerCitySearch()">
+                  <span class="code-highlight" id="city-origin-tag" style="display: none;"></span>
+                </div>
+                <span class="module-subtext" id="city-origin-subtext">Boarding terminal or bus stop</span>
+              </div>
+              <div class="module-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
+                  <circle cx="12" cy="10" r="3" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- SWAP BUTTON -->
+              <button class="swap-circle-btn" id="city-swap-btn" title="Swap Origin and Destination"
+                onclick="swapCityLocations(event)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.5">
+                  <path d="M7 16V4M7 4L3 8M7 4l4 4M17 8v12M17 20l4-4M17 20l-4-4" />
+                </svg>
+              </button>
+
+              <!-- TO MODULE -->
+              <div class="input-module" onclick="document.getElementById('city-dest-input').focus()">
+                <div class="module-content">
+                  <span class="module-label">TO (DROPPING STOP / TERMINAL)</span>
+                  <div class="module-value">
+                    <input type="text" id="city-dest-input" placeholder="e.g. Dhaula Kuan, Silk Board, BKC..."
+                      autocomplete="off" style="width: 100%; min-width: 0; font-size: 15px;"
+                      oninput="handleCityDestChange(this.value)"
+                      onkeydown="if(event.key==='Enter') triggerCitySearch()">
+                    <span class="code-highlight" id="city-dest-tag" style="display: none;"></span>
+                  </div>
+                  <span class="module-subtext" id="city-dest-subtext">Dropping terminal or bus stop</span>
+                </div>
+                <div class="module-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                </div>
+              </div>
+
+              <!-- ROUTE NUMBER / CODE MODULE -->
+              <div class="input-module" onclick="document.getElementById('city-route-no-input').focus()">
+                <div class="module-content">
+                  <span class="module-label">ROUTE NO. / CODE</span>
+                  <div class="module-value">
+                    <input type="text" id="city-route-no-input" placeholder="e.g. 724, 883, KIA-9" autocomplete="off"
+                      style="width: 100%; min-width: 0; font-size: 15px;" oninput="handleCityRouteChange(this.value)"
+                      onkeydown="if(event.key==='Enter') triggerCitySearch()">
+                    <span class="code-highlight" style="color: #0284c7; background: #e0f2fe;">BUS</span>
+                  </div>
+                  <span class="module-subtext">Route or depot code</span>
+                </div>
+                <div class="module-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2">
+                    <path d="M4 19h16M7 19v-6a2 2 0 012-2h6a2 2 0 012 2v6M9 11V6a2 2 0 012-2h2a2 2 0 012 2v5" />
+                  </svg>
+                </div>
+              </div>
+
+              <!-- PROPULSION / FLEET TYPE MODULE -->
+                <div class="input-module cabin-box" id="city-propulsion-module-box"
+                  onclick="toggleCityPropulsionDropdown(event)" title="Click to choose propulsion type">
+                  <div class="module-content">
+                    <span class="module-label">FLEET / PROPULSION</span>
+                    <div class="module-value">
+                      <span class="cabin-main-text" id="city-propulsion-display"
+                        style="white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; display: block !important; width: 100%;">All
+                        Fleet</span>
+                    </div>
+                    <span class="module-subtext" id="city-propulsion-subtext">Any Bus Type</span>
+                  </div>
+                  <div class="module-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                    </svg>
+                  </div>
+
+                  <!-- Propulsion Dropdown Menu -->
+                  <div class="cabin-dropdown-menu" id="city-propulsion-dropdown">
+                    <div class="cabin-dropdown-header">Filter by Bus Propulsion</div>
+                      <div class="cabin-opt-item active" data-prop="ALL"
+                        onclick="selectCityPropulsion('ALL', 'All Fleet', 'Any Bus Type', event)">
+                        <div>
+                          <div class="cabin-opt-title">All Fleet</div>
+                          <div class="cabin-opt-sub">Electric AC, CNG Low Floor & Standard Buses</div>
+                        </div>
+                        <div class="cabin-opt-check">✓</div>
+                      </div>
+                        <div class="cabin-opt-item" data-prop="ELECTRIC"
+                          onclick="selectCityPropulsion('ELECTRIC', 'Electric AC', 'Zero Emission', event)">
+                          <div>
+                            <div class="cabin-opt-title">⚡ Electric AC Fleet</div>
+                            <div class="cabin-opt-sub">Zero-emission air-conditioned electric buses</div>
+                          </div>
+                          <div class="cabin-opt-check">✓</div>
+                        </div>
+                          <div class="cabin-opt-item" data-prop="AIRPORT"
+                            onclick="selectCityPropulsion('AIRPORT', 'Airport Express', 'Vayu Vajra / Express', event)">
+                            <div>
+                              <div class="cabin-opt-title">✈ Airport Express</div>
+                              <div class="cabin-opt-sub">Dedicated terminal connecting airport routes</div>
+                            </div>
+                            <div class="cabin-opt-check">✓</div>
+                          </div>
+                            <div class="cabin-opt-item" data-prop="HIGH_FREQ"
+                              onclick="selectCityPropulsion('HIGH_FREQ', 'High Frequency', '&lt;10 Mins Interval', event)">
+                              <div>
+                                <div class="cabin-opt-title">🔥 High Frequency</div>
+                                <div class="cabin-opt-sub">High frequency corridors with headway ≤ 10 mins</div>
+                              </div>
+                              <div class="cabin-opt-check">✓</div>
+                            </div>
+                              <div class="cabin-opt-item" data-prop="CNG"
+                                onclick="selectCityPropulsion('CNG', 'CNG Standard', 'Low Floor & Standard', event)">
+                                <div>
+                                  <div class="cabin-opt-title">CNG Low Floor / Standard</div>
+                                  <div class="cabin-opt-sub">Traditional clean fuel municipal fleet</div>
+                                </div>
+                                <div class="cabin-opt-check">✓</div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <!-- BLUE SEARCH BUTTON -->
+                            <button class="hero-search-btn" id="city-search-trigger" title="Search City Bus Routes"
+                              onclick="triggerCitySearch()">
+                              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white"
+                                stroke-width="2.5">
+                                <circle cx="11" cy="11" r="8" />
+                                <path d="M21 21l-4.35-4.35" />
+                              </svg>
+                            </button>
+
+                        </div>
+
+                        <!-- Popular Stop Corridors Line -->
+                        <div class="popular-routes-row">
+                          <span class="popular-label">Popular Corridors:</span>
+                            <div id="city-popular-chips-container"
+                              style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                              <button class="popular-chip"
+                                onclick="quickFillCitySearch('Kashmere Gate', 'Dhaula Kuan')">Kashmere Gate ➔
+                                Dhaula Kuan</button>
+                              <button class="popular-chip"
+                                onclick="quickFillCitySearch('Anand Vihar', 'Uttam Nagar')">Anand Vihar ➔ Uttam
+                                Nagar</button>
+                              <button class="popular-chip"
+                                onclick="quickFillCitySearch('Badarpur Border', 'Shivaji Stadium')">Badarpur ➔
+                                Shivaji Stadium</button>
+                              <button class="popular-chip"
+                                onclick="quickFillCitySearch('Dwarka', 'New Delhi Railway')">Dwarka ➔ New Delhi
+                                Rly</button>
+                            </div>
+                            <button class="popular-chip" onclick="clearCitySearch()"
+                              style="background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; font-weight: 600;">✕
+                              Clear</button>
+                            <div style="margin-left: auto; display: inline-flex; align-items: center; gap: 6px;">
+                              <a href="/buses/intracity/download/json" target="_blank" rel="noopener noreferrer"
+                                class="popular-chip"
+                                style="text-decoration: none; background: #f8fafc; border: 1px solid #cbd5e1; color: #475569;"
+                                title="Download JSON dataset">⬇ JSON</a>
+                              <a href="/buses/intracity/download/csv" target="_blank" rel="noopener noreferrer"
+                                class="popular-chip"
+                                style="text-decoration: none; background: #f8fafc; border: 1px solid #cbd5e1; color: #475569;"
+                                title="Download CSV spreadsheet">⬇ CSV</a>
+                            </div>
+                          </div>
+
+                        </div>
+
+                        <!-- Metro City Selection Cards (Delhi, Mumbai, Bengaluru, Chennai) -->
+                        <div class="metro-selector-tabs" id="metro-selector-tabs">
+                          <!-- Rendered dynamically by JS with instant hydration -->
+                        </div>
+
+                        <!-- Live Metro Telemetry Highlights Banner -->
+                        <div class="metro-telemetry-banner" id="metro-telemetry-banner">
+                          <!-- Rendered dynamically by JS -->
+                        </div>
+
+                        <!-- Route Cards Dynamic Grid -->
+                        <div class="intracity-routes-grid" id="intracity-routes-grid">
+                          <!-- Injected dynamically by JS with live bus counts, depot tags, and timetables -->
+                        </div>
+
+                      </div>
+  </section>
+
+
+
+
+  <!-- ================= TRANSIT AGENCY HIGHLIGHTS & COMMUTER GUIDES ================= -->
+  <section class="transit-guide-section">
+    <div class="transit-guide-container">
+      <div class="section-header-center">
+        <div class="section-kicker"><span class="blue-dot">●</span> COMMUTER TRANSIT GUIDE</div>
+        <h2 class="section-title">Metropolitan Municipal Bus Agencies</h2>
+        <p class="section-subtext">Essential ticketing apps, concessions, and operational coverage for major Indian
+          metropolitan transit corporations.</p>
+      </div>
+
+      <div class="transit-guide-grid">
+        <div class="transit-guide-card">
+          <span class="transit-agency-tag tag-delhi">Delhi • DTC & DIMTS</span>
+          <h3 class="transit-guide-title">Delhi Transport Corporation</h3>
+          <p class="transit-guide-desc">Operates 7,250+ CNG & Electric low-floor buses. Free travel for women via Pink
+            Single-Journey Tickets. Digital tickets available on the One Delhi app and WhatsApp bot.</p>
+          <div style="margin-top: 14px;">
+              <a href="/dtc-bus-route/"
+                style="display: inline-flex; align-items: center; gap: 6px; background: #2563eb; color: white; padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none;">
+                Explore All 800+ DTC Bus Routes & Stops ➔
+              </a>
+          </div>
+        </div>
+
+        <div class="transit-guide-card">
+          <span class="transit-agency-tag tag-mumbai">Mumbai • BEST Undertaking</span>
+          <h3 class="transit-guide-title">BEST Mumbai</h3>
+          <p class="transit-guide-desc">Pioneering electric AC double-decker buses connecting CSMT, Nariman Point, BKC,
+            and suburbs. Seamless contactless tap-in tap-out with the Chalo Smart Card & Mobile App.</p>
+          <div style="margin-top: 14px;">
+              <a href="/best-bus-route/"
+                style="display: inline-flex; align-items: center; gap: 6px; background: #dc2626; color: white; padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none;">
+                Explore BEST Mumbai Bus Routes & Stops ➔
+              </a>
+          </div>
+        </div>
+
+        <div class="transit-guide-card">
+          <span class="transit-agency-tag tag-blr">Bengaluru • BMTC</span>
+          <h3 class="transit-guide-title">BMTC Bengaluru</h3>
+          <p class="transit-guide-desc">Connecting India's Silicon Valley across 2,150 routes. Features 24x7 Vayu Vajra
+            Volvo Airport shuttles (KIA-9) and Outer Ring Road corridors (500-D). Free travel under Shakti Scheme.</p>
+          <div style="margin-top: 14px;">
+              <a href="/bmtc-bus-route/"
+                style="display: inline-flex; align-items: center; gap: 6px; background: #2563eb; color: white; padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none;">
+                Explore BMTC Bengaluru Bus Routes & Stops ➔
+              </a>
+          </div>
+        </div>
+
+        <div class="transit-guide-card">
+          <span class="transit-agency-tag tag-chennai">Chennai • MTC</span>
+          <h3 class="transit-guide-title">MTC Chennai</h3>
+          <p class="transit-guide-desc">Over 3,300 buses spanning the Chennai Metropolitan Area, connecting Central,
+            CMBT Koyambedu, OMR IT Expressways, and coastal East Coast Road. Zero-fare travel for women on ordinary
+            buses.</p>
+          <div style="margin-top: 14px;">
+              <a href="/mtc-bus-route/"
+                style="display: inline-flex; align-items: center; gap: 6px; background: #059669; color: white; padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none;">
+                Explore MTC Chennai Bus Routes & Stops ➔
+              </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <footer class="footer">
+    <!-- Link columns -->
+    <nav class="panel cols" aria-label="Site map">
+      <div class="col">
+        <a href="https://www.mapsofindia.com/india/">
+          <h3>About India</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/maps/india/national-flag.htm">Flag of India</a></li>
+          <li><a href="https://www.mapsofindia.com/india/india-facts.html">Facts about India</a></li>
+          <li><a href="https://www.mapsofindia.com/geography/">Geography of India</a></li>
+          <li><a href="https://www.mapsofindia.com/history/">History of India</a></li>
+          <li><a href="https://www.mapsofindia.com/economy/">Economy of India</a></li>
+          <li><a href="https://www.mapsofindia.com/culture/">Culture of India</a></li>
+          <li><a href="https://www.mapsofindia.com/census/">India Census Maps</a></li>
+          <li><a href="https://www.mapsofindia.com/who-is-who/">Who is Who</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/google-map.html">Google Map India</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/infrastructure/">
+          <h3>Transport in India</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/roads/">Road Map of India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/national-highway.htm">National Highways in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/india-railway-map.htm">Indian Railways</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/metro-maps.html">Metro Maps</a></li>
+          <li><a href="https://www.mapsofindia.com/air-network/">Air Network in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/airportmaps.htm">Airports in India</a></li>
+          <li><a href="https://www.mapsofindia.com/water/">Ports in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/konkanrailway.html">Konkan Railway</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/states/">
+          <h3>India States &amp; UTs</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/andhra-pradesh/">Andhra Pradesh</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/gujarat/">Gujarat</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/goa/">Goa</a></li>
+          <li><a href="https://www.mapsofindia.com/punjab/">Punjab</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/kerala/">Kerala</a></li>
+          <li><a href="https://www.mapsofindia.com/west-bengal/">West Bengal</a></li>
+          <li><a href="https://www.mapsofindia.com/madhya-pradesh/">Madhya Pradesh</a></li>
+          <li><a href="https://www.mapsofindia.com/uttarakhand/">Uttarakhand</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/telangana/">Telangana</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/maps/cities/">
+          <h3>Cities Of India</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/top-ten-cities-of-india/">Top Ten Cities in India</a></li>
+          <li><a href="https://www.mapsofindia.com/agra/">Agra</a></li>
+          <li><a href="https://www.mapsofindia.com/hyderabad/">Hyderabad</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/maharashtra/pune.htm">Pune</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/rajasthan/jaipurcity.htm">Jaipur</a></li>
+          <li><a href="https://www.mapsofindia.com/chandigarh/">Chandigarh</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/uttarpradesh/kanpur.htm">Kanpur</a></li>
+          <li><a href="https://www.mapsofindia.com/amritsar/">Amritsar</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/kerala/kochi.htm">Kochi</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/tourism/">
+          <h3>Travel to India</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/hotels-india/">Hotels in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/tourist-centers.htm">Tourist Places in India</a></li>
+          <li><a href="https://www.mapsofindia.com/tourism/">India Tour</a></li>
+          <li><a href="https://www.mapsofindia.com/agra/taj-mahal.html">Taj Mahal India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/religious-places.htm">Religious Places</a></li>
+          <li><a href="https://www.mapsofindia.com/hill-stations-india/">Hill Stations in India</a></li>
+          <li><a href="https://www.mapsofindia.com/tourism/beaches-in-india.html">Beaches in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/wildlife/">Wildlife Sanctuaries</a></li>
+          <li><a href="https://www.mapsofindia.com/my-india/travel/top-10-monuments-of-india">Monuments of India</a>
+          </li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/productprofile.htm">
+          <h3>Product &amp; Services</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/custom-maps/">Custom Mapping</a></li>
+          <li><a href="https://www.mapsofindia.com/gis/">GIS Services</a></li>
+          <li><a href="https://www.mapsofindia.com/on-this-day/">On this Day in History</a></li>
+          <li><a href="https://www.mapsofindia.com/events/">Current Events</a></li>
+          <li><a href="https://www.mapsofindia.com/events/">India Events</a></li>
+          <li><a href="https://www.mapsofindia.com/my-india/">My India</a></li>
+          <li><a href="https://www.mapsofindia.com/games/">Map Games</a></li>
+          <li><a href="https://www.mapsofindia.com/ikaailand/">Ikaai Land</a></li>
+          <li><a href="https://www.mapsofindia.com/games/iknowmyindia.html">I Know My India Game</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/world-map/">
+          <h3>World Map</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/world-map/latitude-longitude.html">World Lat Long Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/physical.html">World Physical Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/continents.html">Continents Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/blank.html">Blank World Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/large.html">World Map Image</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/hindi/">World Map in Hindi</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/countries-capitals.html">Countries and Capitals of the
+              World</a></li>
+          <li><a href="https://www.mapsofindia.com/neighbouring-countries-maps/location-map-of-nepal.html">Where is
+              Nepal</a></li>
+        </ul>
+      </div>
+    </nav>
+    <!-- Utilities -->
+    <section class="panel utils" aria-labelledby="utils-title">
+      <a href="https://www.mapsofindia.com/utilities/">
+        <h4 id="utils-title">India Utilities:</h4>
+      </a>
+      <ul>
+        <li><a href="https://www.mapsofindia.com/distance/">Distance Calculator India</a></li>
+        <li><a href="https://www.mapsofindia.com/pincode/">Pin Code</a></li>
+        <li><a href="/flight-schedule/">Flight Schedule</a></li>
+        <li><a href="https://www.mapsofindia.com/ifsccode/">IFSC Code</a></li>
+        <li><a href="https://www.mapsofindia.com/railway-timetable/">Railway Time Table</a></li>
+        <li><a href="https://www.mapsofindia.com/driving-directions-maps/">Driving Direction Maps</a></li>
+        <li><a href="https://www.mapsofindia.com/maps/pocketmaps/">Road Maps</a></li>
+        <li><a href="https://www.mapsofindia.com/delhi/information/mcd-circle-rates.html">MCD Delhi Circle Rate</a></li>
+        <li><a href="https://www.mapsofindia.com/std/">STD Search</a></li>
+        <li><a href="https://www.mapsofindia.com/bus-schedule/">Bus Schedule</a></li>
+        <li><a href="https://www.mapsofindia.com/census/">India census</a></li>
+        <li><a href="https://www.mapsofindia.com/cricket/">Live Cricket Score</a></li>
+        <li><a href="https://www.mapsofindia.com/international-flight-schedule/">International Flights Schedule</a></li>
+      </ul>
+    </section>
+    <!-- Bottom links -->
+    <div class="bottom">
+      <ul>
+        <li><a href="https://www.mapsofindia.com/testimonials.html">Testimonials</a></li>
+        <li><a href="https://www.mapsofindia.com/sponsors/index.html">Sponsors Directory</a></li>
+        <li><a href="https://www.mapsofindia.com/disclaim.htm">Disclaimer</a></li>
+        <li><a href="https://www.mapsofindia.com/faq.html">FAQs</a></li>
+        <li><a href="https://www.mapsofindia.com/affiliatenetwork.htm">Our Affiliates</a></li>
+        <li><a href="https://www.mapsofindia.com/suggestamap.htm">Suggest a Map</a></li>
+        <li><a href="https://www.mapsofindia.com/become-our-sponsor.html">Become Our Sponsor</a></li>
+        <li><a href="https://www.mapsofindia.com/copyright/index.html">Copyright &amp; Terms of Use</a></li>
+        <li><a href="https://www.mapsofindia.com/privacy-policy/index.html">Privacy Policy</a></li>
+        <li><a href="https://www.mapsofindia.com/aboutus.html">About Us</a></li>
+        <li><a href="https://www.mapsofindia.com/aboutus.html#contact">Contact Us</a></li>
+        <li><a href="https://www.mapsofindia.com/feedback.html">Feedback</a></li>
+        <li><a href="https://www.mapsofindia.com/careers.html">Careers</a></li>
+        <li><a href="https://www.mapsofindia.com/sitemap.htm">Site Map</a></li>
+        <li><a href="https://www.mapsofindia.com/link/">Link to Us</a></li>
+        <li><a href="https://www.mapsofindia.com/press-release.html">Press Release</a></li>
+        <li><a href="https://www.mapsofindia.com/newsletter/">Get the latest Issue of Weekly Newsletter</a></li>
+      </ul>
+      <p class="copy">&copy; Copyright 2026 | All rights reserved | <a
+          href="https://www.mapsofindia.com/">www.mapsofindia.com</a></p>
+    </div>
+  </footer>
+
+
+  <!-- ================= RADAR / TRIP TRACKER MODAL ================= -->
+  <div class="modal-backdrop" id="radar-modal" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Live Transit GPS Tracker</h3>
+        <button class="modal-close" onclick="closeRadarModal()">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="color: #64748b; font-size: 13px; margin-bottom: 12px;">Track any flight, express train, intercity
+          coach, or city bus in real-time.</p>
+        <div class="radar-mode-tabs">
+          <button type="button" class="radar-tab active" data-mode="auto" onclick="setRadarMode('auto', this)">⚡
+            Auto-Detect</button>
+          <button type="button" class="radar-tab" data-mode="citybus" onclick="setRadarMode('citybus', this)">🚌 City
+            Buses (DTC/BEST)</button>
+          <button type="button" class="radar-tab" data-mode="train" onclick="setRadarMode('train', this)">🚆 Trains
+            (IRCTC)</button>
+          <button type="button" class="radar-tab" data-mode="intercity" onclick="setRadarMode('intercity', this)">🚍
+            Highway Coaches</button>
+          <button type="button" class="radar-tab" data-mode="flight" onclick="setRadarMode('flight', this)">✈
+            Flights</button>
+        </div>
+        <div class="modal-search-row">
+          <input type="text" id="radar-input" placeholder="City Bus Route (e.g. 813, 100, 543)" value="813">
+          <button class="modal-btn" onclick="trackTransit()">Track Now</button>
+        </div>
+        <div class="radar-chips-row">
+          <span>Popular:</span>
+          <span class="radar-chip" onclick="quickTrack('813', 'citybus')">🚌 813 (DTC Bus)</span>
+          <span class="radar-chip" onclick="quickTrack('100', 'citybus')">🚌 100 (Adarsh Nagar)</span>
+          <span class="radar-chip" onclick="quickTrack('12951', 'train')">🚆 12951 (Rajdhani)</span>
+          <span class="radar-chip" onclick="quickTrack('6E-204', 'flight')">✈ 6E-204 (IndiGo)</span>
+        </div>
+        <div id="radar-result" class="radar-box">
+          <p style="color: #64748b;">Enter any city bus route (e.g. <strong>813</strong>), train number (e.g.
+            <strong>12951</strong>), or flight code to ping live satellite telemetry.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ================= ADMIN MODAL ================= -->
+  <div class="modal-backdrop" id="admin-modal" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Maps of India Platform Operations</h3>
+        <button class="modal-close" onclick="closeAdminModal()">×</button>
+      </div>
+      <div class="modal-body">
+          <p style="color: #64748b; font-size: 13px; margin-bottom: 12px;">Manage backend scheduler, fare refreshers
+            across top routes, and monitor MySQL persistence.</p>
+          <div
+            style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 8px; font-size: 13px; margin-bottom: 14px;">
+            <div><strong>Scheduler State:</strong> <span style="color: #16a34a; font-weight: bold;">ACTIVE (Every 2
+                Hours)</span></div>
+            <div><strong>Monitored Routes:</strong> DEL-BOM, BLR-DEL, DEL-GOA, BOM-GOA</div>
+          </div>
+          <button class="modal-btn" id="btn-admin-refresh" onclick="triggerAdminRefresh()">⚡ Trigger Immediate Fare
+            Refresher Cycle</button>
+          <div id="admin-status-alert" style="margin-top: 10px; font-size: 12px; display: none;"></div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ================= BOOKING TICKET MODAL ================= -->
+    <div class="modal-backdrop" id="booking-modal" style="display: none;">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="book-modal-title">Confirm Transit Itinerary</h3>
+          <button class="modal-close" onclick="closeBookingModal()">×</button>
+        </div>
+        <div class="modal-body" id="book-modal-content">
+          <!-- Injected dynamically -->
+        </div>
+      </div>
+    </div>
+
+    <script src="js/metro_bus_data.js?v=20261116_rev4"></script>
+    <script src="js/app.js?v=20261116_rev21"></script>
+</body>
+
+</html>

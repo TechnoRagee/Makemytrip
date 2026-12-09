@@ -1,0 +1,26 @@
+# Exclude secrets, local state, caches, and oversized scratch/test artifacts from Docker builds
+.env
+.env.*
+!.env.example
+!backend/.env.example
+backend/.env
+backend/.env.*
+
+.git/
+.gitignore
+.pytest_cache/
+.venv/
+venv/
+**/__pycache__/
+*.py[cod]
+*.log
+*.sqlite*
+*.db
+
+logs/
+scratch/
+tmp/
+cloudflared.exe
+*.bat
+servercommand.txt
+media_*

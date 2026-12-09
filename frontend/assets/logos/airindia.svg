@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <rect width="48" height="48" rx="10" fill="#dc2626"/>
+  <!-- Air India Vista Arch & Sun Window -->
+  <path d="M12 36 C12 20 22 13 36 13 C30 18 20 23 20 36 Z" fill="#fbbf24"/>
+  <circle cx="28" cy="22" r="4.5" fill="#ffffff"/>
+  <path d="M28 15 L29 19 L33 19 L30 22 L31 26 L28 23 L25 26 L26 22 L23 19 L27 19 Z" fill="#dc2626" transform="scale(0.6) translate(19, 10)"/>
+  <text x="35" y="37" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">AI</text>
+</svg>

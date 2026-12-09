@@ -1,0 +1,84 @@
+{% extends "dtc_bus/base.html" %}
+
+{% block meta_tags %}
+<title>{{ operator_name|default('DTC') }} Bus - Route, Number, Timings, Schedule | Search by Bus Number</title>
+<meta name="description" content="Get {{ operator_name|default('DTC') }} bus routes, number, timings and schedule, simply by entering bus number. Here you can check {{ operator_name|default('DTC') }} buses source and destination stops as well.">
+<meta name="keywords" content="{{ operator_name|default('DTC')|lower }} bus timing, {{ operator_name|default('DTC')|lower }} bus route, {{ operator_name|default('DTC')|lower }} bus number search, {{ operator_name|default('DTC')|lower }} bus schedule.">
+<link rel="canonical" href="https://www.mapsofindia.com/{{ route_prefix|default('dtc-bus-route') }}/bus-from-{{ source|lower|replace(' ', '-') }}-to-{{ destination|lower|replace(' ', '-') }}.html">
+{% endblock %}
+
+{% block breadcrumbs %}
+<a href="/">Home</a> <span>/</span> <a href="/city-buses.html">City Buses</a> <span>/</span> <a href="/{{ route_prefix|default('dtc-bus-route') }}/">{{ operator_name|default('DTC') }} Bus Routes</a> <span>/</span> <strong>{{ source }} to {{ destination }}</strong>
+{% endblock %}
+
+{% block content %}
+<div class="dtc-card">
+  <div style="border-bottom: 2px solid #f1f5f9; padding-bottom: 18px; margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 14px;">
+      <div>
+        <span style="background: #e0f2fe; color: #0369a1; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 6px; text-transform: uppercase;">Direct & Transit Connections</span>
+        <h1 style="font-size: 26px; font-weight: 800; color: #0f172a; margin: 8px 0 4px;">{{ operator_name|default('DTC') }} Bus Schedule From {{ source }} To {{ destination }}</h1>
+        <p style="font-size: 14px; color: #64748b; margin: 0;">Found <strong>{{ total_buses }}</strong> direct {{ operator_name|default('DTC') }} buses connecting <strong>{{ source }}</strong> and <strong>{{ destination }}</strong>.</p>
+      </div>
+      <div>
+        <a href="/city-buses.html" class="mmt-cta-btn" style="background: #1d4ed8;">
+          City Buses Explorer 🏙
+        </a>
+      </div>
+    </div>
+  </div>
+
+  {% if matching_buses and matching_buses|length > 0 %}
+  <div style="display: flex; flex-direction: column; gap: 20px;">
+    {% for bus in matching_buses %}
+    <div style="background: white; border: 1px solid #e2e8f0; border-radius: 14px; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.03);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
+        <div>
+          <a href="/{{ route_prefix|default('dtc-bus-route') }}/route-for-{{ bus.slug }}.html" style="font-size: 20px; font-weight: 800; color: #1d4ed8; text-decoration: none; background: #eff6ff; padding: 4px 12px; border-radius: 8px; border: 1px solid #bfdbfe; display: inline-block;">
+            Bus No: {{ bus.bus_no }}
+          </a>
+          <span style="font-size: 13px; color: #64748b; margin-left: 10px;">
+            Full Route: {{ bus.origin }} ➔ {{ bus.destination }}
+          </span>
+        </div>
+        <a href="/{{ route_prefix|default('dtc-bus-route') }}/route-for-{{ bus.slug }}.html" style="font-size: 13px; font-weight: 700; color: #d31927; text-decoration: none;">
+          Full Route Timetable →
+        </a>
+      </div>
+
+      <!-- Stop Sequence with Source & Destination Highlighted -->
+      <div style="background: #f8fafc; border: 1px solid #f1f5f9; border-radius: 10px; padding: 14px; line-height: 2;">
+        {% for stop in bus.stops %}
+          {% if stop.is_source %}
+            <span style="background: #fee2e2; color: #dc2626; font-weight: 800; padding: 4px 8px; border-radius: 6px; border: 1px solid #fca5a5;">
+              📍 {{ stop.station }} (BOARDING)
+            </span>
+          {% elif stop.is_destination %}
+            <span style="background: #dcfce7; color: #166534; font-weight: 800; padding: 4px 8px; border-radius: 6px; border: 1px solid #86efac;">
+              🏁 {{ stop.station }} (DEBOARDING)
+            </span>
+          {% else %}
+            <span style="color: #475569; font-size: 13px;">{{ stop.station }}</span>
+          {% endif %}
+          {% if not loop.last %}
+            <span style="color: #cbd5e1; margin: 0 4px;">➔</span>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 24px; text-align: center; color: #92400e;">
+    <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">No Direct Buses Found</h3>
+    <p style="font-size: 14px; margin-bottom: 16px;">We could not find any single direct bus running directly between <strong>{{ source }}</strong> and <strong>{{ destination }}</strong>.</p>
+    <p style="font-size: 13px; color: #b45309;">Tip: Try searching for a major nearby metro interchange terminal (such as ISBT Kashmiri Gate, Anand Vihar ISBT, or Kendriya Terminal).</p>
+    <div style="margin-top: 16px;">
+      <a href="/dtc-bus-route/" style="display: inline-block; padding: 8px 16px; background: #d97706; color: white; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 13px;">
+        Browse All Bus Routes
+      </a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

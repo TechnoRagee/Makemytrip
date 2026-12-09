@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/x-icon" href="/assets/favicon.ico">
+  
+  {% block meta_tags %}
+  <title>DTC Bus Route List Delhi: Routes, Numbers, Map & Timings</title>
+  <meta name="description" content="Find complete DTC bus route information including route numbers, Delhi bus routes, maps, stops, and timings. Explore the latest Delhi bus guide.">
+  <meta name="keywords" content="dtc bus timing, dtc bus route, dtc bus number search, dtc bus schedule, delhi bus routes">
+  {% endblock %}
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  
+  <!-- Base Style Integration -->
+  <link rel="stylesheet" href="/css/style.css">
+
+  <style>
+    :root {
+      --dtc-red: #ef4444;
+      --dtc-red-dark: #dc2626;
+      --dtc-red-light: #fee2e2;
+      --dtc-green: #10b981;
+      --dtc-blue: #1d4ed8;
+      --dtc-border: #e2e8f0;
+      --dtc-bg: #f8fafc;
+    }
+
+    body {
+      background-color: var(--dtc-bg);
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      color: #0f172a;
+      line-height: 1.6;
+    }
+
+    body.modal-open,
+    html.modal-open {
+      overflow: hidden !important;
+      height: 100% !important;
+      overscroll-behavior: none !important;
+    }
+
+    .dtc-header-nav {
+      background: #ffffff;
+      border-bottom: 1px solid var(--dtc-border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .dtc-nav-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dtc-logo-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      text-decoration: none;
+    }
+
+    .dtc-brand-badge {
+      background: linear-gradient(135deg, #1d4ed8, #0284c7);
+      color: white;
+      font-weight: 800;
+      font-size: 16px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      letter-spacing: -0.02em;
+    }
+
+    .dtc-brand-sub {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--dtc-red);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .dtc-nav-links {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      flex-wrap: wrap;
+    }
+
+    .dtc-nav-links a {
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+      color: #475569;
+      padding: 6px 12px;
+      border-radius: 6px;
+      transition: all 0.15s;
+    }
+
+    .dtc-nav-links a:hover,
+    .dtc-nav-links a.active {
+      color: #1d4ed8;
+      background: #eff6ff;
+    }
+
+    .mmt-cta-btn {
+      background: #e11d48;
+      color: white !important;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 700 !important;
+      text-decoration: none;
+      transition: background 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mmt-cta-btn:hover {
+      background: #be123c;
+    }
+
+    .dtc-breadcrumbs {
+      max-width: 1200px;
+      margin: 16px auto 0;
+      padding: 0 20px;
+      font-size: 13px;
+      color: #64748b;
+    }
+
+    .dtc-breadcrumbs a {
+      color: var(--dtc-blue);
+      text-decoration: none;
+    }
+
+    .dtc-breadcrumbs span {
+      margin: 0 6px;
+    }
+
+    /* Hero Search Bar */
+    .dtc-hero-box {
+      background: #ffffff;
+      color: #0f172a;
+      padding: 40px 24px;
+      border-radius: 16px;
+      max-width: 1200px;
+      margin: 20px auto;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .dtc-hero-title {
+      font-size: 28px;
+      font-weight: 800;
+      color: #0f172a;
+      text-align: center;
+      margin-bottom: 6px;
+      letter-spacing: -0.02em;
+    }
+
+    .dtc-hero-subtitle {
+      text-align: center;
+      color: #64748b;
+      font-size: 15px;
+      margin-bottom: 30px;
+    }
+
+    .dtc-search-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 768px) {
+      .dtc-search-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .dtc-card-form {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+    }
+
+    .dtc-card-form h3 {
+      font-size: 14.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #0284c7;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dtc-input-wrap {
+      position: relative;
+      margin-bottom: 12px;
+    }
+
+    .dtc-input {
+      width: 100%;
+      height: 46px;
+      padding: 0 16px 0 42px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #0f172a;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .dtc-input:focus {
+      border-color: #0284c7;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+    }
+
+    .dtc-input-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 16px;
+      color: #64748b;
+      pointer-events: none;
+    }
+
+    .dtc-submit-btn {
+      width: 100%;
+      height: 46px;
+      background: linear-gradient(135deg, #ef4444 0%, #f87171 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.25);
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .dtc-submit-btn:hover {
+      background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+      box-shadow: 0 6px 18px rgba(239, 68, 68, 0.35);
+      transform: translateY(-1px);
+    }
+
+    .dtc-autocomplete-menu {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: white;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+      margin-top: 4px;
+      z-index: 1000;
+      max-height: 220px;
+      overflow-y: auto;
+      display: none;
+    }
+
+    .dtc-autocomplete-item {
+      padding: 10px 16px;
+      font-size: 13px;
+      color: #1e293b;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .dtc-autocomplete-item:hover {
+      background: #f0f9ff;
+      color: var(--dtc-blue);
+      font-weight: 600;
+    }
+
+    /* Content Area */
+    .dtc-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 20px 40px;
+    }
+
+    .dtc-card {
+      background: white;
+      border: 1px solid var(--dtc-border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    }
+
+    footer.footer,
+    .footer {
+      width: 1220px;
+      max-width: 100%;
+      margin: 0 auto;
+      box-sizing: border-box;
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+  <!-- Top Sticky Navigation - Multi-City Transit Hub -->
+      <!-- ================= UNIFIED MAPS OF INDIA NAVBAR ================= -->
+  <header class="navbar">
+    <div class="nav-container">
+      
+      <!-- Brand Logo -->
+      <a href="/flight-schedule/" class="brand" title="Maps of India">
+        <img src="/assets/Logo.png" alt="Maps of India" class="brand-logo-img">
+      </a>
+
+      <!-- Navigation Links -->
+      <nav class="nav-links">
+        <a href="/flight-schedule/" class="nav-link">Flight Schedules</a>
+        <a href="/railway-timetable/" class="nav-link">Railway Timetable</a>
+        <a href="/buses.html" class="nav-link">Intercity Buses</a>
+        <a href="/hotels.html" class="nav-link">Hotels</a>
+        <a href="/city-buses.html" class="nav-link active-pill">City Buses</a>
+      </nav>
+
+      <!-- Navigation Right Controls -->
+      <div class="nav-right"></div>
+
+    </div>
+  </header>
+
+  <div class="city-selector-subnav" style="background: #f1f5f9; border-bottom: 1px solid #e2e8f0; padding: 10px 0;">
+    <div style="max-width: 1220px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+      <div style="font-size: 13.5px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px;">
+        <span style="font-size: 16px;">🚌</span> <strong>{{ city_name|default('Delhi') }} Transit:</strong> <span style="color: #64748b; font-weight: 500;">{{ operator_name|default('DTC') }} Municipal City Bus Routes</span>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+        <a href="/dtc-bus-route/" style="font-size: 12.5px; font-weight: 700; padding: 5px 12px; border-radius: 6px; text-decoration: none; {% if not city_name or city_name == 'Delhi' %}background: #0284c7; color: white;{% else %}background: white; color: #475569; border: 1px solid #cbd5e1;{% endif %}">Delhi (DTC)</a>
+        <a href="/best-bus-route/" style="font-size: 12.5px; font-weight: 700; padding: 5px 12px; border-radius: 6px; text-decoration: none; {% if city_name == 'Mumbai' %}background: #0284c7; color: white;{% else %}background: white; color: #475569; border: 1px solid #cbd5e1;{% endif %}">Mumbai (BEST)</a>
+        <a href="/bmtc-bus-route/" style="font-size: 12.5px; font-weight: 700; padding: 5px 12px; border-radius: 6px; text-decoration: none; {% if city_name == 'Bengaluru' %}background: #0284c7; color: white;{% else %}background: white; color: #475569; border: 1px solid #cbd5e1;{% endif %}">Bengaluru (BMTC)</a>
+        <a href="/mtc-bus-route/" style="font-size: 12.5px; font-weight: 700; padding: 5px 12px; border-radius: 6px; text-decoration: none; {% if city_name == 'Chennai' %}background: #0284c7; color: white;{% else %}background: white; color: #475569; border: 1px solid #cbd5e1;{% endif %}">Chennai (MTC)</a>
+        <a href="/city-buses.html" style="font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 6px; text-decoration: none; background: #0f172a; color: white;">🏙 All City Buses</a>
+      </div>
+    </div>
+  </div>
+
+  
+          <div class="dtc-input-wrap">
+            <span class="dtc-input-icon">🏁</span>
+            <input type="text" id="destinationInput" class="dtc-input" placeholder="Enter Destination Stop" autocomplete="off" required>
+            <div id="destMenu" class="dtc-autocomplete-menu"></div>
+          </div>
+          <button type="submit" class="dtc-submit-btn">FIND {{ operator_name|default('DTC') }} BUSES BETWEEN STOPS</button>
+        </form>
+      </div>
+
+      <!-- Search By Bus Number -->
+      <div class="dtc-card-form">
+        <h3>🚌 Search By Bus Number</h3>
+        <form id="busNoForm" onsubmit="handleBusNoSubmit(event)">
+          <div class="dtc-input-wrap">
+            <span class="dtc-input-icon">🔢</span>
+            <input type="text" id="busNoInput" class="dtc-input" placeholder="Enter Bus Route No." autocomplete="off" required>
+            <div id="busMenu" class="dtc-autocomplete-menu"></div>
+          </div>
+          <p style="font-size: 12px; color: #64748b; margin: 4px 0 14px;">Instant schedule, all intermediate stops, frequency and reverse trip</p>
+          <button type="submit" class="dtc-submit-btn">SEARCH {{ operator_name|default('DTC') }} ROUTE</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Body Content -->
+  <main class="dtc-container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <!-- Link columns -->
+    <nav class="panel cols" aria-label="Site map">
+      <div class="col">
+        <a href="https://www.mapsofindia.com/india/"><h3>About India</h3></a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/maps/india/national-flag.htm">Flag of India</a></li>
+          <li><a href="https://www.mapsofindia.com/india/india-facts.html">Facts about India</a></li>
+          <li><a href="https://www.mapsofindia.com/geography/">Geography of India</a></li>
+          <li><a href="https://www.mapsofindia.com/history/">History of India</a></li>
+          <li><a href="https://www.mapsofindia.com/economy/">Economy of India</a></li>
+          <li><a href="https://www.mapsofindia.com/culture/">Culture of India</a></li>
+          <li><a href="https://www.mapsofindia.com/census/">India Census Maps</a></li>
+          <li><a href="https://www.mapsofindia.com/who-is-who/">Who is Who</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/google-map.html">Google Map India</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/infrastructure/"><h3>Transport in India</h3></a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/roads/">Road Map of India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/national-highway.htm">National Highways in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/india-railway-map.htm">Indian Railways</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/metro-maps.html">Metro Maps</a></li>
+          <li><a href="https://www.mapsofindia.com/air-network/">Air Network in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/airportmaps.htm">Airports in India</a></li>
+          <li><a href="https://www.mapsofindia.com/water/">Ports in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/konkanrailway.html">Konkan Railway</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/states/"><h3>India States &amp; UTs</h3></a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/andhra-pradesh/">Andhra Pradesh</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/gujarat/">Gujarat</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/goa/">Goa</a></li>
+          <li><a href="https://www.mapsofindia.com/punjab/">Punjab</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/kerala/">Kerala</a></li>
+          <li><a href="https://www.mapsofindia.com/west-bengal/">West Bengal</a></li>
+          <li><a href="https://www.mapsofindia.com/madhya-pradesh/">Madhya Pradesh</a></li>
+          <li><a href="https://www.mapsofindia.com/uttarakhand/">Uttarakhand</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/telangana/">Telangana</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/maps/cities/"><h3>Cities Of India</h3></a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/top-ten-cities-of-india/">Top Ten Cities in India</a></li>
+          <li><a href="https://www.mapsofindia.com/agra/">Agra</a></li>
+          <li><a href="https://www.mapsofindia.com/hyderabad/">Hyderabad</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/maharashtra/pune.htm">Pune</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/rajasthan/jaipurcity.htm">Jaipur</a></li>
+          <li><a href="https://www.mapsofindia.com/chandigarh/">Chandigarh</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/uttarpradesh/kanpur.htm">Kanpur</a></li>
+          <li><a href="https://www.mapsofindia.com/amritsar/">Amritsar</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/kerala/kochi.htm">Kochi</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/tourism/"><h3>Travel to India</h3></a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/hotels-india/">Hotels in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/tourist-centers.htm">Tourist Places in India</a></li>
+          <li><a href="https://www.mapsofindia.com/tourism/">India Tour</a></li>
+          <li><a href="https://www.mapsofindia.com/agra/taj-mahal.html">Taj Mahal India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/religious-places.htm">Religious Places</a></li>
+          <li><a href="https://www.mapsofindia.com/hill-stations-india/">Hill Stations in India</a></li>
+          <li><a href="https://www.mapsofindia.com/tourism/beaches-in-india.html">Beaches in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/wildlife/">Wildlife Sanctuaries</a></li>
+          <li><a href="https://www.mapsofindia.com/my-india/travel/top-10-monuments-of-india">Monuments of India</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/productprofile.htm"><h3>Product &amp; Services</h3></a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/custom-maps/">Custom Mapping</a></li>
+          <li><a href="https://www.mapsofindia.com/gis/">GIS Services</a></li>
+          <li><a href="https://www.mapsofindia.com/on-this-day/">On this Day in History</a></li>
+          <li><a href="https://www.mapsofindia.com/events/">Current Events</a></li>
+          <li><a href="https://www.mapsofindia.com/events/">India Events</a></li>
+          <li><a href="https://www.mapsofindia.com/my-india/">My India</a></li>
+          <li><a href="https://www.mapsofindia.com/games/">Map Games</a></li>
+          <li><a href="https://www.mapsofindia.com/ikaailand/">Ikaai Land</a></li>
+          <li><a href="https://www.mapsofindia.com/games/iknowmyindia.html">I Know My India Game</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/world-map/"><h3>World Map</h3></a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/world-map/latitude-longitude.html">World Lat Long Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/physical.html">World Physical Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/continents.html">Continents Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/blank.html">Blank World Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/large.html">World Map Image</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/hindi/">World Map in Hindi</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/countries-capitals.html">Countries and Capitals of the World</a></li>
+          <li><a href="https://www.mapsofindia.com/neighbouring-countries-maps/location-map-of-nepal.html">Where is Nepal</a></li>
+        </ul>
+      </div>
+    </nav>
+    <!-- Utilities -->
+    <section class="panel utils" aria-labelledby="utils-title">
+      <a href="https://www.mapsofindia.com/utilities/"><h4 id="utils-title">India Utilities:</h4></a>
+      <ul>
+        <li><a href="https://www.mapsofindia.com/distance/">Distance Calculator India</a></li>
+        <li><a href="https://www.mapsofindia.com/pincode/">Pin Code</a></li>
+        <li><a href="https://www.mapsofindia.com/flight-schedule/">Flight Schedule</a></li>
+        <li><a href="https://www.mapsofindia.com/ifsccode/">IFSC Code</a></li>
+        <li><a href="https://www.mapsofindia.com/railway-timetable/">Railway Time Table</a></li>
+        <li><a href="https://www.mapsofindia.com/driving-directions-maps/">Driving Direction Maps</a></li>
+        <li><a href="https://www.mapsofindia.com/maps/pocketmaps/">Road Maps</a></li>
+        <li><a href="https://www.mapsofindia.com/delhi/information/mcd-circle-rates.html">MCD Delhi Circle Rate</a></li>
+        <li><a href="https://www.mapsofindia.com/std/">STD Search</a></li>
+        <li><a href="https://www.mapsofindia.com/bus-schedule/">Bus Schedule</a></li>
+        <li><a href="https://www.mapsofindia.com/census/">India census</a></li>
+        <li><a href="https://www.mapsofindia.com/cricket/">Live Cricket Score</a></li>
+        <li><a href="https://www.mapsofindia.com/international-flight-schedule/">International Flights Schedule</a></li>
+      </ul>
+    </section>
+    <!-- Bottom links -->
+    <div class="bottom">
+      <ul>
+        <li><a href="https://www.mapsofindia.com/testimonials.html">Testimonials</a></li>
+        <li><a href="https://www.mapsofindia.com/sponsors/index.html">Sponsors Directory</a></li>
+        <li><a href="https://www.mapsofindia.com/disclaim.htm">Disclaimer</a></li>
+        <li><a href="https://www.mapsofindia.com/faq.html">FAQs</a></li>
+        <li><a href="https://www.mapsofindia.com/affiliatenetwork.htm">Our Affiliates</a></li>
+        <li><a href="https://www.mapsofindia.com/suggestamap.htm">Suggest a Map</a></li>
+        <li><a href="https://www.mapsofindia.com/become-our-sponsor.html">Become Our Sponsor</a></li>
+        <li><a href="https://www.mapsofindia.com/copyright/index.html">Copyright &amp; Terms of Use</a></li>
+        <li><a href="https://www.mapsofindia.com/privacy-policy/index.html">Privacy Policy</a></li>
+        <li><a href="https://www.mapsofindia.com/aboutus.html">About Us</a></li>
+        <li><a href="https://www.mapsofindia.com/aboutus.html#contact">Contact Us</a></li>
+        <li><a href="https://www.mapsofindia.com/feedback.html">Feedback</a></li>
+        <li><a href="https://www.mapsofindia.com/careers.html">Careers</a></li>
+        <li><a href="https://www.mapsofindia.com/sitemap.htm">Site Map</a></li>
+        <li><a href="https://www.mapsofindia.com/link/">Link to Us</a></li>
+        <li><a href="https://www.mapsofindia.com/press-release.html">Press Release</a></li>
+        <li><a href="https://www.mapsofindia.com/newsletter/">Get the latest Issue of Weekly Newsletter</a></li>
+      </ul>
+      <p class="copy">&copy; Copyright 2026 | All rights reserved | <a href="https://www.mapsofindia.com/">www.mapsofindia.com</a></p>
+    </div>
+  </footer>
+
+  <!-- Autocomplete and Form Redirection Script -->
+  <script>
+    const currentRoutePrefix = "{{ route_prefix|default('dtc-bus-route') }}";
+    const currentCity = "{{ city_name|default('Delhi') }}";
+
+    function setupAutocomplete(inputId, menuId, endpoint, onSelect) {
+      const input = document.getElementById(inputId);
+      const menu = document.getElementById(menuId);
+      let debounceTimer;
+
+      input.addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        const q = input.value.trim();
+        if (q.length < 2) {
+          menu.style.display = 'none';
+          return;
+        }
+
+        debounceTimer = setTimeout(() => {
+          fetch(`${endpoint}?city=${encodeURIComponent(currentCity)}&q=${encodeURIComponent(q)}`)
+            .then(res => res.json())
+            .then(data => {
+              menu.innerHTML = '';
+              if (!data || data.length === 0) {
+                menu.style.display = 'none';
+                return;
+              }
+              data.forEach(item => {
+                const text = typeof item === 'string' ? item : `${item.bus_no} (${item.origin} → ${item.destination})`;
+                const div = document.createElement('div');
+                div.className = 'dtc-autocomplete-item';
+                div.textContent = text;
+                div.addEventListener('click', () => {
+                  input.value = typeof item === 'string' ? item : item.bus_no;
+                  menu.style.display = 'none';
+                  if (onSelect) onSelect(item);
+                });
+                menu.appendChild(div);
+              });
+              menu.style.display = 'block';
+            })
+            .catch(() => { menu.style.display = 'none'; });
+        }, 200);
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!input.contains(e.target) && !menu.contains(e.target)) {
+          menu.style.display = 'none';
+        }
+      });
+    }
+
+    setupAutocomplete('originInput', 'originMenu', '/api/city-bus/autocomplete/stops');
+    setupAutocomplete('destinationInput', 'destMenu', '/api/city-bus/autocomplete/stops');
+    setupAutocomplete('busNoInput', 'busMenu', '/api/city-bus/autocomplete/buses', (item) => {
+      window.location.href = `/${currentRoutePrefix}/route-for-${item.slug}.html`;
+    });
+
+    function handleFromToSubmit(e) {
+      e.preventDefault();
+      const origin = document.getElementById('originInput').value.trim();
+      const destination = document.getElementById('destinationInput').value.trim();
+      if (!origin || !destination) return;
+      if (origin.toLowerCase() === destination.toLowerCase()) {
+        alert("Origin and Destination cannot be the same!");
+        return;
+      }
+      const slugOrigin = origin.toLowerCase().replace(/[\s\/\(\)]+/g, '-').replace(/^-+|-+$/g, '');
+      const slugDest = destination.toLowerCase().replace(/[\s\/\(\)]+/g, '-').replace(/^-+|-+$/g, '');
+      window.location.href = `/${currentRoutePrefix}/bus-from-${slugOrigin}-to-${slugDest}.html`;
+    }
+
+    function handleBusNoSubmit(e) {
+      e.preventDefault();
+      const busNo = document.getElementById('busNoInput').value.trim();
+      if (!busNo) return;
+      const slug = busNo.toLowerCase().replace(/[\s\/\(\)]+/g, '-').replace(/^-+|-+$/g, '');
+      window.location.href = `/${currentRoutePrefix}/route-for-${slug}.html`;
+    }
+  </script>
+</body>
+</html>

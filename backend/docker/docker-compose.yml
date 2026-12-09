@@ -1,0 +1,143 @@
+services:
+  # MySQL 8.4 Database (internal network + optional loopback-only binding)
+  mysql:
+    image: mysql:8.4
+    container_name: flight_mysql
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-flight_aggregator}
+      MYSQL_USER: ${MYSQL_USER:-aggregator_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in environment or .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in environment or .env}
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - backend_net
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # Redis Cache & Task Broker (authenticated + loopback-only binding)
+  redis:
+    image: redis:7-alpine
+    container_name: flight_redis
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in environment or .env}", "--appendonly", "yes"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in environment or .env}
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - backend_net
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # FastAPI REST API & Admin Web Portal
+  api:
+    build:
+      context: ../..
+      dockerfile: backend/docker/Dockerfile
+    container_name: flight_api
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DEBUG: "false"
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_USER: ${MYSQL_USER:-aggregator_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in environment or .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-flight_aggregator}
+      DATABASE_URL: mysql+aiomysql://${MYSQL_USER:-aggregator_user}:${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in environment or .env}@mysql:3306/${MYSQL_DATABASE:-flight_aggregator}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in environment or .env}@redis:6379/0
+      CACHE_BACKEND: redis
+      QUEUE_BACKEND: asyncio
+      SECRET_KEY: ${SECRET_KEY:?Set strong >=32-char SECRET_KEY}
+      API_KEYS: ${API_KEYS:?Set comma-separated API_KEYS}
+      TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-127.0.0.1,::1}
+      ADMIN_COOKIE_SECURE: ${ADMIN_COOKIE_SECURE:-true}
+      RATE_LIMIT_ENABLED: "true"
+      RATE_LIMIT_PER_MINUTE: "60"
+      SCHEDULER_ENABLED: "false"
+      DEFAULT_SOURCE: mock
+    networks:
+      - backend_net
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  # Celery Asynchronous Collector Worker
+  worker:
+    build:
+      context: ../..
+      dockerfile: backend/docker/Dockerfile
+    container_name: flight_worker
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: ["celery", "-A", "flight_aggregator.workers.celery_app.celery_app", "worker", "--loglevel=info", "--concurrency=4"]
+    environment:
+      DEBUG: "false"
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_USER: ${MYSQL_USER:-aggregator_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in environment or .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-flight_aggregator}
+      DATABASE_URL: mysql+aiomysql://${MYSQL_USER:-aggregator_user}:${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in environment or .env}@mysql:3306/${MYSQL_DATABASE:-flight_aggregator}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in environment or .env}@redis:6379/0
+      CACHE_BACKEND: redis
+      SECRET_KEY: ${SECRET_KEY:?Set strong >=32-char SECRET_KEY}
+      API_KEYS: ${API_KEYS:?Set comma-separated API_KEYS}
+      DEFAULT_SOURCE: mock
+    networks:
+      - backend_net
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+networks:
+  backend_net:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  redis_data:

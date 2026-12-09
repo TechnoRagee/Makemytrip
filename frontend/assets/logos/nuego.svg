@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <rect width="48" height="48" rx="10" fill="#065f46"/>
+  <!-- Electric Leaf / Bolt -->
+  <path d="M26 12 L16 26 L23 26 L20 36 L32 22 L25 22 Z" fill="#4ade80"/>
+  <!-- Circular Eco Halo -->
+  <circle cx="24" cy="24" r="16" stroke="#22c55e" stroke-width="2" stroke-dasharray="4 2" fill="none"/>
+  <text x="24" y="44" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="7" font-weight="900" fill="#a7f3d0" text-anchor="middle" letter-spacing="0.5">NUEGO</text>
+</svg>

@@ -1,0 +1,155 @@
+{% extends "railway_timetable/base.html" %}
+
+{% block meta_tags %}
+<title>Trains to {{ destination }} - Timetable, Arrival Times & Origin Stations</title>
+<meta name="description" content="Find all trains to {{ destination }}. Explore direct trains and connecting origins with scheduled arrival times and running days.">
+<meta name="keywords" content="trains to {{ destination }}, {{ destination }} trains, trains arriving at {{ destination }}, {{ destination }} railway timetable">
+<link rel="canonical" href="https://www.mapsofindia.com/railway-timetable/trains-to-{{ dest_slug }}.html">
+
+<!-- Schema.org JSON-LD Structured Data -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://www.mapsofindia.com/railway-timetable/trains-to-{{ dest_slug }}.html#webpage",
+      "url": "https://www.mapsofindia.com/railway-timetable/trains-to-{{ dest_slug }}.html",
+      "name": "Trains to {{ destination }} - Timetable, Arrival Times & Origin Stations",
+      "description": "Find all trains to {{ destination }}. Explore direct trains and connecting origins with scheduled arrival times and running days.",
+      "inLanguage": "en-IN",
+      "isPartOf": { "@id": "https://www.mapsofindia.com/#website" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.mapsofindia.com/railway-timetable/trains-to-{{ dest_slug }}.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.mapsofindia.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Indian Railways Timetable", "item": "https://www.mapsofindia.com/railway-timetable/" },
+        { "@type": "ListItem", "position": 3, "name": "Trains to {{ destination }}" }
+      ]
+    }
+  ]
+}
+</script>
+{% endblock %}
+
+{% block breadcrumbs %}
+<a href="/">Home</a> <span>/</span> 
+<a href="/railway-timetable/">Railway Time Table</a> <span>/</span> 
+<strong>Trains to {{ destination }}</strong>
+{% endblock %}
+
+{% block hero_title %}Trains to {{ destination }}{% endblock %}
+{% block hero_subtitle %}Explore {{ total_trains }} scheduled trains and direct railway origins arriving at {{ destination }}{% endblock %}
+
+{% block content %}
+<style>
+  .origins-cloud-box {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 30px;
+  }
+  .origins-cloud-title {
+    font-size: 15px;
+    font-weight: 800;
+    color: #0f172a;
+    margin-bottom: 12px;
+  }
+  .origins-tag-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .origin-tag-pill {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #1e293b;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.15s;
+  }
+  .origin-tag-pill:hover {
+    background: #0284c7;
+    color: #ffffff;
+    border-color: #0284c7;
+  }
+</style>
+
+<!-- Origins Quick Filter Grid -->
+{% if origins %}
+<div class="origins-cloud-box">
+  <div class="origins-cloud-title">Popular Direct Origins to {{ destination }} ({{ origins|length }} Stations)</div>
+  <div class="origins-tag-grid">
+    {% for o in origins %}
+    <a href="{{ o.url }}" class="origin-tag-pill">
+      From {{ o.origin }} ({{ o.count }})
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Arriving Trains Table -->
+<div class="section-title-wrap">
+  <div>
+    <h3 class="section-title">All Scheduled Trains to {{ destination }}</h3>
+    <p class="section-desc">Showing daily and weekly services terminating or arriving at {{ destination }}</p>
+  </div>
+  <span class="badge-counter">{{ trains|length }} Trains</span>
+</div>
+
+<div class="rail-table-card">
+  <table class="rail-table">
+    <thead>
+      <tr>
+        <th>Train No.</th>
+        <th>Train Name</th>
+        <th>Origin Station</th>
+        <th>Departure</th>
+        <th>Arrival at {{ destination }}</th>
+        <th>Running Days</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in trains %}
+      <tr>
+        <td>
+          <a href="{{ t.schedule_url }}" style="font-weight: 800; color: #0284c7; text-decoration: none;">
+            #{{ t.trainno }}
+          </a>
+        </td>
+        <td>
+          <a href="{{ t.schedule_url }}" style="font-weight: 600; color: #0f172a; text-decoration: none;">
+            {{ t.trainname }}
+          </a>
+        </td>
+        <td><strong>{{ t.origin }}</strong></td>
+        <td>{{ t.dept_time }}</td>
+        <td><strong style="color: #0284c7;">{{ t.arrv_time }}</strong></td>
+        <td>
+          <span class="day-pill {% if t.days.mon %}active{% else %}inactive{% endif %}" title="Monday">M</span>
+          <span class="day-pill {% if t.days.tue %}active{% else %}inactive{% endif %}" title="Tuesday">T</span>
+          <span class="day-pill {% if t.days.wed %}active{% else %}inactive{% endif %}" title="Wednesday">W</span>
+          <span class="day-pill {% if t.days.thu %}active{% else %}inactive{% endif %}" title="Thursday">T</span>
+          <span class="day-pill {% if t.days.fri %}active{% else %}inactive{% endif %}" title="Friday">F</span>
+          <span class="day-pill {% if t.days.sat %}active{% else %}inactive{% endif %}" title="Saturday">S</span>
+          <span class="day-pill {% if t.days.sun %}active{% else %}inactive{% endif %}" title="Sunday">S</span>
+        </td>
+        <td>
+          <a href="{{ t.schedule_url }}" style="font-weight: 700; font-size: 12px; color: #0284c7; text-decoration: none;">
+            View Halts ➔
+          </a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

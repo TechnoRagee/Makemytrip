@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <rect width="48" height="48" rx="10" fill="#ea580c"/>
+  <!-- Expressive dynamic swirl -->
+  <path d="M10 32 C18 16 30 14 38 18 C30 20 22 25 18 36 Z" fill="#ffffff" opacity="0.9"/>
+  <path d="M16 35 C22 24 32 22 38 25 C32 27 26 31 23 37 Z" fill="#fbbf24"/>
+  <text x="25" y="30" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="14" font-weight="900" fill="#ffffff" text-anchor="middle" letter-spacing="-0.5">IX</text>
+</svg>

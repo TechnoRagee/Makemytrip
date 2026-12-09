@@ -1,0 +1,394 @@
+{% extends "railway_timetable/base.html" %}
+
+{% block meta_tags %}
+<title>{{ train.seo_title }}</title>
+<meta name="description" content="{{ train.meta_description }}">
+<meta name="keywords" content="{{ train.trainno }}, {{ train.train_name_clean }}, {{ train.from_stn }} to {{ train.to_stn }} train, {{ train.train_name_clean }} schedule, train route, halt stations, irctc train timetable">
+<link rel="canonical" href="{{ train.page_url }}">
+
+<!-- Open Graph / Facebook -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{ train.page_url }}">
+<meta property="og:title" content="{{ train.seo_title }}">
+<meta property="og:description" content="{{ train.meta_description }}">
+
+<!-- Twitter -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:url" content="{{ train.page_url }}">
+<meta name="twitter:title" content="{{ train.seo_title }}">
+<meta name="twitter:description" content="{{ train.meta_description }}">
+
+<!-- Schema.org JSON-LD Structured Data -->
+<script type="application/ld+json">
+{{ train.schema_json | safe }}
+</script>
+{% endblock %}
+
+{% block breadcrumbs %}
+<a href="/flight-schedule/">Home</a> <span>/</span> 
+<a href="/railway-timetable/">Indian Railways Timetable</a> <span>/</span> 
+<a href="{{ train.route_page_url }}">{{ train.from_stn }} to {{ train.to_stn }}</a> <span>/</span> 
+<strong>{{ train.trainno }} {{ train.train_name_clean }}</strong>
+{% endblock %}
+
+{% block hero_title %}{{ train.h1_title }}{% endblock %}
+{% block hero_subtitle %}Official timings, route halt schedules, intermediate stations, and running days for train {{ train.trainno }} {{ train.train_name_clean }}{% endblock %}
+
+{% block content %}
+<style>
+  .train-header-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 28px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.03);
+  }
+
+  .train-main-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #f1f5f9;
+    padding-bottom: 20px;
+    margin-bottom: 20px;
+  }
+
+  .train-title-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .train-number-badge {
+    background: #0284c7;
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: 800;
+    padding: 8px 16px;
+    border-radius: 10px;
+    letter-spacing: 0.02em;
+  }
+
+  .train-name-lg {
+    font-size: 22px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+  }
+
+  .train-route-endpoints {
+    font-size: 14px;
+    color: #64748b;
+    margin-top: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .train-stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px;
+  }
+
+  .stat-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+
+  .stat-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .stat-value {
+    font-size: 16px;
+    font-weight: 800;
+    color: #0f172a;
+    margin-top: 4px;
+  }
+
+  /* Halts Highlight */
+  .halt-source {
+    background: #f0fdf4 !important;
+    font-weight: 700;
+    color: #166534;
+  }
+
+  .halt-destination {
+    background: #eff6ff !important;
+    font-weight: 700;
+    color: #1e40af;
+  }
+</style>
+
+<!-- Train Header Summary Card -->
+<div class="train-header-card">
+  <div class="train-main-info">
+    <div class="train-title-group">
+      <div class="train-number-badge">
+        #{{ train.trainno }}
+      </div>
+      <div>
+        <h1 class="train-name-lg" style="font-size: 24px; font-weight: 800; color: #0f172a; margin: 0 0 6px 0; line-height: 1.35;">
+          {{ train.h1_title }}
+        </h1>
+        <div class="train-route-endpoints">
+          <span style="font-weight: 700; color: #0284c7;">{{ train.from_stn }} ({{ train.from_code }})</span>
+          <span style="color: #64748b;">➔</span>
+          <span style="font-weight: 700; color: #0284c7;">{{ train.to_stn }} ({{ train.to_code }})</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div style="font-size: 11px; font-weight: 700; color: #64748b; margin-bottom: 6px; text-align: right;">RUNNING DAYS:</div>
+      <div>
+        <span class="day-pill {% if train.days.mon %}active{% else %}inactive{% endif %}" title="Monday">M</span>
+        <span class="day-pill {% if train.days.tue %}active{% else %}inactive{% endif %}" title="Tuesday">T</span>
+        <span class="day-pill {% if train.days.wed %}active{% else %}inactive{% endif %}" title="Wednesday">W</span>
+        <span class="day-pill {% if train.days.thu %}active{% else %}inactive{% endif %}" title="Thursday">T</span>
+        <span class="day-pill {% if train.days.fri %}active{% else %}inactive{% endif %}" title="Friday">F</span>
+        <span class="day-pill {% if train.days.sat %}active{% else %}inactive{% endif %}" title="Saturday">S</span>
+        <span class="day-pill {% if train.days.sun %}active{% else %}inactive{% endif %}" title="Sunday">S</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="train-stats-row">
+    <div class="stat-box">
+      <div class="stat-label">Departure Time</div>
+      <div class="stat-value" style="color: #16a34a;">{{ train.dept_time }}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Arrival Time</div>
+      <div class="stat-value" style="color: #0284c7;">{{ train.arrv_time }}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Total Duration</div>
+      <div class="stat-value">{{ train.duration }}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Total Distance</div>
+      <div class="stat-value">{% if train.total_distance_km > 0 %}{{ train.total_distance_km }} km{% else %}--{% endif %}</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Total Halts</div>
+      <div class="stat-value">{{ train.halts_count }} stations</div>
+    </div>
+  </div>
+</div>
+
+<!-- Live IRCTC Telemetry & Booking Strip -->
+<div class="api-telemetry-strip" style="background: linear-gradient(135deg, #f0fdf4 0%, #e0f2fe 100%); border: 1px solid #bae6fd; border-radius: 12px; padding: 16px 20px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.05);">
+  <div style="display: flex; align-items: center; gap: 14px;">
+    <div style="background: white; border: 1px solid #bfdbfe; border-radius: 20px; padding: 4px 10px; display: flex; align-items: center; gap: 6px;">
+      <span style="width: 8px; height: 8px; border-radius: 50%; background: #16a34a; display: inline-block;"></span>
+      <span style="font-size: 11px; font-weight: 800; color: #0284c7; text-transform: uppercase;">MAPS OF INDIA LIVE RAIL API</span>
+    </div>
+    <div>
+      <div style="font-size: 13.5px; font-weight: 700; color: #0f172a;">Live Class Availability & Instant IRCTC Booking</div>
+      <div style="font-size: 12px; color: #64748b;">
+        Real-time berth telemetry and tickets for train #{{ train.trainno }}
+        <span id="train-season-badge" style="display: none; margin-left: 8px; background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; border: 1px solid #fde68a;"></span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;" id="train-live-api-controls">
+    <div style="display: flex; align-items: center; gap: 6px; background: white; padding: 4px 8px; border-radius: 8px; border: 1px solid #cbd5e1;">
+      <span style="font-size: 11px; font-weight: 700; color: #475569;">📅 Date:</span>
+      <input type="date" id="trainTravelDate" style="border: none; font-size: 12px; font-weight: 600; color: #0f172a; outline: none;" onchange="loadTrainFares()">
+    </div>
+    <div style="display: flex; align-items: center; gap: 6px; background: white; padding: 4px 8px; border-radius: 8px; border: 1px solid #cbd5e1;">
+      <span style="font-size: 11px; font-weight: 700; color: #475569;">Quota:</span>
+      <select id="trainQuotaSelect" style="border: none; font-size: 12px; font-weight: 600; color: #0f172a; outline: none; background: transparent;" onchange="loadTrainFares()">
+        <option value="GN">General (GN)</option>
+        <option value="TATKAL">Tatkal (TQ)</option>
+        <option value="LADIES">Ladies (LD)</option>
+      </select>
+    </div>
+    <div id="train-detail-fares-row" style="display: flex; gap: 6px; flex-wrap: wrap;">
+      <span style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 9px; font-size: 11px; font-weight: 600; color: #64748b;">⚡ Querying live fares...</span>
+    </div>
+  </div>
+</div>
+
+<!-- Complete Station Halts Itinerary Table -->
+<div class="section-title-wrap">
+  <div>
+    <h3 class="section-title">Station Itinerary & Halt Timetable</h3>
+    <p class="section-desc">Detailed timetable with arrival, departure, halt duration, and cumulative distance</p>
+  </div>
+
+  <!-- Train SEO Intro Paragraph -->
+  <div class="train-intro-box" style="background: #f8fafc; border-left: 4px solid #0284c7; padding: 14px 18px; border-radius: 0 10px 10px 0; margin-top: 18px; font-size: 14.5px; line-height: 1.6; color: #334155;">
+    <p style="margin: 0; font-weight: 500;">{{ train.intro_text }}</p>
+  </div>
+</div>
+
+<div class="rail-table-card">
+  <table class="rail-table">
+    <thead>
+      <tr>
+        <th style="width: 50px;">#</th>
+        <th>Code</th>
+        <th>Station Name</th>
+        <th>Arrival</th>
+        <th>Departure</th>
+        <th>Halt</th>
+        <th>Distance</th>
+        <th>Day</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for h in train.halts %}
+      <tr class="{% if loop.first %}halt-source{% elif loop.last %}halt-destination{% endif %}">
+        <td><strong>{{ h.stationno }}</strong></td>
+        <td>
+          <a href="/railway-timetable/trains-to-{{ h.station_slug }}.html" style="font-weight: 800; color: #0284c7; text-decoration: none;">
+            {{ h.code }}
+          </a>
+        </td>
+        <td>
+          <a href="/railway-timetable/trains-to-{{ h.station_slug }}.html" style="font-weight: 600; color: #0f172a; text-decoration: none;">
+            {{ h.name }}
+          </a>
+        </td>
+        <td>
+          {% if loop.first %}
+            <span style="font-weight: 700; color: #16a34a;">Source</span>
+          {% else %}
+            {{ h.arr }}
+          {% endif %}
+        </td>
+        <td>
+          {% if loop.last %}
+            <span style="font-weight: 700; color: #1e40af;">Destination</span>
+          {% else %}
+            {{ h.dep }}
+          {% endif %}
+        </td>
+        <td>
+          {% if loop.first or loop.last %}
+            --
+          {% else %}
+            <span style="font-weight: 600; color: #ea580c;">{{ h.halt }}</span>
+          {% endif %}
+        </td>
+        <td>{{ h.distance }} km</td>
+        <td><span style="font-size: 11.5px; font-weight: 700; background: #f1f5f9; padding: 2px 6px; border-radius: 4px;">Day {{ h.day }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<!-- ================= FAQ SECTION ================= -->
+<section id="faq" class="rail-faq-section" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 26px 28px; margin-top: 32px; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
+  <h2 style="font-size: 22px; font-weight: 800; color: #0f172a; margin: 0 0 22px 0; border-bottom: 2px solid #f1f5f9; padding-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+    <span>❓</span> {{ train.trainno }} {{ train.train_name_clean }}: Frequently Asked Questions
+  </h2>
+
+  <div style="display: flex; flex-direction: column; gap: 18px;">
+    <div class="faq-item" style="border-bottom: 1px solid #f1f5f9; padding-bottom: 16px;">
+      <h3 style="font-size: 16px; font-weight: 700; color: #0284c7; margin: 0 0 6px 0;">
+        What time does train {{ train.trainno }} leave {{ train.from_stn }}?
+      </h3>
+      <p style="font-size: 14px; color: #334155; margin: 0; line-height: 1.6;">
+        {{ train.train_name_clean }} ({{ train.trainno }}) departs {{ train.from_stn }} at {{ train.dep_hh_mm }}.
+      </p>
+    </div>
+
+    <div class="faq-item" style="border-bottom: 1px solid #f1f5f9; padding-bottom: 16px;">
+      <h3 style="font-size: 16px; font-weight: 700; color: #0284c7; margin: 0 0 6px 0;">
+        What time does train {{ train.trainno }} reach {{ train.to_stn_paren }}?
+      </h3>
+      <p style="font-size: 14px; color: #334155; margin: 0; line-height: 1.6;">
+        {{ train.train_name_clean }} ({{ train.trainno }}) arrives at {{ train.to_stn_paren }} at {{ train.arr_hh_mm }}{{ train.next_day_text }}.
+      </p>
+    </div>
+
+    <div class="faq-item" style="border-bottom: 1px solid #f1f5f9; padding-bottom: 16px;">
+      <h3 style="font-size: 16px; font-weight: 700; color: #0284c7; margin: 0 0 6px 0;">
+        On which days does train {{ train.trainno }} run?
+      </h3>
+      <p style="font-size: 14px; color: #334155; margin: 0; line-height: 1.6;">
+        {{ train.train_name_clean }} ({{ train.trainno }}) runs {{ train.days_text }}.
+      </p>
+    </div>
+
+    <div class="faq-item">
+      <h3 style="font-size: 16px; font-weight: 700; color: #0284c7; margin: 0 0 6px 0;">
+        What is the timetable of train {{ train.trainno }}?
+      </h3>
+      <p style="font-size: 14px; color: #334155; margin: 0; line-height: 1.6;">
+        {{ train.trainno }} {{ train.train_name_clean }} departs {{ train.from_stn }} at {{ train.dep_hh_mm }} and arrives at {{ train.to_stn_paren }} at {{ train.arr_hh_mm }}, running {{ train.days_text }}.
+      </p>
+    </div>
+  </div>
+</section>
+
+
+
+
+<script>
+  async function loadTrainFares() {
+    const dateInput = document.getElementById('trainTravelDate');
+    const quotaSelect = document.getElementById('trainQuotaSelect');
+    const selectedDate = dateInput ? dateInput.value : '';
+    const quota = quotaSelect ? quotaSelect.value : 'GN';
+    const trainno = '{{ train.trainno }}';
+
+    const row = document.getElementById('train-detail-fares-row');
+    if (row) {
+      row.innerHTML = '<span style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 9px; font-size: 11px; font-weight: 600; color: #64748b;">⚡ Querying live API...</span>';
+    }
+
+    try {
+      const url = `/api/railway-timetable/live-fares?trainno=${encodeURIComponent(trainno)}&origin=${encodeURIComponent('{{ train.origin }}')}&destination=${encodeURIComponent('{{ train.destination }}')}&travel_date=${encodeURIComponent(selectedDate)}&quota=${encodeURIComponent(quota)}`;
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const data = await res.json();
+      const matched = data.trains ? (data.trains[trainno] || data.trains[String(parseInt(trainno))]) : null;
+
+      if (matched && matched.fares && matched.fares.length > 0) {
+        const badge = document.getElementById('train-season-badge');
+        if (badge && matched.season_tag) {
+          badge.textContent = matched.season_tag;
+          badge.style.display = 'inline-block';
+        }
+
+        if (row) {
+          let html = '';
+          matched.fares.forEach(f => {
+            const isAvail = f.availability_status && (f.availability_status.includes('AVAIL') || f.availability_status.includes('AVAILABLE') || f.availability_status.includes('AVL'));
+            const bg = isAvail ? '#f0fdf4' : '#fffbeb';
+            const color = isAvail ? '#166534' : '#d97706';
+            const border = isAvail ? '#bbf7d0' : '#fde68a';
+            html += `<span style="background: ${bg}; border: 1px solid ${border}; border-radius: 6px; padding: 5px 9px; font-size: 11px; font-weight: 700; color: ${color};">${_escRailHtml(f.travel_class)}: ₹${Math.round(Number(f.total_fare) || 0)} (${_escRailHtml(f.availability_status)})</span>`;
+          });
+          row.innerHTML = html;
+        }
+      }
+    } catch (e) {
+      console.warn("Could not hydrate train schedule live fares:", e);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const today = new Date().toISOString().split('T')[0];
+    const dateInput = document.getElementById('trainTravelDate');
+    if (dateInput) {
+      dateInput.value = today;
+      dateInput.min = today;
+    }
+    loadTrainFares();
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,27 @@
+# Environment & secrets
+.env
+.env.*
+backend/.env
+backend/.env.*
+!.env.example
+!backend/.env.example
+
+# Local runtime artifacts, tunnels, backups & logs
+scratch/
+logs/
+*.log
+cloudflared.exe
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+.coverage
+htmlcov/
+
+# IDE & OS metadata
+.DS_Store
+Thumbs.db

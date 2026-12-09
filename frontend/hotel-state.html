@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hotels Directory by State | Maps of India</title>
+  <link rel="icon" type="image/png" href="/assets/M%2050%20x%2050.png">
+  <link rel="shortcut icon" type="image/png" href="/assets/M%2050%20x%2050.png">
+  <link rel="apple-touch-icon" href="/assets/M%2050%20x%2050.png">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Core Stylesheets -->
+  <link rel="stylesheet" href="/css/style.css?v=20261015_rev19">
+  <link rel="stylesheet" href="/css/hotels.css?v=20261118_v1">
+
+  <style>
+    /* ================= STATE HUB STYLING ================= */
+    .state-page-wrapper {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 16px 20px 80px;
+    }
+
+    /* Modern Light Hero Card */
+    .state-hero-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 30px 32px;
+      margin-bottom: 28px;
+      box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+      position: relative;
+      overflow: hidden;
+    }
+    .state-hero-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: linear-gradient(90deg, #0284c7 0%, #38bdf8 50%, #0ea5e9 100%);
+    }
+
+    .state-kicker-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #0284c7;
+      background: #e0f2fe;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      margin-bottom: 12px;
+    }
+
+    .state-hero-title {
+      font-size: 32px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0 0 10px;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+
+    .state-hero-subtitle {
+      font-size: 14px;
+      color: #64748b;
+      max-width: 860px;
+      margin: 0 0 18px;
+      line-height: 1.6;
+    }
+
+    .state-quick-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      border-top: 1px solid #f1f5f9;
+      padding-top: 16px;
+    }
+    .stat-chip {
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 5px 12px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Layout Grid: Left Panel + Main Content + Right Sidebar */
+    .state-layout-grid {
+      display: grid;
+      grid-template-columns: 270px 1fr 290px;
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* Curated State Left Panel */
+    .state-left-panel {
+      background: #ffffff;
+      border: 1px solid #cbe3f7;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(0, 75, 120, 0.06);
+    }
+    .lp-top-banner {
+      background: linear-gradient(135deg, #0072c6 0%, #0369a1 100%);
+      color: #ffffff;
+      padding: 14px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .lp-section-block {
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .lp-section-block:last-child {
+      border-bottom: none;
+    }
+    .lp-section-head {
+      background: #f0f7fd;
+      padding: 9px 14px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #0369a1;
+      border-bottom: 1px solid #e0f2fe;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .lp-section-head a {
+      color: #0369a1;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+    }
+    .lp-section-head a:hover {
+      color: #0f172a;
+      text-decoration: underline;
+    }
+    .lp-links-list {
+      list-style: none;
+      margin: 0;
+      padding: 6px 14px;
+    }
+    .lp-links-list li {
+      border-bottom: 1px dashed #f1f5f9;
+    }
+    .lp-links-list li:last-child {
+      border-bottom: none;
+    }
+    .lp-links-list a {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 6px 0;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #334155;
+      text-decoration: none;
+      line-height: 1.35;
+      transition: color 0.15s ease, padding-left 0.15s ease;
+    }
+    .lp-links-list a:hover {
+      color: #0284c7;
+      padding-left: 3px;
+    }
+    .lp-links-list .lp-arrow {
+      color: #0284c7;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .lp-more-wrap {
+      padding: 4px 14px 10px;
+      text-align: right;
+    }
+    .lp-more-wrap a {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #dc2626;
+      text-decoration: none;
+    }
+    .lp-more-wrap a:hover {
+      text-decoration: underline;
+    }
+
+    /* Section Bar */
+    .section-title-bar {
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .section-title-bar h2 {
+      font-size: 19px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+    .section-title-bar span {
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    /* City Tiles Grid */
+    .city-tiles-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 36px;
+    }
+    .city-tile-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 16px 18px;
+      text-decoration: none;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+    }
+    .city-tile-card:hover {
+      border-color: #38bdf8;
+      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.1);
+      transform: translateY(-2px);
+      background: #f0f9ff;
+    }
+    .city-tile-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 6px;
+    }
+    .city-tile-count {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0284c7;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Featured Stays Grid */
+    .featured-stays-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 18px;
+      margin-bottom: 36px;
+    }
+    .state-stay-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 18px;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    }
+    .state-stay-card:hover {
+      border-color: #38bdf8;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.06);
+      transform: translateY(-2px);
+    }
+    .stay-name-text {
+      font-size: 15px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0 0 4px;
+    }
+    .stay-location-text {
+      font-size: 12px;
+      color: #64748b;
+      margin-bottom: 10px;
+    }
+    .stay-badge-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .stay-badge-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #e0f2fe;
+      color: #0284c7;
+    }
+    .stay-price-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid #f1f5f9;
+      padding-top: 10px;
+    }
+    .stay-price-val {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .stay-view-btn {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0284c7;
+      text-decoration: none;
+    }
+    .stay-view-btn:hover {
+      text-decoration: underline;
+    }
+
+    /* Sidebar */
+    .sidebar-widget {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    }
+    .sidebar-widget-header {
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .sidebar-widget-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0;
+    }
+    .state-side-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      max-height: 480px;
+      overflow-y: auto;
+    }
+    .state-side-item {
+      padding: 8px 0;
+      border-bottom: 1px dashed #f1f5f9;
+    }
+    .state-side-item:last-child {
+      border-bottom: none;
+    }
+    .state-side-link {
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      text-decoration: none;
+      transition: color 0.15s ease;
+      display: block;
+    }
+    .state-side-link:hover {
+      color: #0284c7;
+      padding-left: 3px;
+    }
+
+    @media (max-width: 1120px) {
+      .state-layout-grid {
+        grid-template-columns: 260px 1fr;
+      }
+      .state-sidebar-col {
+        grid-column: 1 / -1;
+      }
+    }
+    @media (max-width: 860px) {
+      .state-layout-grid {
+        grid-template-columns: 1fr;
+      }
+      .state-left-panel {
+        order: 2;
+      }
+      .state-main-col {
+        order: 1;
+      }
+      .state-sidebar-col {
+        order: 3;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= UNIFIED MAPS OF INDIA NAVBAR ================= -->
+  <header class="navbar">
+    <div class="nav-container">
+      
+      <!-- Brand Logo -->
+      <a href="/flight-schedule/" class="brand" title="Maps of India">
+        <img src="/assets/Logo.png" alt="Maps of India" class="brand-logo-img" onerror="this.onerror=null;this.src='/logo.png'">
+      </a>
+
+      <!-- Navigation Links -->
+      <nav class="nav-links">
+        <a href="/flight-schedule/" class="nav-link">Flight Schedules</a>
+        <a href="/railway-timetable/" class="nav-link">Railway Timetable</a>
+        <a href="/buses.html" class="nav-link">Intercity Buses</a>
+        <a href="/hotels.html" class="nav-link active-pill">Hotels</a>
+        <a href="/city-buses.html" class="nav-link">City Buses</a>
+      </nav>
+
+      <!-- Navigation Right Controls -->
+      <div class="nav-right"></div>
+
+    </div>
+  </header>
+
+  <!-- ================= MAIN CONTENT WRAPPER ================= -->
+  <main class="state-page-wrapper">
+
+    <!-- Breadcrumb Trail -->
+    <nav class="hotels-breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Home</a>
+      <span class="sep">/</span>
+      <a href="/hotels.html">Hotels</a>
+      <span class="sep">/</span>
+      <span class="current" id="bcStateText">State Hotels</span>
+    </nav>
+
+    <!-- State Hero Card -->
+    <section class="state-hero-card">
+      <div class="state-kicker-badge">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span id="heroStateBadge">India State Directory</span>
+      </div>
+      <h1 class="state-hero-title" id="heroStateTitle">Hotels in Loading...</h1>
+      <p class="state-hero-subtitle" id="heroStateSubtitle">
+        Explore verified hotels, luxury resorts, and budget lodging across all districts and destinations in this state. Select any destination below to view interactive GPS map locations and published room tariffs.
+      </p>
+      <div class="state-quick-stats">
+        <span class="stat-chip" id="chipStateStays">🏢 Verified Stays</span>
+        <span class="stat-chip" id="chipStateCities">📍 Destinations</span>
+        <span class="stat-chip">⭐ Star Rated &amp; Heritage Stays</span>
+        <span class="stat-chip">🗺 Interactive District Maps</span>
+      </div>
+    </section>
+
+    <!-- Layout Grid -->
+    <div class="state-layout-grid" id="stateLayoutGrid">
+
+      <!-- Far-Left Column: Curated State Travel & Directory Left Panel -->
+      <aside class="state-left-panel" id="stateLeftPanelCol" aria-label="State Travel Guide Navigation">
+        <div class="lp-top-banner">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span id="lpBannerTitle">State Travel Guide</span>
+        </div>
+        <div id="stateLeftPanelBody" style="padding: 16px; color: #64748b; font-size: 12.5px;">
+          Loading state travel links...
+        </div>
+      </aside>
+
+      <!-- Center Column: Cities Grid + Featured Stays -->
+      <div class="state-main-col">
+
+        <!-- Cities Directory -->
+        <div class="section-title-bar" id="destinationsBar">
+          <h2>Destinations in <span id="sectionStateName">State</span></h2>
+          <span id="cityCountText">Loading destinations...</span>
+        </div>
+        <div class="city-tiles-grid" id="cityTilesGrid">
+          <div style="color: #64748b; font-size: 13px;">Loading destinations...</div>
+        </div>
+
+        <!-- Featured Stays in State -->
+        <div class="section-title-bar" id="featuredStaysBar">
+          <h2>Top Rated Stays in <span id="sectionStateName2">State</span></h2>
+          <span>Verified Collections</span>
+        </div>
+        <div class="featured-stays-grid" id="featuredStaysGrid">
+          <div style="color: #64748b; font-size: 13px;">Loading featured stays...</div>
+        </div>
+
+      </div>
+
+      <!-- Right Column: Sibling States Sidebar -->
+      <aside class="state-sidebar-col">
+
+        <div class="sidebar-widget">
+          <div class="sidebar-widget-header">
+            <h4 class="sidebar-widget-title">Hotels in Other States</h4>
+          </div>
+          <ul class="state-side-list" id="allStatesList">
+            <li style="color: #94a3b8; font-size: 12px; padding: 10px 0;">Loading states...</li>
+          </ul>
+        </div>
+
+        <div class="sidebar-widget" style="background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%); border-color: #a7f3d0;">
+          <h4 class="sidebar-widget-title" style="color: #065f46; margin-bottom: 8px;">Multi-Modal Travel</h4>
+          <p style="font-size: 13px; color: #047857; margin: 0 0 14px; line-height: 1.5;">
+            Search intercity flights, train timetables, and bus routes across India on Maps of India.
+          </p>
+          <a href="/flight-schedule/" class="btn-book-action" style="background: #059669; text-align: center; text-decoration: none; display: block; box-shadow: 0 4px 10px rgba(5, 150, 105, 0.25);">
+            Explore Timetables &rarr;
+          </a>
+        </div>
+
+      </aside>
+
+    </div>
+
+  </main>
+
+  <!-- ================= STANDARDIZED 7-COLUMN MAPS OF INDIA FOOTER ================= -->
+  <footer class="footer">
+    <!-- Link columns -->
+    <nav class="panel cols" aria-label="Site map">
+      <div class="col">
+        <a href="https://www.mapsofindia.com/india/">
+          <h3>About India</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/maps/india/national-flag.htm">Flag of India</a></li>
+          <li><a href="https://www.mapsofindia.com/india/india-facts.html">Facts about India</a></li>
+          <li><a href="https://www.mapsofindia.com/geography/">Geography of India</a></li>
+          <li><a href="https://www.mapsofindia.com/history/">History of India</a></li>
+          <li><a href="https://www.mapsofindia.com/economy/">Economy of India</a></li>
+          <li><a href="https://www.mapsofindia.com/culture/">Culture of India</a></li>
+          <li><a href="https://www.mapsofindia.com/census/">India Census Maps</a></li>
+          <li><a href="https://www.mapsofindia.com/who-is-who/">Who is Who</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/google-map.html">Google Map India</a></li>
+        </ul>
+      </div>
+
+      <div class="col">
+        <a href="https://www.mapsofindia.com/infrastructure/">
+          <h3>Transport in India</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/roads/">Road Map of India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/national-highway.htm">National Highways in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/india-railway-map.htm">Indian Railways</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/metro-maps.html">Metro Maps</a></li>
+          <li><a href="https://www.mapsofindia.com/air-network/">Air Network in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/airportmaps.htm">Airports in India</a></li>
+          <li><a href="https://www.mapsofindia.com/water/">Ports in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/konkanrailway.html">Konkan Railway</a></li>
+        </ul>
+      </div>
+
+      <div class="col">
+        <a href="https://www.mapsofindia.com/states/">
+          <h3>India States &amp; UTs</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/andhra-pradesh/">Andhra Pradesh</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/gujarat/">Gujarat</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/goa/">Goa</a></li>
+          <li><a href="https://www.mapsofindia.com/punjab/">Punjab</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/kerala/">Kerala</a></li>
+          <li><a href="https://www.mapsofindia.com/west-bengal/">West Bengal</a></li>
+          <li><a href="https://www.mapsofindia.com/madhya-pradesh/">Madhya Pradesh</a></li>
+          <li><a href="https://www.mapsofindia.com/uttarakhand/">Uttarakhand</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/telangana/">Telangana</a></li>
+        </ul>
+      </div>
+
+      <div class="col">
+        <a href="https://www.mapsofindia.com/maps/cities/">
+          <h3>Cities Of India</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/top-ten-cities-of-india/">Top Ten Cities in India</a></li>
+          <li><a href="https://www.mapsofindia.com/agra/">Agra</a></li>
+          <li><a href="https://www.mapsofindia.com/hyderabad/">Hyderabad</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/maharashtra/pune.htm">Pune</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/rajasthan/jaipurcity.htm">Jaipur</a></li>
+          <li><a href="https://www.mapsofindia.com/chandigarh/">Chandigarh</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/uttarpradesh/kanpur.htm">Kanpur</a></li>
+          <li><a href="https://www.mapsofindia.com/amritsar/">Amritsar</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/kerala/kochi.htm">Kochi</a></li>
+        </ul>
+      </div>
+
+      <div class="col">
+        <a href="https://www.mapsofindia.com/tourism/">
+          <h3>Travel to India</h3>
+        </a>
+        <ul>
+          <li><a href="/hotels.html">Hotels in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/tourist-centers.htm">Tourist Places in India</a></li>
+          <li><a href="https://www.mapsofindia.com/tourism/">India Tour</a></li>
+          <li><a href="https://www.mapsofindia.com/agra/taj-mahal.html">Taj Mahal India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/religious-places.htm">Religious Places</a></li>
+          <li><a href="https://www.mapsofindia.com/hill-stations-india/">Hill Stations in India</a></li>
+          <li><a href="https://www.mapsofindia.com/tourism/beaches-in-india.html">Beaches in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/wildlife/">Wildlife Sanctuaries</a></li>
+          <li><a href="https://www.mapsofindia.com/my-india/travel/top-10-monuments-of-india">Monuments of India</a></li>
+        </ul>
+      </div>
+
+      <div class="col">
+        <a href="https://www.mapsofindia.com/productprofile.htm">
+          <h3>Product &amp; Services</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/custom-maps/">Custom Mapping</a></li>
+          <li><a href="https://www.mapsofindia.com/gis/">GIS Services</a></li>
+          <li><a href="https://www.mapsofindia.com/on-this-day/">On this Day in History</a></li>
+          <li><a href="https://www.mapsofindia.com/events/">Current Events</a></li>
+          <li><a href="https://www.mapsofindia.com/events/">India Events</a></li>
+          <li><a href="https://www.mapsofindia.com/my-india/">My India</a></li>
+          <li><a href="https://www.mapsofindia.com/games/">Map Games</a></li>
+          <li><a href="https://www.mapsofindia.com/ikaailand/">Ikaai Land</a></li>
+          <li><a href="https://www.mapsofindia.com/games/iknowmyindia.html">I Know My India Game</a></li>
+        </ul>
+      </div>
+
+      <div class="col">
+        <a href="https://www.mapsofindia.com/world-map/">
+          <h3>World Map</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/world-map/latitude-longitude.html">World Lat Long Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/physical.html">World Physical Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/continents.html">Continents Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/blank.html">Blank World Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/large.html">World Map Image</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/hindi/">World Map in Hindi</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/countries-capitals.html">Countries and Capitals of the World</a></li>
+          <li><a href="https://www.mapsofindia.com/neighbouring-countries-maps/location-map-of-nepal.html">Where is Nepal</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <!-- Utilities -->
+    <section class="panel utils" aria-labelledby="utils-title">
+      <a href="https://www.mapsofindia.com/utilities/">
+        <h4 id="utils-title">India Utilities:</h4>
+      </a>
+      <ul>
+        <li><a href="https://www.mapsofindia.com/distance/">Distance Calculator India</a></li>
+        <li><a href="https://www.mapsofindia.com/pincode/">Pin Code</a></li>
+        <li><a href="/flight-schedule/">Flight Schedule</a></li>
+        <li><a href="https://www.mapsofindia.com/ifsccode/">IFSC Code</a></li>
+        <li><a href="https://www.mapsofindia.com/railway-timetable/">Railway Time Table</a></li>
+        <li><a href="https://www.mapsofindia.com/driving-directions-maps/">Driving Direction Maps</a></li>
+        <li><a href="https://www.mapsofindia.com/maps/pocketmaps/">Road Maps</a></li>
+        <li><a href="https://www.mapsofindia.com/delhi/information/mcd-circle-rates.html">MCD Delhi Circle Rate</a></li>
+        <li><a href="https://www.mapsofindia.com/std/">STD Search</a></li>
+        <li><a href="https://www.mapsofindia.com/bus-schedule/">Bus Schedule</a></li>
+        <li><a href="https://www.mapsofindia.com/census/">India census</a></li>
+        <li><a href="https://www.mapsofindia.com/cricket/">Live Cricket Score</a></li>
+        <li><a href="https://www.mapsofindia.com/international-flight-schedule/">International Flights Schedule</a></li>
+      </ul>
+    </section>
+
+    <!-- Bottom links -->
+    <div class="bottom">
+      <ul>
+        <li><a href="https://www.mapsofindia.com/testimonials.html">Testimonials</a></li>
+        <li><a href="https://www.mapsofindia.com/sponsors/index.html">Sponsors Directory</a></li>
+        <li><a href="https://www.mapsofindia.com/disclaim.htm">Disclaimer</a></li>
+        <li><a href="https://www.mapsofindia.com/faq.html">FAQs</a></li>
+        <li><a href="https://www.mapsofindia.com/affiliatenetwork.htm">Our Affiliates</a></li>
+        <li><a href="https://www.mapsofindia.com/suggestamap.htm">Suggest a Map</a></li>
+        <li><a href="https://www.mapsofindia.com/become-our-sponsor.html">Become Our Sponsor</a></li>
+        <li><a href="https://www.mapsofindia.com/copyright/index.html">Copyright &amp; Terms of Use</a></li>
+        <li><a href="https://www.mapsofindia.com/privacy-policy/index.html">Privacy Policy</a></li>
+        <li><a href="https://www.mapsofindia.com/aboutus.html">About Us</a></li>
+        <li><a href="https://www.mapsofindia.com/aboutus.html#contact">Contact Us</a></li>
+        <li><a href="https://www.mapsofindia.com/feedback.html">Feedback</a></li>
+        <li><a href="https://www.mapsofindia.com/careers.html">Careers</a></li>
+        <li><a href="https://www.mapsofindia.com/sitemap.htm">Site Map</a></li>
+        <li><a href="https://www.mapsofindia.com/link/">Link to Us</a></li>
+        <li><a href="https://www.mapsofindia.com/press-release.html">Press Release</a></li>
+        <li><a href="https://www.mapsofindia.com/newsletter/">Get the latest Issue of Weekly Newsletter</a></li>
+      </ul>
+      <p class="copy">&copy; Copyright 2026 | All rights reserved | <a href="https://www.mapsofindia.com/">www.mapsofindia.com</a></p>
+    </div>
+  </footer>
+
+  <script>
+    function getStateSlugFromUrl() {
+      const path = window.location.pathname.replace(/^\/|\/$/g, '');
+      const parts = path.split('/');
+      if (parts.length >= 2 && (parts[0] === 'hotels' || parts[0] === 'hotels-india')) {
+        return parts[1].replace('.html', '');
+      }
+      return 'goa';
+    }
+
+    async function loadStateHub() {
+      const stateSlug = getStateSlugFromUrl();
+      if (!stateSlug || stateSlug === 'null' || stateSlug === 'undefined') {
+        window.location.replace('/hotels.html');
+        return;
+      }
+      try {
+        const res = await fetch(`/api/v1/hotels/${stateSlug}`);
+        if (!res.ok) throw new Error('State not found');
+        const data = await res.json();
+
+        document.title = `Hotels in ${data.state}: Directory of Cities & Stays | Maps of India`;
+        document.getElementById('heroStateTitle').textContent = `Hotels in ${data.state}`;
+        document.getElementById('heroStateBadge').textContent = `${data.total_hotels} Verified Stays • ${data.total_cities} Destinations`;
+        document.getElementById('bcStateText').textContent = `Hotels in ${data.state}`;
+        document.getElementById('sectionStateName').textContent = data.state;
+        document.getElementById('sectionStateName2').textContent = data.state;
+        document.getElementById('cityCountText').textContent = `${data.total_cities} Cities & Districts`;
+
+        // Update Chips
+        document.getElementById('chipStateStays').textContent = `🏢 ${data.total_hotels} Verified Stays`;
+        document.getElementById('chipStateCities').textContent = `📍 ${data.total_cities} Destinations`;
+
+        // Render State Left Panel from left-panels data
+        renderStateLeftPanel(data.left_panel, data.state);
+
+        // Render City Tiles
+        const cityGrid = document.getElementById('cityTilesGrid');
+        if (data.cities && data.cities.length > 0) {
+          cityGrid.innerHTML = data.cities.map(c => `
+            <a href="/hotels/${data.stateslug}/${c.cityslug}" class="city-tile-card">
+              <div class="city-tile-name">${escapeHtml(c.city)}</div>
+              <div class="city-tile-count">
+                <span>${c.hotel_count} ${c.hotel_count === 1 ? 'Stay' : 'Stays'}</span> &rarr;
+              </div>
+            </a>
+          `).join('');
+        } else {
+          cityGrid.innerHTML = `
+            <div style="grid-column: 1/-1; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; padding: 20px; color: #475569; font-size: 13.5px; line-height: 1.6;">
+              <strong>Travel &amp; Hotel Directory Ready:</strong> Explore all official travel guides, places to visit, airport details, maps, and city hotel directories for <strong>${escapeHtml(data.state)}</strong> in the left navigation panel.
+            </div>
+          `;
+        }
+
+        // Render Featured Stays
+        const staysBar = document.getElementById('featuredStaysBar');
+        const staysGrid = document.getElementById('featuredStaysGrid');
+        if (data.featured_hotels && data.featured_hotels.length > 0) {
+          if (staysBar) staysBar.style.display = 'flex';
+          staysGrid.style.display = 'grid';
+          staysGrid.innerHTML = data.featured_hotels.map(h => {
+            const price = h.price_per_night ? `₹ ${h.price_per_night.toLocaleString('en-IN')}` : 'Check Tariff';
+            return `
+              <article class="state-stay-card">
+                <h3 class="stay-name-text">${escapeHtml(h.name)}</h3>
+                <div class="stay-location-text">📍 ${escapeHtml(h.city)}, ${escapeHtml(h.state)}</div>
+                <div class="stay-badge-row">
+                  <span class="stay-badge-pill">${escapeHtml(h.category || 'Hotel')}</span>
+                  <span style="font-size: 11px; font-weight: 700; color: #b45309;">★ ${h.rating || '4.2'}${h.review ? ' • ' + escapeHtml(h.review) : ''}</span>
+                </div>
+                <div class="stay-price-row">
+                  <div class="stay-price-val" style="font-size: 13px; color: #0284c7;">Verified Directory</div>
+                  <a href="/hotels/${h.stateslug}/${h.cityslug}/${h.slug || h.id}" class="stay-view-btn">View More &rarr;</a>
+                </div>
+              </article>
+            `;
+          }).join('');
+        } else {
+          if (staysBar) staysBar.style.display = 'none';
+          staysGrid.style.display = 'none';
+        }
+
+      } catch (err) {
+        console.error('Error loading state hub:', err);
+        document.getElementById('cityTilesGrid').innerHTML = `
+          <div style="padding: 30px; text-align: center; color: #e11d48; grid-column: 1/-1;">
+            Could not load directory for this state. Please return to the <a href="/hotels.html" style="color: #0284c7; text-decoration: underline;">Hotels Portal</a>.
+          </div>
+        `;
+      }
+
+      // Load all states for sidebar
+      try {
+        const sRes = await fetch('/api/v1/hotels/states');
+        if (sRes.ok) {
+          const sData = await sRes.json();
+          const sList = document.getElementById('allStatesList');
+          if (sList && sData.states) {
+            sList.innerHTML = sData.states.map(s => `
+              <li class="state-side-item">
+                <a href="/hotels/${s.stateslug}" class="state-side-link">
+                  &bull; Hotels in ${escapeHtml(s.state)} <span style="font-size: 11px; color: #94a3b8;">(${s.hotel_count})</span>
+                </a>
+              </li>
+            `).join('');
+          }
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderStateLeftPanel(leftPanel, stateName) {
+      const panelCol = document.getElementById('stateLeftPanelCol');
+      const panelBody = document.getElementById('stateLeftPanelBody');
+      const bannerTitle = document.getElementById('lpBannerTitle');
+      const layoutGrid = document.getElementById('stateLayoutGrid');
+      if (!panelCol || !panelBody) return;
+
+      if (!leftPanel || !Array.isArray(leftPanel.sections) || leftPanel.sections.length === 0) {
+        panelCol.style.display = 'none';
+        if (layoutGrid) layoutGrid.style.gridTemplateColumns = '1fr 300px';
+        return;
+      }
+
+      if (bannerTitle) {
+        bannerTitle.textContent = `${stateName || leftPanel.state || 'State'} Travel Guide`;
+      }
+
+      panelBody.style.padding = '0';
+      panelBody.innerHTML = leftPanel.sections.map(sec => {
+        const headTarget = sec.external ? ' target="_blank" rel="noopener noreferrer"' : '';
+        const headHtml = sec.url
+          ? `<a href="${escapeHtml(sec.url)}"${headTarget}><span>${escapeHtml(sec.title)}</span><span>&rsaquo;</span></a>`
+          : `<span>${escapeHtml(sec.title)}</span>`;
+
+        const linksHtml = (sec.links && sec.links.length > 0)
+          ? `<ul class="lp-links-list">${sec.links.map(link => {
+              const tAttr = link.external ? ' target="_blank" rel="noopener noreferrer"' : '';
+              return `<li><a href="${escapeHtml(link.url)}"${tAttr}><span class="lp-arrow">&rsaquo;</span><span>${escapeHtml(link.label)}</span></a></li>`;
+            }).join('')}</ul>`
+          : '';
+
+        const moreHtml = sec.more_url
+          ? `<div class="lp-more-wrap"><a href="${escapeHtml(sec.more_url)}"${sec.more_external ? ' target="_blank" rel="noopener noreferrer"' : ''}>more &rarr;</a></div>`
+          : '';
+
+        return `
+          <div class="lp-section-block">
+            <div class="lp-section-head">${headHtml}</div>
+            ${linksHtml}
+            ${moreHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    document.addEventListener('DOMContentLoaded', loadStateHub);
+  </script>
+</body>
+</html>

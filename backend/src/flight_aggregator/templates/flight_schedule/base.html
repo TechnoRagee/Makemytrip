@@ -1,0 +1,1929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/png" href="/assets/M%2050%20x%2050.png">
+  <link rel="shortcut icon" type="image/png" href="/assets/M%2050%20x%2050.png">
+  <link rel="apple-touch-icon" href="/assets/M%2050%20x%2050.png">
+  
+  {% block meta_tags %}
+  <title>Flight Schedule of Air India, IndiGo, SpiceJet, Akasa Air | Track Flight Timings</title>
+  <meta name="description" content="Flight Schedule of Air India, IndiGo, SpiceJet, Akasa Air, Air India Express. Check domestic flight routes, departure and arrival timings, flight numbers and airport info.">
+  <meta name="keywords" content="flight schedule, domestic flights india, indigo flight schedule, air india timings, spicejet flight schedule, airport departure timings">
+  {% endblock %}
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  
+  <!-- Base Style Integration -->
+  <link rel="stylesheet" href="/css/style.css">
+
+  <style>
+    :root {
+      --flight-blue: #0284c7;
+      --flight-navy: #0f172a;
+      --flight-sky: #e0f2fe;
+      --flight-border: #e2e8f0;
+      --flight-bg: #f8fafc;
+      --flight-orange: #ea580c;
+    }
+
+    body {
+      background-color: var(--flight-bg);
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      color: #0f172a;
+      line-height: 1.6;
+      margin: 0;
+      padding: 0;
+    }
+
+    body.modal-open,
+    html.modal-open {
+      overflow: hidden !important;
+      height: 100% !important;
+      overscroll-behavior: none !important;
+    }
+
+    .navbar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--flight-border);
+      height: 64px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .nav-container {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0 20px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+
+    .brand-logo-img {
+      height: 38px;
+      width: auto;
+      object-fit: contain;
+      display: block;
+    }
+
+    .brand-divider {
+      border-left: 1.5px solid #e2e8f0;
+      padding-left: 10px;
+      line-height: 1.2;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 14px;
+      color: #0f172a;
+    }
+
+    .brand-subtitle {
+      font-size: 10px;
+      font-weight: 700;
+      color: #0284c7;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: nowrap;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .nav-links::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav-link {
+      font-size: 13px;
+      font-weight: 600;
+      color: #475569;
+      padding: 6px 11px;
+      border-radius: 6px;
+      transition: all 0.15s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+      cursor: pointer;
+      line-height: 1.2;
+    }
+
+    .nav-link:hover {
+      color: #0284c7;
+      background: #f0f9ff;
+    }
+
+    .nav-link.active-pill {
+      background: #0284c7;
+      color: #ffffff !important;
+      font-weight: 700;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .portal-cta-btn {
+      background: #0284c7;
+      color: #ffffff !important;
+      padding: 7px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.2s;
+    }
+
+    .portal-cta-btn:hover {
+      background: #0369a1;
+    }
+
+    @media (max-width: 1120px) {
+      .nav-links {
+        gap: 2px;
+      }
+      .nav-link {
+        font-size: 12px;
+        padding: 5px 8px;
+      }
+    }
+
+    @media (max-width: 840px) {
+      .nav-links {
+        overflow-x: auto;
+        white-space: nowrap;
+        max-width: calc(100vw - 180px);
+        padding-bottom: 2px;
+      }
+    }
+
+    .flight-breadcrumbs {
+      max-width: 1220px;
+      margin: 16px auto 0;
+      padding: 0 20px;
+      font-size: 13px;
+      color: #64748b;
+    }
+
+    .flight-breadcrumbs a {
+      color: var(--flight-blue);
+      text-decoration: none;
+    }
+
+    .flight-breadcrumbs span {
+      margin: 0 6px;
+    }
+
+    /* Hero Search Bar - Clean White Theme */
+    .flight-hero-box {
+      background: #ffffff;
+      color: #0f172a;
+      padding: 36px 24px;
+      border-radius: 20px;
+      max-width: 1220px;
+      margin: 20px auto;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.05);
+      position: relative;
+      overflow: visible;
+      z-index: 20;
+    }
+
+    /* Dual-Mode Flight Switcher on White */
+    .flight-mode-toggle-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 22px;
+    }
+
+    .flight-mode-toggle {
+      display: inline-flex;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 9999px;
+      padding: 5px;
+      gap: 6px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+    }
+
+    .mode-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 20px;
+      border-radius: 9999px;
+      text-decoration: none;
+      color: #64748b;
+      transition: all 0.2s ease;
+    }
+
+    .mode-toggle-btn:hover {
+      color: #0284c7;
+      background: #e2e8f0;
+    }
+
+    .mode-toggle-btn.active {
+      background: #0284c7;
+      color: #ffffff !important;
+      box-shadow: 0 2px 10px rgba(2, 132, 199, 0.35);
+    }
+
+    .mode-icon {
+      font-size: 17px;
+      line-height: 1;
+    }
+
+    .mode-text {
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+    }
+
+    .mode-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .mode-desc {
+      font-size: 11px;
+      opacity: 0.9;
+      font-weight: 500;
+      line-height: 1.1;
+    }
+
+    .flight-hero-title {
+      font-size: 28px;
+      font-weight: 800;
+      color: #0f172a;
+      text-align: center;
+      margin-bottom: 6px;
+      letter-spacing: -0.02em;
+    }
+
+    .flight-hero-subtitle {
+      text-align: center;
+      color: #64748b;
+      font-size: 15px;
+      margin-bottom: 26px;
+    }
+
+    .flight-search-form {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 24px;
+      max-width: 900px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 60;
+    }
+
+    .flight-search-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    @media (max-width: 768px) {
+      .flight-search-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Stop Filters Checkbox Row */
+    .flight-stop-filters {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid #e2e8f0;
+      flex-wrap: wrap;
+    }
+
+    .stop-filter-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #64748b;
+      margin-right: 2px;
+    }
+
+    .stop-checkbox-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #1e293b;
+      padding: 6px 12px;
+      border-radius: 6px;
+      transition: all 0.15s ease;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+    }
+
+    .stop-checkbox-item:hover {
+      background: #f0f9ff;
+      border-color: #0284c7;
+      color: #0284c7;
+    }
+
+    .stop-checkbox-item input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 17px;
+      height: 17px;
+      border: 1.5px solid #94a3b8;
+      border-radius: 4px;
+      outline: none;
+      cursor: pointer;
+      display: grid;
+      place-content: center;
+      background: #ffffff;
+      margin: 0;
+      transition: all 0.15s ease;
+    }
+
+    .stop-checkbox-item input[type="checkbox"]:checked {
+      background: #0284c7;
+      border-color: #0284c7;
+    }
+
+    .stop-checkbox-item input[type="checkbox"]:checked::before {
+      content: "";
+      width: 8px;
+      height: 4px;
+      border-left: 2px solid #ffffff;
+      border-bottom: 2px solid #ffffff;
+      transform: rotate(-45deg) translate(1px, -1px);
+    }
+
+    .flight-input-wrap {
+      position: relative;
+      z-index: 70;
+    }
+
+    .flight-input {
+      width: 100%;
+      height: 48px;
+      padding: 0 16px 0 42px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #0f172a;
+      outline: none;
+      box-sizing: border-box;
+      transition: all 0.2s;
+    }
+
+    .flight-input:focus {
+      border-color: #0284c7;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+    }
+
+    .flight-input-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #64748b;
+      font-size: 16px;
+      pointer-events: none;
+    }
+
+    .flight-autocomplete-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      max-height: 280px;
+      overflow-y: auto;
+      z-index: 99999;
+      box-shadow: 0 16px 32px rgba(15, 23, 42, 0.35);
+      display: none;
+    }
+
+    .flight-autocomplete-item {
+      padding: 10px 14px;
+      cursor: pointer;
+      font-size: 13px;
+      color: #1e293b;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .flight-autocomplete-item:hover {
+      background: #f0f9ff;
+      color: #0284c7;
+      font-weight: 600;
+    }
+
+    .swap-btn {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #0284c7;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 18px;
+      transition: all 0.2s;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    .swap-btn:hover {
+      background: #f0f9ff;
+      border-color: #0284c7;
+      transform: rotate(180deg);
+    }
+
+    .flight-submit-btn {
+      height: 48px;
+      padding: 0 24px;
+      background: #ea580c;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+
+    .flight-submit-btn:hover {
+      background: #c2410c;
+    }
+
+    /* Content Cards */
+    .flight-container {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0 20px 40px;
+    }
+
+    /* ================= 2-COLUMN LAYOUT WITH LEFT SIDEBAR ================= */
+    .flight-page-layout {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .flight-sidebar-wrapper {
+      width: 100%;
+      position: sticky;
+      top: 80px;
+      max-height: calc(100vh - 100px);
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #cbd5e1 transparent;
+    }
+
+    .flight-sidebar-wrapper::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .flight-sidebar-wrapper::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+
+    .flight-content-wrapper {
+      min-width: 0;
+    }
+
+    @media (max-width: 960px) {
+      .flight-page-layout {
+        grid-template-columns: 1fr;
+      }
+      .flight-sidebar-wrapper {
+        position: static;
+        max-height: none;
+        overflow-y: visible;
+        order: 2;
+      }
+      .flight-content-wrapper {
+        order: 1;
+      }
+    }
+
+    /* ================= MAPS OF INDIA LEFT PANEL STYLES ================= */
+    #left-panel {
+      width: 100%;
+      margin-bottom: 24px;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .left_blue_bg {
+      background: linear-gradient(180deg, #1b6399 0%, #104b78 100%);
+      border-radius: 6px 6px 0 0;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    .left_blue_bg .nav_head {
+      width: 100%;
+      text-align: center;
+    }
+
+    .left_blue_bg .nav_head a {
+      color: #ffffff !important;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      display: block;
+    }
+
+    .left_links_container {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-top: none;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.03);
+    }
+
+    .nav_head1 {
+      background: #eef4f9;
+      border-top: 1px solid #dbeafe;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 7px 12px;
+    }
+
+    .nav_head1 a {
+      color: #1e3a8a !important;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      display: block;
+    }
+
+    .nav_head1 a:hover {
+      color: #0284c7 !important;
+      text-decoration: underline;
+    }
+
+    .left_links {
+      padding: 6px 12px 10px;
+      background: #ffffff;
+    }
+
+    .left_links ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .left_links li {
+      padding: 4px 0 4px 14px;
+      position: relative;
+      font-size: 12px;
+      line-height: 1.45;
+      border-bottom: 1px dashed #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .left_links li:last-child {
+      border-bottom: none;
+    }
+
+    .left_links li::before {
+      content: "›";
+      color: #0284c7;
+      font-size: 14px;
+      font-weight: 900;
+      position: absolute;
+      left: 2px;
+      top: 2px;
+    }
+
+    .left_links li a {
+      color: #334155 !important;
+      text-decoration: none;
+      font-size: 12px;
+      transition: color 0.15s;
+    }
+
+    .left_links li a:hover {
+      color: #0284c7 !important;
+      text-decoration: underline;
+    }
+
+    .left_links li a.more-link {
+      color: #0284c7 !important;
+      font-weight: 700;
+      font-size: 11px;
+      margin-left: auto;
+      padding-left: 8px;
+    }
+
+    .round_corner_border {
+      background: #e2e8f0;
+      height: 6px;
+      border-bottom-left-radius: 6px;
+      border-bottom-right-radius: 6px;
+    }
+
+    .flight-card {
+      background: #ffffff;
+      border: 1px solid var(--flight-border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    }
+
+    /* Maps of India Extensive Footer Styles */
+    footer.footer,
+    .footer {
+      width: 1220px;
+      max-width: 100%;
+      margin: 40px auto 0;
+      box-sizing: border-box;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #ffffff;
+      padding: 0;
+    }
+
+    footer.footer .panel.cols {
+      background: #0072c6 !important;
+      padding: 18px 24px 22px !important;
+      display: grid !important;
+      grid-template-columns: repeat(7, 1fr) !important;
+      gap: 16px !important;
+      color: #ffffff !important;
+      max-height: none !important;
+      overflow: visible !important;
+      border: none !important;
+      border-radius: 6px 6px 0 0 !important;
+    }
+
+    @media (max-width: 1100px) {
+      footer.footer .panel.cols {
+        grid-template-columns: repeat(4, 1fr) !important;
+      }
+    }
+
+    @media (max-width: 640px) {
+      footer.footer .panel.cols {
+        grid-template-columns: repeat(2, 1fr) !important;
+      }
+    }
+
+    footer.footer .panel.cols .col h3 {
+      font-size: 13px !important;
+      font-weight: bold !important;
+      color: #ffffff !important;
+      margin: 0 0 10px 0 !important;
+      padding-bottom: 2px !important;
+      line-height: 1.2 !important;
+    }
+
+    footer.footer .panel.cols .col a {
+      color: #ffffff !important;
+      text-decoration: none !important;
+    }
+
+    footer.footer .panel.cols .col ul {
+      list-style: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+
+    footer.footer .panel.cols .col ul li {
+      list-style-type: none !important;
+      margin-bottom: 5px !important;
+      line-height: 1.25 !important;
+    }
+
+    footer.footer .panel.cols .col ul li a {
+      color: #ffffff !important;
+      font-size: 11.5px !important;
+      text-decoration: none !important;
+    }
+
+    footer.footer .panel.cols .col ul li a:hover,
+    footer.footer .panel.cols .col h3:hover {
+      text-decoration: underline !important;
+    }
+
+    footer.footer .panel.utils {
+      background: #0072c6 !important;
+      margin-top: 10px !important;
+      padding: 12px 24px !important;
+      color: #ffffff !important;
+      font-size: 11.5px !important;
+      line-height: 1.8 !important;
+      max-height: none !important;
+      overflow: visible !important;
+      border: none !important;
+      border-radius: 4px !important;
+    }
+
+    footer.footer .panel.utils h4 {
+      font-weight: bold !important;
+      font-size: 12px !important;
+      margin: 0 0 6px 0 !important;
+      color: #ffffff !important;
+    }
+
+    footer.footer .panel.utils a {
+      color: #ffffff !important;
+      text-decoration: none !important;
+    }
+
+    footer.footer .panel.utils ul {
+      list-style: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      display: flex !important;
+      flex-wrap: wrap !important;
+      align-items: center !important;
+    }
+
+    footer.footer .panel.utils ul li {
+      display: inline-flex !important;
+      align-items: center !important;
+    }
+
+    footer.footer .panel.utils ul li + li::before {
+      content: "|" !important;
+      color: #ffffff !important;
+      margin: 0 6px !important;
+    }
+
+    footer.footer .panel.utils ul li a {
+      color: #ffffff !important;
+      font-size: 11.5px !important;
+      text-decoration: none !important;
+      white-space: nowrap !important;
+    }
+
+    footer.footer .panel.utils ul li a:hover,
+    footer.footer .panel.utils h4:hover {
+      text-decoration: underline !important;
+    }
+
+    footer.footer .bottom {
+      background: #ffffff !important;
+      padding: 18px 24px 28px !important;
+      text-align: center !important;
+      font-size: 11px !important;
+      line-height: 1.8 !important;
+    }
+
+    footer.footer .bottom ul {
+      list-style: none !important;
+      padding: 0 !important;
+      margin: 0 0 10px 0 !important;
+      display: flex !important;
+      flex-wrap: wrap !important;
+      justify-content: center !important;
+      align-items: center !important;
+    }
+
+    footer.footer .bottom ul li {
+      display: inline-flex !important;
+      align-items: center !important;
+    }
+
+    footer.footer .bottom ul li + li::before {
+      content: "|" !important;
+      color: #666666 !important;
+      margin: 0 5px !important;
+    }
+
+    footer.footer .bottom ul li a {
+      color: #0072c6 !important;
+      text-decoration: none !important;
+      font-size: 11px !important;
+    }
+
+    footer.footer .bottom ul li a:hover {
+      text-decoration: underline !important;
+    }
+
+    footer.footer .bottom .copy {
+      margin: 8px 0 0 !important;
+      font-size: 11px !important;
+      color: #475569 !important;
+    }
+
+    footer.footer .bottom .copy a {
+      color: #0072c6 !important;
+      text-decoration: none !important;
+      font-weight: bold !important;
+    }
+
+    footer.footer .bottom .copy a:hover {
+      text-decoration: underline !important;
+    }
+  
+    /****** Start Thumbslider & Bottom Menu Styles ******/
+    .bl_text {
+      max-width: 1220px;
+      width: 100%;
+      margin: 35px auto 20px;
+      box-sizing: border-box;
+      padding: 0 16px;
+    }
+    .bl_text .theme .line1 {
+      border-bottom: 2px solid #2F98DC;
+      margin-bottom: 15px;
+    }
+    .bl_text .list_heading a {
+      color: #2F98DC !important;
+      font-size: 16px;
+      font-weight: 700;
+      text-align: left;
+      display: inline-block;
+      padding: 6px 0;
+      text-decoration: none;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .slider_wr {
+      width: 100%;
+      position: relative;
+    }
+    .wrap {
+      width: 100%;
+      position: relative;
+      margin: 0 auto;
+    }
+    .imggallery {
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      height: 275px;
+      position: relative;
+      background: #f1f5f9;
+      border-radius: 8px;
+      scrollbar-width: thin;
+      scrollbar-color: #cbd5e1 transparent;
+    }
+    .imag-listn {
+      display: flex;
+      position: absolute;
+      left: 0;
+      top: 0;
+      padding: 10px 14px;
+      gap: 14px;
+    }
+    .imag-listn figure {
+      margin: 0;
+      width: 220px;
+      padding: 8px;
+      height: 240px;
+      text-align: center;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+      flex-shrink: 0;
+    }
+    .imag-listn figure img {
+      width: 100%;
+      height: 145px;
+      object-fit: cover;
+      border: 2px solid #f1f5f9;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+    .imag-listn figure span {
+      width: 100%;
+      text-align: center;
+      font-size: 13.5px;
+      margin-top: 6px;
+      background-color: #475569;
+      border-radius: 4px;
+      padding: 6px 4px;
+      box-sizing: border-box;
+    }
+    .imag-listn figure span a {
+      text-decoration: none;
+      color: #ffffff !important;
+      font-size: 13px;
+      font-weight: 700;
+      display: block;
+    }
+    .imag-listn figure span a:hover {
+      color: #f8fafc !important;
+    }
+    .viw-det {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #fef08a;
+      padding: 4px 2px 0 2px;
+      font-size: 12px;
+      font-weight: 600;
+      box-sizing: border-box;
+    }
+    .viw-det b {
+      background: #ef4444;
+      color: #ffffff;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: capitalize;
+    }
+    .wrap:hover .previpp, .wrap:hover .nextipp {
+      display: flex;
+    }
+    .wrap .nextipp, .wrap .previpp {
+      width: 44px;
+      height: 44px;
+      position: absolute;
+      top: calc(50% - 22px);
+      z-index: 99;
+      cursor: pointer;
+      border-radius: 50%;
+      background-color: #ffffff;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: bold;
+      color: #334155;
+      user-select: none;
+      transition: all 0.2s;
+    }
+    .wrap .nextipp {
+      right: -15px;
+    }
+    .wrap .previpp {
+      left: -15px;
+    }
+    .wrap .nextipp:hover, .wrap .previpp:hover {
+      background-color: #0284c7;
+      color: #ffffff;
+    }
+
+    /* Bottom Menu Directory */
+    .bottom-menu-bg {
+      background-color: #0072c6;
+      width: 100%;
+      padding: 28px 0 24px 0;
+      box-sizing: border-box;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    .bottom-menu {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0 20px;
+      box-sizing: border-box;
+    }
+    .bt-menu {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+    .bt-menu1 {
+      flex: 1 1 140px;
+      min-width: 130px;
+    }
+    .bt-hd-text a {
+      color: #ffffff !important;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      display: block;
+      margin-bottom: 10px;
+      line-height: 1.25;
+    }
+    .bt-hd-text a:hover {
+      text-decoration: underline !important;
+    }
+    .bt-text-menu ul {
+      list-style: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+    }
+    .bt-text-menu ul li {
+      margin-bottom: 5px;
+      line-height: 1.35;
+    }
+    .bt-text-menu ul li a {
+      color: #ffffff !important;
+      font-size: 12px;
+      text-decoration: none;
+    }
+    .bt-text-menu ul li a:hover {
+      text-decoration: underline !important;
+    }
+    .bt-text-menu2 ul {
+      list-style: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+    }
+    .bt-text-menu2 ul li a {
+      color: #ffffff !important;
+      font-size: 12px;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .bt-text-menu2 ul li a:hover {
+      text-decoration: underline !important;
+    }
+
+    @media screen and (max-width: 768px){
+      .wrap, .imag-listn, .bl_text { width: 100%; }
+      .imggallery { overflow-x: scroll; }
+    }
+    /****** End Thumbslider & Bottom Menu Styles ******/
+
+
+    /* FAQs and Answers on Indian History and Geography Section */
+    .ans_cont {
+      max-width: 1220px;
+      width: 100%;
+      margin: 40px auto 25px;
+      padding: 0 16px;
+      box-sizing: border-box;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+    .list_hd_ans.hd {
+      border-bottom: 2px solid #2F98DC;
+      margin-bottom: 20px;
+      padding-bottom: 8px;
+    }
+    .list_hd_ans.hd a {
+      color: #2F98DC !important;
+      font-size: 16px;
+      font-weight: 700;
+      text-decoration: none;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: inline-block;
+    }
+    .hd_show {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+    }
+    .post-scroll {
+      display: flex;
+      gap: 14px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+      align-items: flex-start;
+      transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    }
+    .post-scroll:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+      border-color: #cbd5e1;
+    }
+    .img-pst {
+      flex-shrink: 0;
+      width: 120px;
+      height: 105px;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .img-pst img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .pst-cnt {
+      flex: 1;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #475569;
+    }
+    .pst-cnt a {
+      text-decoration: none;
+    }
+    .pst-cnt a span {
+      display: block;
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 5px;
+      line-height: 1.35;
+      transition: color 0.15s;
+    }
+    .pst-cnt a:hover span {
+      color: #0284c7;
+    }
+    .pst-cnt a.more {
+      color: #0284c7 !important;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .pst-cnt a.more:hover {
+      text-decoration: underline !important;
+    }
+
+
+  @media (max-width: 992px) {
+    .search-inputs-row {
+      grid-template-columns: 1fr !important;
+      gap: 12px !important;
+    }
+    .swap-circle-btn {
+      margin: 0 auto;
+      transform: rotate(90deg);
+    }
+  }
+
+    /* ================= ALL SCHEDULED FLIGHTS SCROLLABLE TABLE ================= */
+    .flight-table-scroll-container {
+      max-height: 560px;
+      overflow-y: auto;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #cbd5e1 #f8fafc;
+      border-radius: 0 0 14px 14px;
+      position: relative;
+    }
+
+    .flight-table-scroll-container::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    .flight-table-scroll-container::-webkit-scrollbar-track {
+      background: #f8fafc;
+    }
+
+    .flight-table-scroll-container::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+
+    .flight-table-scroll-container::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    .flight-table-scroll-container table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+
+    .flight-table-scroll-container table thead th {
+      position: sticky;
+      top: 0;
+      background: #f8fafc !important;
+      z-index: 10;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+</style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+  <!-- Top Sticky Navigation -->
+      <!-- ================= UNIFIED MAPS OF INDIA NAVBAR ================= -->
+  <header class="navbar">
+    <div class="nav-container">
+      
+      <!-- Brand Logo -->
+      <a href="/flight-schedule/" class="brand" title="Maps of India">
+        <img src="/assets/Logo.png" alt="Maps of India" class="brand-logo-img">
+      </a>
+
+      <!-- Navigation Links -->
+      <nav class="nav-links">
+        <a href="/flight-schedule/" class="nav-link active-pill">Flight Schedules</a>
+        <a href="/railway-timetable/" class="nav-link">Railway Timetable</a>
+        <a href="/buses.html" class="nav-link">Intercity Buses</a>
+        <a href="/hotels.html" class="nav-link">Hotels</a>
+        <a href="/city-buses.html" class="nav-link">City Buses</a>
+      </nav>
+
+      <!-- Navigation Right Controls -->
+      <div class="nav-right"></div>
+
+    </div>
+  </header>
+
+    <!-- ================= UNIFIED MAPS OF INDIA HERO & SEARCH CARD ================= -->
+  <section class="hero-section" style="background: linear-gradient(180deg, #edf5ff 0%, #f8fafc 100%); padding: 30px 20px 40px 20px; border-bottom: 1px solid #e2e8f0;">
+    <div class="hero-container" style="max-width: 1220px; margin: 0 auto;">
+      
+      <!-- Breadcrumb -->
+      <div style="font-size: 13px; color: #64748b; margin-bottom: 14px; display: flex; align-items: center; gap: 6px;">
+        <a href="/flight-schedule/" style="color: #0284c7; text-decoration: none; font-weight: 600;">Home</a> 
+        <span>/</span> 
+        <a href="/flight-schedule/" style="color: #0284c7; text-decoration: none; font-weight: 600;">Flight Schedule</a> 
+        <span>/</span> 
+        <span style="color: #0f172a; font-weight: 600;">Indian Domestic Flights</span>
+      </div>
+
+      <div style="margin-bottom: 20px;">
+        <div style="display: inline-flex; align-items: center; gap: 6px; color: #0284c7; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px;">
+          <span>✈</span> OFFICIAL DOMESTIC AIR TIMETABLES
+        </div>
+        <h1 style="font-size: 30px; font-weight: 800; color: #0f172a; letter-spacing: -0.025em; margin: 0 0 6px 0;">
+          Indian Domestic Flight Schedules &amp; Status
+        </h1>
+        <p style="font-size: 14.5px; color: #64748b; margin: 0;">
+          Check direct flight schedules, airline operators, departure &amp; arrival timings across 100+ Indian commercial airports
+        </p>
+      </div>
+
+      <!-- Main Floating Search Card (Unified Design matching buses.html & city-buses.html) -->
+      <div class="search-card" style="background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.08); padding: 20px 22px; position: relative;">
+        
+        <!-- Top Mode Tabs -->
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 14px; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <a href="/flight-schedule/" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 700; text-decoration: none; color: #ffffff; background: #0284c7; border: 1px solid #0284c7; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);">
+              <span>✈</span> Flight Schedules
+            </a>
+            <a href="/railway-timetable/" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600; text-decoration: none; color: #64748b; background: #f8fafc; border: 1px solid #e2e8f0;">
+              <span>🚆</span> Railway Timetable
+            </a>
+            <a href="/buses.html" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600; text-decoration: none; color: #64748b; background: #f8fafc; border: 1px solid #e2e8f0;">
+              <span>🚌</span> Intercity Buses
+            </a>
+            <a href="/hotels.html" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600; text-decoration: none; color: #64748b; background: #f8fafc; border: 1px solid #e2e8f0;">
+              <span>🏨</span> Hotels
+            </a>
+            <a href="/city-buses.html" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600; text-decoration: none; color: #64748b; background: #f8fafc; border: 1px solid #e2e8f0;">
+              <span>🚏</span> City Buses
+            </a>
+          </div>
+
+          <!-- Stops Filter Quick Toggles -->
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; font-weight: 600; color: #334155; user-select: none;">
+              <input type="checkbox" id="chkNonStop" name="stops" value="nonstop" checked onchange="handleStopsFilterChange()" style="accent-color: #0284c7; width: 16px; height: 16px; cursor: pointer;">
+              <span>Non-Stop Only</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; font-weight: 600; color: #64748b; user-select: none;">
+              <input type="checkbox" id="chkWithStop" name="stops" value="withstop" onchange="handleStopsFilterChange()" style="accent-color: #0284c7; width: 16px; height: 16px; cursor: pointer;">
+              <span>With Stops</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Flight Search Form Grid -->
+        <form id="flightSearchForm" onsubmit="handleFlightSearch(event)" style="margin: 0;">
+          <div class="search-inputs-row" style="display: grid; grid-template-columns: 2fr 38px 2fr 1.3fr 130px; gap: 8px; align-items: center; margin-bottom: 14px;">
+            
+            <!-- ORIGIN MODULE -->
+            <div class="input-module" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; position: relative; cursor: text; transition: all 0.2s; min-height: 64px;" onclick="document.getElementById('flightOriginInput').focus()">
+              <div style="flex: 1; min-width: 0;">
+                <span style="display: block; font-size: 10.5px; font-weight: 800; color: #64748b; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 2px;">FROM (CITY / AIRPORT)</span>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <input type="text" id="flightOriginInput" class="flight-input-clean" placeholder="e.g. New Delhi" value="{% block origin_val %}{% endblock %}" autocomplete="off" required style="border: none; outline: none; font-size: 16px; font-weight: 700; color: #0f172a; width: 100%; background: transparent; padding: 0;">
+                  <span id="origin-code-tag" style="background: #e0f2fe; color: #0369a1; font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.04em;">DEL</span>
+                </div>
+                <span id="origin-subtext" style="display: block; font-size: 11.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px;">Indira Gandhi International Airport</span>
+              </div>
+              <div style="color: #64748b; font-size: 18px; padding-left: 8px; flex-shrink: 0;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>
+              </div>
+              <div id="originMenu" class="flight-autocomplete-menu" style="position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; max-height: 280px; overflow-y: auto; z-index: 99999; box-shadow: 0 16px 32px rgba(15, 23, 42, 0.2); display: none;"></div>
+            </div>
+
+            <!-- SWAP BUTTON -->
+            <button type="button" class="swap-circle-btn" onclick="swapAirports()" title="Swap Origin & Destination" style="width: 38px; height: 38px; border-radius: 50%; background: #ffffff; border: 1.5px solid #cbd5e1; color: #0284c7; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 2px 6px rgba(0,0,0,0.06); padding: 0;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.5"><path d="M7 16V4M7 4L3 8M7 4l4 4M17 8v12M17 20l4-4M17 20l-4-4"/></svg>
+            </button>
+
+            <!-- DESTINATION MODULE -->
+            <div class="input-module" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; position: relative; cursor: text; transition: all 0.2s; min-height: 64px;" onclick="document.getElementById('flightDestInput').focus()">
+              <div style="flex: 1; min-width: 0;">
+                <span style="display: block; font-size: 10.5px; font-weight: 800; color: #64748b; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 2px;">TO (CITY / AIRPORT)</span>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <input type="text" id="flightDestInput" class="flight-input-clean" placeholder="e.g. Mumbai" value="{% block dest_val %}{% endblock %}" autocomplete="off" required style="border: none; outline: none; font-size: 16px; font-weight: 700; color: #0f172a; width: 100%; background: transparent; padding: 0;">
+                  <span id="dest-code-tag" style="background: #e0f2fe; color: #0369a1; font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 4px; letter-spacing: 0.04em;">BOM</span>
+                </div>
+                <span id="dest-subtext" style="display: block; font-size: 11.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px;">Chhatrapati Shivaji Maharaj Int'l</span>
+              </div>
+              <div style="color: #64748b; font-size: 18px; padding-left: 8px; flex-shrink: 0;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              </div>
+              <div id="destMenu" class="flight-autocomplete-menu" style="position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; max-height: 280px; overflow-y: auto; z-index: 99999; box-shadow: 0 16px 32px rgba(15, 23, 42, 0.2); display: none;"></div>
+            </div>
+
+            <!-- TRAVEL CLASS / SCHEDULE INFO MODULE -->
+            <div class="input-module" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; min-height: 64px;">
+              <div style="flex: 1; min-width: 0;">
+                <span style="display: block; font-size: 10.5px; font-weight: 800; color: #64748b; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 2px;">SCHEDULE TYPE</span>
+                <span style="font-size: 14.5px; font-weight: 700; color: #0f172a; display: block; white-space: nowrap;">Daily Direct</span>
+                <span style="display: block; font-size: 11.5px; color: #16a34a; font-weight: 600; margin-top: 1px;">● Live Timings</span>
+              </div>
+              <div style="color: #64748b; font-size: 18px; padding-left: 6px;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </div>
+            </div>
+
+            <!-- SUBMIT BUTTON -->
+            <button type="submit" class="search-cta-btn" style="height: 64px; background: #ea580c; color: #ffffff; border: none; border-radius: 12px; font-weight: 800; font-size: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; transition: background 0.2s; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3); width: 100%;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <span>Search Flights</span>
+            </button>
+
+          </div>
+        </form>
+
+        <!-- Popular Routes Shortcut Pills -->
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid #f1f5f9; font-size: 12px;">
+          <span style="font-weight: 700; color: #64748b; display: inline-flex; align-items: center; gap: 4px;">
+            <span>⚡</span> Popular Flights:
+          </span>
+          <a href="/flight-schedule/delhi-mumbai.html" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 20px; padding: 4px 10px; font-weight: 600; color: #334155; text-decoration: none; transition: all 0.15s;" onmouseover="this.style.borderColor='#0284c7'; this.style.color='#0284c7';" onmouseout="this.style.borderColor='#e2e8f0'; this.style.color='#334155';">
+            DEL → BOM <span style="color: #64748b; font-size: 11px;">(86 daily)</span>
+          </a>
+          <a href="/flight-schedule/mumbai-bangalore.html" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 20px; padding: 4px 10px; font-weight: 600; color: #334155; text-decoration: none; transition: all 0.15s;" onmouseover="this.style.borderColor='#0284c7'; this.style.color='#0284c7';" onmouseout="this.style.borderColor='#e2e8f0'; this.style.color='#334155';">
+            BOM → BLR <span style="color: #64748b; font-size: 11px;">(85 daily)</span>
+          </a>
+          <a href="/flight-schedule/bangalore-delhi.html" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 20px; padding: 4px 10px; font-weight: 600; color: #334155; text-decoration: none; transition: all 0.15s;" onmouseover="this.style.borderColor='#0284c7'; this.style.color='#0284c7';" onmouseout="this.style.borderColor='#e2e8f0'; this.style.color='#334155';">
+            BLR → DEL <span style="color: #64748b; font-size: 11px;">(85 daily)</span>
+          </a>
+          <a href="/flight-schedule/delhi-hyderabad.html" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 20px; padding: 4px 10px; font-weight: 600; color: #334155; text-decoration: none; transition: all 0.15s;" onmouseover="this.style.borderColor='#0284c7'; this.style.color='#0284c7';" onmouseout="this.style.borderColor='#e2e8f0'; this.style.color='#334155';">
+            DEL → HYD <span style="color: #64748b; font-size: 11px;">(70 daily)</span>
+          </a>
+          <a href="/flight-schedule/delhi-bangalore.html" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 20px; padding: 4px 10px; font-weight: 600; color: #334155; text-decoration: none; transition: all 0.15s;" onmouseover="this.style.borderColor='#0284c7'; this.style.color='#0284c7';" onmouseout="this.style.borderColor='#e2e8f0'; this.style.color='#334155';">
+            DEL → BLR <span style="color: #64748b; font-size: 11px;">(70 daily)</span>
+          </a>
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+
+  <!-- Main Content Block with Left Sidebar -->
+  <main class="flight-container">
+    <div class="flight-page-layout">
+      <!-- Left Panel Sidebar (Flight Schedule Only) -->
+      <aside class="flight-sidebar-wrapper">
+        {% include "flight_schedule/sidebar.html" %}
+      </aside>
+
+      <!-- Main Content Area -->
+      <div class="flight-content-wrapper">
+        {% block content %}{% endblock %}
+      </div>
+    </div>
+  </main>
+
+  <!-- Modals Block outside container for global top overlay -->
+  {% block modal %}{% endblock %}
+
+  
+    <!-- ================= FAQS AND ANSWERS SECTION ================= -->
+  <div class="ans_cont">
+    <div class="list_hd_ans hd">
+      <a href="https://www.mapsofindia.com/answers/" target="_blank" rel="noopener">FAQs and Answers on Indian History and Geography</a>
+    </div>
+    <div class="hd_show">
+      <div class="post-scroll">
+        <div class="img-pst">
+          <a href="https://www.mapsofindia.com/answers/states/which-states-share-boundary-with-china/" target="_blank" rel="noopener">
+            <img src="https://www.mapsofindia.com/ci-moi-images/answers/2019/03/indian-states-bordering-china-150x106.png" width="150" height="106" alt="Map of India highlighting major states and capitals, with boundaries shared with China clearly marked.">
+          </a>
+        </div>
+        <div class="pst-cnt">
+          <a href="https://www.mapsofindia.com/answers/states/which-states-share-boundary-with-china/" target="_blank" rel="noopener">
+            <span>Which States Share Boundary with China?</span>
+          </a>
+          India, in total, shares land borders with 6 sovereign countries. China is one of those. Below are the Indian states which share borders with the country. 1. Jammu and Kashmir This northern state of India is mostly located in the Himalayan mountains. It shares a&hellip;
+          <a href="https://www.mapsofindia.com/answers/states/which-states-share-boundary-with-china/" class="more" target="_blank" rel="noopener"> Read More...</a>
+        </div>
+      </div>
+
+      <div class="post-scroll">
+        <div class="img-pst">
+          <a href="https://www.mapsofindia.com/answers/geography/which-states-share-boundaries-with-pakistan/" target="_blank" rel="noopener">
+            <img src="https://www.mapsofindia.com/ci-moi-images/answers/2019/03/which-states-share-boundaries-with-pakistan-map-150x144.jpg" width="150" height="144" alt="India map displaying its geographical location and borders with Pakistan">
+          </a>
+        </div>
+        <div class="pst-cnt">
+          <a href="https://www.mapsofindia.com/answers/geography/which-states-share-boundaries-with-pakistan/" target="_blank" rel="noopener">
+            <span>Which States Share Boundaries with Pakistan?</span>
+          </a>
+          There are four states that share a border with Pakistan, namely, Jammu and Kashmir, Punjab, Rajasthan, and Gujarat. The India Pakistan Border is quite intriguing. Since India has installed 1,50,000 flood lights on&hellip;
+          <a href="https://www.mapsofindia.com/answers/geography/which-states-share-boundaries-with-pakistan/" class="more" target="_blank" rel="noopener"> Read More...</a>
+        </div>
+      </div>
+
+      <div class="post-scroll">
+        <div class="img-pst">
+          <a href="https://www.mapsofindia.com/answers/india/places-where-sanskrit-is-still-spoken/" target="_blank" rel="noopener">
+            <img src="https://www.mapsofindia.com/ci-moi-images/answers/2019/02/which-are-the-places-in-india-where-sanskrit-is-still-largely-spoken-map-128x150.jpg" width="128" height="150" alt="Map highlighting areas where Sanskrit is still spoken in India">
+          </a>
+        </div>
+        <div class="pst-cnt">
+          <a href="https://www.mapsofindia.com/answers/india/places-where-sanskrit-is-still-spoken/" target="_blank" rel="noopener">
+            <span>Which Places in India Still Largely Speak Sanskrit?</span>
+          </a>
+          Sanskrit is considered as Dev Bhasha, the language of Gods. It has a history of around 3500 years. It used to be a primary language of ancient India. Its earliest form Vedic Sanskrit, was prevalent from 1500 500 BCE. However, it is fading&hellip;
+          <a href="https://www.mapsofindia.com/answers/india/places-where-sanskrit-is-still-spoken/" class="more" target="_blank" rel="noopener"> Read More...</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ================= BUY MAPS ONLINE THUMBSLIDER & EXTENSIVE DIRECTORY ================= -->
+  <div class="edu-trv-blk"></div>
+  <script async src="https://securepubads.g.doubleclick.net/tag/js/gpt.js"></script>
+  <script>
+    var googletag = googletag || {};
+    googletag.cmd = googletag.cmd || [];
+    googletag.cmd.push(function() {
+      if (window.innerWidth > 970) {
+        //googletag.defineSlot('/5535731/MOI-970x250-Billboard', [970, 250], 'div-gpt-ad-1484047436903-0').addService(googletag.pubads());
+      }
+      googletag.pubads().enableSingleRequest();
+      googletag.enableServices();
+    });
+  </script>
+
+  <div class="bl_text">
+    <div class="theme">
+      <div class="line1">
+        <span class="list_heading"><a href="https://store.mapsofindia.com" target="_blank" rel="noopener">BUY MAPS ONLINE</a></span>
+      </div>
+      <div class="cl"><br /></div>
+    </div>
+    <div class="slider_wr">
+      <div class="wrap mrt">
+        <span class="previpp" id="pre" title="Previous">&#10094;</span>
+        <div class="imggallery">
+          <div class="imag-listn" id="thumb-slide">
+            <figure>
+              <a href="https://store.mapsofindia.com/digital-maps/city-maps/india/delhi-city-map-large" target="_blank" rel="noopener">
+                <img src="https://www.mapsofindia.com/images1/delhi-large-city-map.jpg" alt="Delhi City Map" title="Delhi City Map">
+              </a>
+              <span>
+                <a href="https://store.mapsofindia.com/digital-maps/city-maps/india/delhi-city-map-large" target="_blank" rel="noopener">
+                  Delhi City Map 
+                  <span class="viw-det">INR 1499 <b>view details</b></span>
+                </a>
+              </span>
+            </figure>
+            <figure>
+              <a href="https://store.mapsofindia.com/digital-maps/country-maps-1-2-3/india/india-detailed-map" target="_blank" rel="noopener">
+                <img src="https://www.mapsofindia.com/images1/india-details-map.jpg" alt="India Detailed Map" title="India Detailed Map">
+              </a>
+              <span>
+                <a href="https://store.mapsofindia.com/digital-maps/country-maps-1-2-3/india/india-detailed-map" target="_blank" rel="noopener">
+                  India Detailed Map 
+                  <span class="viw-det">INR 1499 <b>view details</b></span>
+                </a>
+              </span>
+            </figure>
+            <figure>
+              <a href="https://store.mapsofindia.com/digital-maps/country-maps-1-2-3/india/state-maps-1-2-3-4/maharashtra-large-map" target="_blank" rel="noopener">
+                <img src="https://www.mapsofindia.com/images1/maharashtra-large-map.jpg" alt="Maharashtra Large Map" title="Maharashtra Large Map">
+              </a>
+              <span>
+                <a href="https://store.mapsofindia.com/digital-maps/country-maps-1-2-3/india/state-maps-1-2-3-4/maharashtra-large-map" target="_blank" rel="noopener">
+                  Maharashtra Large Map 
+                  <span class="viw-det">INR 1499 <b>view details</b></span>
+                </a>
+              </span>
+            </figure>
+            <figure>
+              <a href="https://store.mapsofindia.com/digital-maps/city-maps/india/mumbai-city-map" target="_blank" rel="noopener">
+                <img src="https://www.mapsofindia.com/images1/mumbai-city-map.jpg" alt="Mumbai City Map" title="Mumbai City Map">
+              </a>
+              <span>
+                <a href="https://store.mapsofindia.com/digital-maps/city-maps/india/mumbai-city-map" target="_blank" rel="noopener">
+                  Mumbai City Map 
+                  <span class="viw-det">INR 1499 <b>view details</b></span>
+                </a>
+              </span>
+            </figure>
+            <figure>
+              <a href="https://store.mapsofindia.com/digital-maps/country-maps-1-2-3/india/india-map" target="_blank" rel="noopener">
+                <img src="https://www.mapsofindia.com/images1/india-map.jpg" alt="Digital Map of India" title="Digital Map of India">
+              </a>
+              <span>
+                <a href="https://store.mapsofindia.com/digital-maps/country-maps-1-2-3/india/india-map" target="_blank" rel="noopener">
+                  Digital Map of India 
+                  <span class="viw-det">INR 999 <b>view details</b></span>
+                </a>
+              </span>
+            </figure>
+          </div>
+        </div>
+        <span class="nextipp" id="nex" title="Next">&#10095;</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="cl" style="clear:both;"></div><br />
+
+  <footer class="footer">
+    <!-- Link columns -->
+    <nav class="panel cols" aria-label="Site map">
+      <div class="col">
+        <a href="https://www.mapsofindia.com/india/">
+          <h3>About India</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/maps/india/national-flag.htm">Flag of India</a></li>
+          <li><a href="https://www.mapsofindia.com/india/india-facts.html">Facts about India</a></li>
+          <li><a href="https://www.mapsofindia.com/geography/">Geography of India</a></li>
+          <li><a href="https://www.mapsofindia.com/history/">History of India</a></li>
+          <li><a href="https://www.mapsofindia.com/economy/">Economy of India</a></li>
+          <li><a href="https://www.mapsofindia.com/culture/">Culture of India</a></li>
+          <li><a href="https://www.mapsofindia.com/census/">India Census Maps</a></li>
+          <li><a href="https://www.mapsofindia.com/who-is-who/">Who is Who</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/google-map.html">Google Map India</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/infrastructure/">
+          <h3>Transport in India</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/roads/">Road Map of India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/national-highway.htm">National Highways in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/india-railway-map.htm">Indian Railways</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/metro-maps.html">Metro Maps</a></li>
+          <li><a href="https://www.mapsofindia.com/air-network/">Air Network in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/airportmaps.htm">Airports in India</a></li>
+          <li><a href="https://www.mapsofindia.com/water/">Ports in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/konkanrailway.html">Konkan Railway</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/states/">
+          <h3>India States &amp; UTs</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/andhra-pradesh/">Andhra Pradesh</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/gujarat/">Gujarat</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/goa/">Goa</a></li>
+          <li><a href="https://www.mapsofindia.com/punjab/">Punjab</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/kerala/">Kerala</a></li>
+          <li><a href="https://www.mapsofindia.com/west-bengal/">West Bengal</a></li>
+          <li><a href="https://www.mapsofindia.com/madhya-pradesh/">Madhya Pradesh</a></li>
+          <li><a href="https://www.mapsofindia.com/uttarakhand/">Uttarakhand</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/telangana/">Telangana</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/maps/cities/">
+          <h3>Cities Of India</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/top-ten-cities-of-india/">Top Ten Cities in India</a></li>
+          <li><a href="https://www.mapsofindia.com/agra/">Agra</a></li>
+          <li><a href="https://www.mapsofindia.com/hyderabad/">Hyderabad</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/maharashtra/pune.htm">Pune</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/rajasthan/jaipurcity.htm">Jaipur</a></li>
+          <li><a href="https://www.mapsofindia.com/chandigarh/">Chandigarh</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/uttarpradesh/kanpur.htm">Kanpur</a></li>
+          <li><a href="https://www.mapsofindia.com/amritsar/">Amritsar</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/kerala/kochi.htm">Kochi</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/tourism/">
+          <h3>Travel to India</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/hotels-india/">Hotels in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/tourist-centers.htm">Tourist Places in India</a></li>
+          <li><a href="https://www.mapsofindia.com/tourism/">India Tour</a></li>
+          <li><a href="https://www.mapsofindia.com/agra/taj-mahal.html">Taj Mahal India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/religious-places.htm">Religious Places</a></li>
+          <li><a href="https://www.mapsofindia.com/hill-stations-india/">Hill Stations in India</a></li>
+          <li><a href="https://www.mapsofindia.com/tourism/beaches-in-india.html">Beaches in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/wildlife/">Wildlife Sanctuaries</a></li>
+          <li><a href="https://www.mapsofindia.com/my-india/travel/top-10-monuments-of-india">Monuments of India</a>
+          </li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/productprofile.htm">
+          <h3>Product &amp; Services</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/custom-maps/">Custom Mapping</a></li>
+          <li><a href="https://www.mapsofindia.com/gis/">GIS Services</a></li>
+          <li><a href="https://www.mapsofindia.com/on-this-day/">On this Day in History</a></li>
+          <li><a href="https://www.mapsofindia.com/events/">Current Events</a></li>
+          <li><a href="https://www.mapsofindia.com/events/">India Events</a></li>
+          <li><a href="https://www.mapsofindia.com/my-india/">My India</a></li>
+          <li><a href="https://www.mapsofindia.com/games/">Map Games</a></li>
+          <li><a href="https://www.mapsofindia.com/ikaailand/">Ikaai Land</a></li>
+          <li><a href="https://www.mapsofindia.com/games/iknowmyindia.html">I Know My India Game</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/world-map/">
+          <h3>World Map</h3>
+        </a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/world-map/latitude-longitude.html">World Lat Long Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/physical.html">World Physical Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/continents.html">Continents Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/blank.html">Blank World Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/large.html">World Map Image</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/hindi/">World Map in Hindi</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/countries-capitals.html">Countries and Capitals of the
+              World</a></li>
+          <li><a href="https://www.mapsofindia.com/neighbouring-countries-maps/location-map-of-nepal.html">Where is
+              Nepal</a></li>
+        </ul>
+      </div>
+    </nav>
+    <!-- Utilities -->
+    <section class="panel utils" aria-labelledby="utils-title">
+      <a href="https://www.mapsofindia.com/utilities/">
+        <h4 id="utils-title">India Utilities:</h4>
+      </a>
+      <ul>
+        <li><a href="https://www.mapsofindia.com/distance/">Distance Calculator India</a></li>
+        <li><a href="https://www.mapsofindia.com/pincode/">Pin Code</a></li>
+        <li><a href="/flight-schedule/">Flight Schedule</a></li>
+        <li><a href="https://www.mapsofindia.com/ifsccode/">IFSC Code</a></li>
+        <li><a href="https://www.mapsofindia.com/railway-timetable/">Railway Time Table</a></li>
+        <li><a href="https://www.mapsofindia.com/driving-directions-maps/">Driving Direction Maps</a></li>
+        <li><a href="https://www.mapsofindia.com/maps/pocketmaps/">Road Maps</a></li>
+        <li><a href="https://www.mapsofindia.com/delhi/information/mcd-circle-rates.html">MCD Delhi Circle Rate</a></li>
+        <li><a href="https://www.mapsofindia.com/std/">STD Search</a></li>
+        <li><a href="https://www.mapsofindia.com/bus-schedule/">Bus Schedule</a></li>
+        <li><a href="https://www.mapsofindia.com/census/">India census</a></li>
+        <li><a href="https://www.mapsofindia.com/cricket/">Live Cricket Score</a></li>
+        <li><a href="https://www.mapsofindia.com/international-flight-schedule/">International Flights Schedule</a></li>
+      </ul>
+    </section>
+    <!-- Bottom links -->
+    <div class="bottom">
+      <ul>
+        <li><a href="https://www.mapsofindia.com/testimonials.html">Testimonials</a></li>
+        <li><a href="https://www.mapsofindia.com/sponsors/index.html">Sponsors Directory</a></li>
+        <li><a href="https://www.mapsofindia.com/disclaim.htm">Disclaimer</a></li>
+        <li><a href="https://www.mapsofindia.com/faq.html">FAQs</a></li>
+        <li><a href="https://www.mapsofindia.com/affiliatenetwork.htm">Our Affiliates</a></li>
+        <li><a href="https://www.mapsofindia.com/suggestamap.htm">Suggest a Map</a></li>
+        <li><a href="https://www.mapsofindia.com/become-our-sponsor.html">Become Our Sponsor</a></li>
+        <li><a href="https://www.mapsofindia.com/copyright/index.html">Copyright &amp; Terms of Use</a></li>
+        <li><a href="https://www.mapsofindia.com/privacy-policy/index.html">Privacy Policy</a></li>
+        <li><a href="https://www.mapsofindia.com/aboutus.html">About Us</a></li>
+        <li><a href="https://www.mapsofindia.com/aboutus.html#contact">Contact Us</a></li>
+        <li><a href="https://www.mapsofindia.com/feedback.html">Feedback</a></li>
+        <li><a href="https://www.mapsofindia.com/careers.html">Careers</a></li>
+        <li><a href="https://www.mapsofindia.com/sitemap.htm">Site Map</a></li>
+        <li><a href="https://www.mapsofindia.com/link/">Link to Us</a></li>
+        <li><a href="https://www.mapsofindia.com/press-release.html">Press Release</a></li>
+        <li><a href="https://www.mapsofindia.com/newsletter/">Get the latest Issue of Weekly Newsletter</a></li>
+      </ul>
+      <p class="copy">&copy; Copyright 2026 | All rights reserved | <a
+          href="https://www.mapsofindia.com/">www.mapsofindia.com</a></p>
+    </div>
+  </footer>
+
+  <!-- Autocomplete & Search Script -->
+  <script>
+    function _escHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function setupAirportAutocomplete(inputId, menuId) {
+      const input = document.getElementById(inputId);
+      const menu = document.getElementById(menuId);
+      if (!input || !menu) return;
+      let debounceTimer;
+
+      input.addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        const q = input.value.trim();
+        if (q.length < 2) {
+          menu.style.display = 'none';
+          return;
+        }
+
+        debounceTimer = setTimeout(() => {
+          fetch(`/api/flight-schedule/autocomplete/airports?q=${encodeURIComponent(q)}`)
+            .then(res => res.json())
+            .then(data => {
+              menu.innerHTML = '';
+              if (!data || data.length === 0) {
+                menu.style.display = 'none';
+                return;
+              }
+              data.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'flight-autocomplete-item';
+                div.innerHTML = `<span><strong>${_escHtml(item.city)}</strong> (${_escHtml(item.iata)})</span><span style="font-size: 11px; color: #64748b;">${_escHtml(item.name)}</span>`;
+                div.addEventListener('click', () => {
+                  input.value = item.city;
+                  input.dataset.slug = item.slug;
+                  menu.style.display = 'none';
+                  if (inputId === 'flightOriginInput') {
+                    const tag = document.getElementById('origin-code-tag');
+                    const sub = document.getElementById('origin-subtext');
+                    if (tag) tag.textContent = item.iata;
+                    if (sub) sub.textContent = item.name;
+                  } else if (inputId === 'flightDestInput') {
+                    const tag = document.getElementById('dest-code-tag');
+                    const sub = document.getElementById('dest-subtext');
+                    if (tag) tag.textContent = item.iata;
+                    if (sub) sub.textContent = item.name;
+                  }
+                });
+                menu.appendChild(div);
+              });
+              menu.style.display = 'block';
+            })
+            .catch(() => { menu.style.display = 'none'; });
+        }, 180);
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!input.contains(e.target) && !menu.contains(e.target)) {
+          menu.style.display = 'none';
+        }
+      });
+    }
+
+    setupAirportAutocomplete('flightOriginInput', 'originMenu');
+    setupAirportAutocomplete('flightDestInput', 'destMenu');
+
+    function swapAirports() {
+      const orig = document.getElementById('flightOriginInput');
+      const dest = document.getElementById('flightDestInput');
+      const temp = orig.value;
+      orig.value = dest.value;
+      dest.value = temp;
+
+      const origTag = document.getElementById('origin-code-tag');
+      const destTag = document.getElementById('dest-code-tag');
+      if (origTag && destTag) {
+        const tempTag = origTag.textContent;
+        origTag.textContent = destTag.textContent;
+        destTag.textContent = tempTag;
+      }
+
+      const origSub = document.getElementById('origin-subtext');
+      const destSub = document.getElementById('dest-subtext');
+      if (origSub && destSub) {
+        const tempSub = origSub.textContent;
+        origSub.textContent = destSub.textContent;
+        destSub.textContent = tempSub;
+      }
+    }
+
+    function handleStopsFilterChange() {
+      const chkNon = document.getElementById('chkNonStop');
+      const chkWith = document.getElementById('chkWithStop');
+      if (!chkNon || !chkWith) return;
+
+      const nonStopChecked = chkNon.checked;
+      const withStopChecked = chkWith.checked;
+
+      const rows = document.querySelectorAll('.flight-schedule-row');
+      if (rows && rows.length > 0) {
+        let visibleCount = 0;
+        rows.forEach(row => {
+          const stops = parseInt(row.getAttribute('data-stops') || '0', 10);
+          let show = false;
+          if (nonStopChecked && withStopChecked) {
+            show = true;
+          } else if (nonStopChecked && !withStopChecked) {
+            show = (stops === 0);
+          } else if (!nonStopChecked && withStopChecked) {
+            show = (stops > 0);
+          } else {
+            show = true;
+          }
+          row.style.display = show ? '' : 'none';
+          if (show) visibleCount++;
+        });
+
+        const countBadge = document.getElementById('scheduleTotalCount');
+        if (countBadge) {
+          countBadge.textContent = `${visibleCount} scheduled flights`;
+        }
+      }
+    }
+
+    function handleFlightSearch(e) {
+      e.preventDefault();
+      const origin = document.getElementById('flightOriginInput').value.trim();
+      const dest = document.getElementById('flightDestInput').value.trim();
+      if (!origin || !dest) return;
+      if (origin.toLowerCase() === dest.toLowerCase()) {
+        alert("Origin and Destination city cannot be identical!");
+        return;
+      }
+
+      const slugOrig = origin.toLowerCase().replace(/[\s\/\(\)]+/g, '-').replace(/^-+|-+$/g, '');
+      const slugDest = dest.toLowerCase().replace(/[\s\/\(\)]+/g, '-').replace(/^-+|-+$/g, '');
+
+      const chkNon = document.getElementById('chkNonStop');
+      const chkWith = document.getElementById('chkWithStop');
+      let q = '';
+      if (chkNon && chkWith) {
+        if (chkNon.checked && !chkWith.checked) q = '?stops=nonstop';
+        else if (!chkNon.checked && chkWith.checked) q = '?stops=withstop';
+      }
+
+      window.location.href = `/flight-schedule/${slugOrig}-${slugDest}.html${q}`;
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(window.location.search);
+      const stopsVal = params.get('stops');
+      if (stopsVal === 'withstop') {
+        if (document.getElementById('chkNonStop')) document.getElementById('chkNonStop').checked = false;
+        if (document.getElementById('chkWithStop')) document.getElementById('chkWithStop').checked = true;
+      } else if (stopsVal === 'all') {
+        if (document.getElementById('chkNonStop')) document.getElementById('chkNonStop').checked = true;
+        if (document.getElementById('chkWithStop')) document.getElementById('chkWithStop').checked = true;
+      }
+      handleStopsFilterChange();
+    });
+  </script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

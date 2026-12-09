@@ -1,0 +1,632 @@
+{% extends "dtc_bus/base.html" %}
+
+{% block meta_tags %}
+<title>{{ operator_name|default('DTC') }} {{ bus_no_upper }} Bus Route | Route of {{ bus_no_upper }} {{ operator_name|default('DTC') }} Bus Number</title>
+<meta name="description" content="Get {{ bus_no_upper }} {{ operator_name|default('DTC') }} bus route, number, timings and schedule. Here you can check {{ bus_no_upper }} {{ operator_name|default('DTC') }} bus source and destination stops as well.">
+<meta name="keywords" content="{{ bus_no_upper }} bus route, {{ bus_no_upper }} {{ operator_name|default('DTC') }} bus number, {{ bus_no_upper }} bus timings, {{ bus_no_upper }} bus schedule">
+<link rel="canonical" href="https://www.mapsofindia.com/{{ route_prefix|default('dtc-bus-route') }}/route-for-{{ canonical_slug }}.html">
+{% endblock %}
+
+{% block extra_head %}
+<!-- Leaflet Maps CSS & JS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<style>
+  /* Split Layout for Stops and Map */
+  .dtc-route-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .dtc-route-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #ecfdf5;
+    color: #059669;
+    border: 1px solid #a7f3d0;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+
+  .dtc-map-split-container {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 20px;
+    align-items: start;
+    margin-bottom: 28px;
+  }
+
+  @media (max-width: 960px) {
+    .dtc-map-split-container {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Left Column: Stops Timeline */
+  .dtc-stops-panel {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    display: flex;
+    flex-direction: column;
+    height: 580px;
+  }
+
+  .dtc-stops-panel-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid #f1f5f9;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #ffffff;
+    z-index: 2;
+  }
+
+  .dtc-stops-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dtc-stops-count-badge {
+    font-size: 12px;
+    color: #64748b;
+    font-weight: 600;
+  }
+
+  .dtc-legend-row {
+    padding: 8px 20px 12px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    gap: 16px;
+    font-size: 12px;
+    color: #475569;
+  }
+
+  .legend-dot {
+    font-size: 14px;
+    line-height: 1;
+  }
+  .dot-start { color: #10b981; }
+  .dot-end { color: #ef4444; }
+
+  /* Vertical Timeline List */
+  .dtc-timeline-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px;
+    position: relative;
+    scroll-behavior: smooth;
+  }
+
+  /* Connecting vertical line */
+  .dtc-timeline-scroll::before {
+    content: '';
+    position: absolute;
+    left: 27px;
+    top: 24px;
+    bottom: 24px;
+    width: 2px;
+    background: #e2e8f0;
+    z-index: 1;
+  }
+
+  .dtc-timeline-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px 10px 32px;
+    border-radius: 8px;
+    margin-bottom: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    z-index: 2;
+  }
+
+  .dtc-timeline-item:hover {
+    background: #f0f9ff;
+    transform: translateX(3px);
+  }
+
+  .dtc-timeline-item.active {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    box-shadow: 0 2px 4px rgba(37, 99, 235, 0.08);
+  }
+
+  /* Timeline Dot Marker */
+  .dtc-item-dot {
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid #94a3b8;
+    transition: all 0.2s ease;
+    z-index: 3;
+  }
+
+  .dtc-timeline-item:hover .dtc-item-dot,
+  .dtc-timeline-item.active .dtc-item-dot {
+    border-color: #2563eb;
+    background: #2563eb;
+    transform: translateY(-50%) scale(1.3);
+  }
+
+  .dtc-timeline-item.is-start .dtc-item-dot {
+    border-color: #10b981;
+    background: #10b981;
+  }
+
+  .dtc-timeline-item.is-end .dtc-item-dot {
+    border-color: #ef4444;
+    background: #ef4444;
+  }
+
+  .dtc-item-name {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: #1e293b;
+    line-height: 1.3;
+    padding-right: 8px;
+  }
+
+  .dtc-timeline-item.active .dtc-item-name {
+    font-weight: 700;
+    color: #1d4ed8;
+  }
+
+  .dtc-item-seq {
+    font-size: 11px;
+    font-weight: 700;
+    color: #94a3b8;
+    flex-shrink: 0;
+  }
+
+  .dtc-timeline-item.active .dtc-item-seq {
+    color: #2563eb;
+  }
+
+  /* Right Column: Leaflet Map */
+  .dtc-map-panel {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    overflow: hidden;
+    height: 580px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    position: relative;
+  }
+
+  #routeMap {
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+  }
+
+  /* Custom Leaflet Numbered Circular Markers */
+  .dtc-map-seq-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+    border: 2px solid #ea580c;
+    color: #0f172a;
+    font-weight: 800;
+    font-size: 11px;
+    border-radius: 50%;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    transition: all 0.25s ease;
+  }
+
+  .dtc-map-seq-icon.active-icon {
+    background: #ea580c;
+    color: #ffffff;
+    border-color: #c2410c;
+    transform: scale(1.4);
+    box-shadow: 0 0 15px rgba(234, 88, 12, 0.6);
+    z-index: 1000 !important;
+  }
+
+  .dtc-map-seq-icon.start-icon {
+    border-color: #10b981;
+    background: #10b981;
+    color: white;
+  }
+
+  .dtc-map-seq-icon.end-icon {
+    border-color: #ef4444;
+    background: #ef4444;
+    color: white;
+  }
+
+  /* Map overlay pill */
+  .map-overlay-badge {
+    position: absolute;
+    top: 14px;
+    left: 54px;
+    z-index: 999;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(4px);
+    border: 1px solid #cbd5e1;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #0f172a;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .map-recenter-btn {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    z-index: 999;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .map-recenter-btn:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+  }
+
+  /* Timetable & Information Cards */
+  .dtc-info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  @media (max-width: 768px) {
+    .dtc-info-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .dtc-info-tile {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .dtc-info-tile h4 {
+    font-size: 12px;
+    text-transform: uppercase;
+    color: #64748b;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    margin-bottom: 6px;
+  }
+
+  .dtc-info-tile p {
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0;
+  }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<a href="/city-buses.html">City Buses</a> <span>/</span> <a href="/{{ route_prefix|default('dtc-bus-route') }}/">{{ operator_name|default('DTC') }} Bus Routes</a> <span>/</span> <strong>Route {{ bus_no_upper }}</strong>
+{% endblock %}
+
+{% block content %}
+<div class="dtc-card" style="padding: 24px;">
+  <!-- Header with Route Title & Quick Switch -->
+  <div class="dtc-route-header">
+    <div>
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+        <span class="dtc-route-pill">{{ operator_name|default('DTC') }} 🚌 Bus Routes</span>
+        <span style="font-size: 12px; color: #64748b; font-weight: 600;">{{ operator_full_name|default('Delhi Transport Corporation') }}</span>
+      </div>
+      <h1 style="font-size: 26px; font-weight: 800; color: #0f172a; margin: 0 0 4px;">
+        {{ operator_name|default('DTC') }} {{ bus_no_upper }} Bus Route
+      </h1>
+      <h2 style="font-size: 15px; font-weight: 600; color: #475569; margin: 0;">
+        {{ bus_data.routes[0].origin }} ➔ {{ bus_data.routes[0].destination }}
+      </h2>
+    </div>
+
+    <div style="display: flex; gap: 10px;">
+      <a href="/city-buses.html" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+        🏙 City Buses Explorer
+      </a>
+      <a href="/{{ route_prefix|default('dtc-bus-route') }}/bus-from-{{ bus_data.routes[0].destination|lower|replace(' ', '-') }}-to-{{ bus_data.routes[0].origin|lower|replace(' ', '-') }}.html" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+        🔄 Return Route
+      </a>
+    </div>
+  </div>
+
+  <!-- Interactive Dual Split Layout: Timeline + Leaflet Map -->
+  <div class="dtc-map-split-container">
+    
+    <!-- Left Column: Scrollable Stops Timeline -->
+    <div class="dtc-stops-panel">
+      <div class="dtc-stops-panel-header">
+        <div class="dtc-stops-title">
+          <span>📍 Stops</span>
+        </div>
+        <span class="dtc-stops-count-badge">{{ bus_data.routes[0].total_stops }} stops</span>
+      </div>
+
+      <div class="dtc-legend-row">
+        <span><span class="legend-dot dot-start">●</span> Start</span>
+        <span><span class="legend-dot dot-end">●</span> End</span>
+        <span style="margin-left: auto; font-style: italic; color: #94a3b8; font-size: 11px;">Hover stop to move map</span>
+      </div>
+
+      <div class="dtc-timeline-scroll" id="stopsTimeline">
+        {% for stop in bus_data.routes[0].stops %}
+        <div class="dtc-timeline-item {% if loop.first %}is-start{% elif loop.last %}is-end{% endif %}"
+             id="stop-item-{{ loop.index0 }}"
+             data-idx="{{ loop.index0 }}"
+             data-lat="{{ stop.lat }}"
+             data-lng="{{ stop.long }}"
+             data-seq="{{ stop.sequence }}"
+             data-name="{{ stop.station }}"
+             onmouseenter="onStopHover({{ loop.index0 }})"
+             onclick="onStopClick({{ loop.index0 }})">
+          <div class="dtc-item-dot"></div>
+          <div class="dtc-item-name">{{ stop.station }}</div>
+          <div class="dtc-item-seq">#{{ stop.sequence }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Right Column: Interactive Leaflet Map -->
+    <div class="dtc-map-panel">
+      <div class="map-overlay-badge">
+        <span>🚌 {{ operator_name|default('DTC') }} Route {{ bus_no_upper }}</span>
+        <span style="color: #cbd5e1;">|</span>
+        <span style="color: #059669;">● Live Path</span>
+      </div>
+
+      <button class="map-recenter-btn" onclick="fitFullRoute()">
+        <span>⛶ Reset Route View</span>
+      </button>
+
+      <div id="routeMap"></div>
+    </div>
+
+  </div>
+
+  <!-- Timetable, Fares & Service Overview Section (Matches User's Reference) -->
+  <div style="border-top: 1px solid #e2e8f0; padding-top: 24px; margin-top: 10px;">
+    <h3 style="font-size: 20px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">Timetable & Transit Schedule</h3>
+    <p style="font-size: 14px; color: #64748b; margin-bottom: 20px;">
+      Departure times from {{ bus_data.routes[0].origin }} to {{ bus_data.routes[0].destination }}.
+    </p>
+
+    <div class="dtc-info-grid">
+      <div class="dtc-info-tile">
+        <h4>Operational Service Hours</h4>
+        <p>{{ bus_data.telemetry.first_bus_time|default('05:30') }} AM – {{ bus_data.telemetry.last_bus_time|default('11:00') }} PM</p>
+        <span style="font-size: 12px; color: #64748b; margin-top: 4px; display: block;">Daily Service (Mon-Sun)</span>
+      </div>
+
+      <div class="dtc-info-tile">
+        <h4>Peak Departure Frequency</h4>
+        <p>Every {{ bus_data.telemetry.frequency_minutes|default(8) }} – {{ (bus_data.telemetry.frequency_minutes|default(8) * 1.5)|int }} Minutes</p>
+        <span style="font-size: 12px; color: #64748b; margin-top: 4px; display: block;">{{ bus_data.telemetry.bus_type|default('Electric AC')|replace('_', ' ')|title }} Fleet</span>
+      </div>
+
+      <div class="dtc-info-tile">
+        <h4>Fare Structure</h4>
+        <p>₹{{ bus_data.telemetry.fare_min|default(5.0)|round(0)|int }} to ₹{{ bus_data.telemetry.fare_max|default(25.0)|round(0)|int }}</p>
+        <span style="font-size: 12px; color: #059669; font-weight: 700; margin-top: 4px; display: block;">Standard Distance-Based Fare</span>
+      </div>
+    </div>
+
+    <!-- Departure Slots -->
+    {% if bus_data.telemetry and bus_data.telemetry.departure_slots %}
+    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+      <h4 style="font-size: 12px; text-transform: uppercase; color: #64748b; font-weight: 700; letter-spacing: 0.05em; margin: 0 0 10px;">Scheduled Timetable & Departure Slots</h4>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+        {% for slot in bus_data.telemetry.departure_slots.split(',') %}
+        <span style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 700; color: #1e293b;">{{ slot.strip() }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Helpline Banner -->
+    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; font-size: 13.5px; color: #334155;">
+      <strong>{{ operator_name|default('DTC') }} Commuter Support:</strong> Depot: <strong>{{ bus_data.telemetry.depot_name|default('Transit Terminal') }}</strong>. For live arrival telemetry and transit queries, consult official {{ operator_full_name|default('Municipal Transit') }} passenger helpline.
+    </div>
+  </div>
+
+</div>
+
+<!-- Client-side Interactive Map Logic -->
+<script>
+  // Extract stops coordinates from Jinja2
+  const stops = {{ bus_data.routes[0].stops | tojson }};
+  let map, polyline;
+  let markers = [];
+  let activeIndex = -1;
+  let hoverTimeout = null;
+
+  function initMap() {
+    if (!stops || stops.length === 0) return;
+
+    // Filter valid coordinates
+    const validStops = stops.filter(s => s.lat !== null && s.long !== null);
+    if (validStops.length === 0) return;
+
+    const initialCenter = [validStops[0].lat, validStops[0].long];
+
+    // Initialize Leaflet Map
+    map = L.map('routeMap', {
+      center: initialCenter,
+      zoom: 12,
+      zoomControl: true,
+      scrollWheelZoom: true
+    });
+
+    // Free OpenStreetMap tile server - 100% Open, No API key required
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+    // Draw the bright route polyline (matching orange highway in screenshot)
+    const latlngs = validStops.map(s => [s.lat, s.long]);
+    polyline = L.polyline(latlngs, {
+      color: '#ea580c',
+      weight: 6,
+      opacity: 0.88,
+      lineCap: 'round',
+      lineJoin: 'round'
+    }).addTo(map);
+
+    // Add Numbered Markers for each stop
+    validStops.forEach((stop, index) => {
+      const isStart = (index === 0);
+      const isEnd = (index === validStops.length - 1);
+
+      let markerClass = 'dtc-map-seq-icon';
+      if (isStart) markerClass += ' start-icon';
+      if (isEnd) markerClass += ' end-icon';
+
+      // Custom circular HTML icon matching the screenshot numbers
+      const customIcon = L.divIcon({
+        className: 'custom-leaflet-container',
+        html: `<div class="${markerClass}" id="marker-${index}" style="width: 24px; height: 24px;">${stop.sequence}</div>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+        popupAnchor: [0, -14]
+      });
+
+      const marker = L.marker([stop.lat, stop.long], { icon: customIcon }).addTo(map);
+
+      // Custom Popup
+      marker.bindPopup(`
+        <div style="font-family: 'Plus Jakarta Sans', sans-serif; min-width: 150px;">
+          <div style="font-size: 11px; font-weight: 800; color: #2563eb; text-transform: uppercase;">Stop #${stop.sequence}</div>
+          <div style="font-size: 14px; font-weight: 700; color: #0f172a; margin-top: 2px;">${stop.station}</div>
+          <div style="font-size: 11px; color: #64748b; margin-top: 4px;">{{ operator_name|default('DTC') }} Bus ${"{{ bus_no_upper }}"}</div>
+        </div>
+      `, { closeButton: false, offset: [0, -4] });
+
+      // Marker click / mouseover interactions
+      marker.on('click', () => {
+        selectStop(index, true);
+      });
+      marker.on('mouseover', () => {
+        selectStop(index, true);
+      });
+
+      markers.push(marker);
+    });
+
+    // Fit map bounds to show entire route neatly
+    fitFullRoute();
+  }
+
+  function fitFullRoute() {
+    if (polyline && map) {
+      map.fitBounds(polyline.getBounds(), {
+        padding: [40, 40],
+        maxZoom: 15
+      });
+    }
+  }
+
+  // Hover handler called from the stops list
+  function onStopHover(index) {
+    clearTimeout(hoverTimeout);
+    // Smooth debounce to allow rapid hovering without jitter
+    hoverTimeout = setTimeout(() => {
+      selectStop(index, false);
+    }, 60);
+  }
+
+  // Click handler called from the stops list
+  function onStopClick(index) {
+    selectStop(index, false, true);
+  }
+
+  function selectStop(index, scrollList = false, zoomIn = false) {
+    if (index === activeIndex) return;
+    activeIndex = index;
+
+    const stop = stops[index];
+    if (!stop || stop.lat === null || stop.long === null) return;
+
+    // 1. Highlight stop in timeline
+    document.querySelectorAll('.dtc-timeline-item').forEach(el => el.classList.remove('active'));
+    const stopEl = document.getElementById(`stop-item-${index}`);
+    if (stopEl) {
+      stopEl.classList.add('active');
+      if (scrollList) {
+        stopEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    // 2. Highlight corresponding marker on map
+    document.querySelectorAll('.dtc-map-seq-icon').forEach(el => el.classList.remove('active-icon'));
+    const markerEl = document.getElementById(`marker-${index}`);
+    if (markerEl) {
+      markerEl.classList.add('active-icon');
+    }
+
+    // 3. Move map smoothly to the stop coordinates!
+    if (map) {
+      const targetZoom = zoomIn ? 16 : Math.max(map.getZoom(), 14);
+      map.flyTo([stop.lat, stop.long], targetZoom, {
+        animate: true,
+        duration: 0.65,
+        easeLinearity: 0.25
+      });
+
+      // Open popup on marker
+      if (markers[index]) {
+        markers[index].openPopup();
+      }
+    }
+  }
+
+  // Initialize map when DOM is loaded
+  document.addEventListener('DOMContentLoaded', () => {
+    initMap();
+  });
+</script>
+{% endblock %}

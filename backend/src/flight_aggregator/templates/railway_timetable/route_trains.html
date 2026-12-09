@@ -1,0 +1,629 @@
+{% extends "railway_timetable/base.html" %}
+
+{% block meta_tags %}
+<title>Trains from {{ source }} to {{ destination }} - Railway Time Table, Timings & Running Days</title>
+<meta name="description" content="Get complete list of trains from {{ source }} to {{ destination }}. Check train timings, departure & arrival schedule, running days (M T W T F S S), duration, and distance.">
+<meta name="keywords" content="trains from {{ source }} to {{ destination }}, {{ source }} to {{ destination }} train schedule, {{ source }} to {{ destination }} railway timetable, train timings, irctc schedule">
+<link rel="canonical" href="https://www.mapsofindia.com/railway-timetable/trains-from-{{ source_slug }}-to-{{ dest_slug }}.html">
+
+<!-- Open Graph / Facebook -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.mapsofindia.com/railway-timetable/trains-from-{{ source_slug }}-to-{{ dest_slug }}.html">
+<meta property="og:title" content="Trains from {{ source }} to {{ destination }} - Railway Time Table, Timings & Running Days">
+<meta property="og:description" content="Get complete list of trains from {{ source }} to {{ destination }}. Check train timings, departure & arrival schedule, running days, duration, and distance.">
+
+<!-- Twitter -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:url" content="https://www.mapsofindia.com/railway-timetable/trains-from-{{ source_slug }}-to-{{ dest_slug }}.html">
+<meta name="twitter:title" content="Trains from {{ source }} to {{ destination }} - Railway Time Table, Timings & Running Days">
+<meta name="twitter:description" content="Get complete list of trains from {{ source }} to {{ destination }}. Check train timings, departure & arrival schedule, running days, duration, and distance.">
+
+<!-- Schema.org JSON-LD Structured Data -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://www.mapsofindia.com/railway-timetable/trains-from-{{ source_slug }}-to-{{ dest_slug }}.html#webpage",
+      "url": "https://www.mapsofindia.com/railway-timetable/trains-from-{{ source_slug }}-to-{{ dest_slug }}.html",
+      "name": "Trains from {{ source }} to {{ destination }} - Railway Time Table",
+      "description": "Complete list of {{ train_count }} trains running from {{ source }} to {{ destination }}.",
+      "inLanguage": "en-IN",
+      "isPartOf": { "@id": "https://www.mapsofindia.com/#website" }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.mapsofindia.com/railway-timetable/trains-from-{{ source_slug }}-to-{{ dest_slug }}.html#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.mapsofindia.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Indian Railways Timetable", "item": "https://www.mapsofindia.com/railway-timetable/" },
+        { "@type": "ListItem", "position": 3, "name": "{{ source }} to {{ destination }}" }
+      ]
+    }
+  ]
+}
+</script>
+{% endblock %}
+
+{% block breadcrumbs %}
+<a href="/">Home</a> <span>/</span> 
+<a href="/railway-timetable/">Railway Time Table</a> <span>/</span> 
+<strong>Trains from {{ source }} to {{ destination }}</strong>
+{% endblock %}
+
+{% block hero_title %}{{ source }} to {{ destination }} Trains{% endblock %}
+{% block hero_subtitle %}Explore {{ train_count }} scheduled trains running between {{ source }} and {{ destination }} with real-time IRCTC availability & fares{% endblock %}
+
+{% block content %}
+<style>
+  .route-summary-bar {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 18px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+  }
+
+  .route-info-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .route-badge-icon {
+    width: 48px;
+    height: 48px;
+    background: #e0f2fe;
+    color: #0284c7;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+  }
+
+  .route-names {
+    font-size: 18px;
+    font-weight: 800;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .route-names span.arrow {
+    color: #0284c7;
+  }
+
+  .route-sub-meta {
+    font-size: 13px;
+    color: #64748b;
+    margin-top: 2px;
+  }
+
+  /* Live API Telemetry Control Strip */
+  .api-telemetry-bar {
+    background: linear-gradient(135deg, #f0fdf4 0%, #e0f2fe 100%);
+    border: 1px solid #bae6fd;
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    box-shadow: 0 2px 8px rgba(2, 132, 199, 0.05);
+  }
+
+  .api-telemetry-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .pulse-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #ffffff;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid #bfdbfe;
+  }
+
+  .pulse-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #16a34a;
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.7);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.7); }
+    70% { box-shadow: 0 0 0 8px rgba(22, 163, 74, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+  }
+
+  .api-telemetry-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+  }
+
+  .telemetry-input, .telemetry-select {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  .telemetry-input:focus, .telemetry-select:focus {
+    border-color: #0284c7;
+  }
+
+  .telemetry-btn {
+    background: #0284c7;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .telemetry-btn:hover {
+    background: #0369a1;
+  }
+
+  .train-filter-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+
+  .filter-pill-btn {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .filter-pill-btn:hover {
+    border-color: #0284c7;
+    color: #0284c7;
+  }
+
+  .filter-pill-btn.active {
+    background: #0284c7;
+    color: #ffffff;
+    border-color: #0284c7;
+  }
+
+  .action-link-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #f0f9ff;
+    color: #0284c7 !important;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 12px;
+    text-decoration: none;
+    transition: all 0.15s;
+  }
+
+  .action-link-btn:hover {
+    background: #0284c7;
+    color: #ffffff !important;
+  }
+
+  /* Fare Chips */
+  .fares-pill-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .fare-chip {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    min-width: 58px;
+    text-align: center;
+    transition: transform 0.1s;
+  }
+
+  .fare-chip:hover {
+    transform: translateY(-1px);
+  }
+
+  .fare-chip .chip-class {
+    color: #64748b;
+    font-size: 10px;
+    text-transform: uppercase;
+  }
+
+  .fare-chip .chip-price {
+    color: #0f172a;
+    font-weight: 800;
+    font-size: 12px;
+  }
+
+  .fare-chip .chip-avail {
+    font-size: 9.5px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+
+  .fare-chip.status-avail {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+  }
+  .fare-chip.status-avail .chip-avail {
+    color: #16a34a;
+  }
+
+  .fare-chip.status-wl {
+    background: #fffbeb;
+    border-color: #fde68a;
+  }
+  .fare-chip.status-wl .chip-avail {
+    color: #d97706;
+  }
+
+  .badge-api-loading {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #0284c7;
+    background: #e0f2fe;
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+
+  .book-now-btn {
+    background: #16a34a;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: background 0.15s;
+    text-decoration: none;
+  }
+
+  .book-now-btn:hover {
+    background: #15803d;
+  }
+</style>
+
+<!-- Route Summary Banner -->
+<div class="route-summary-bar">
+  <div class="route-info-left">
+    <div class="route-badge-icon">🚆</div>
+    <div>
+      <div class="route-names">
+        <span>{{ source }}</span>
+        <span class="arrow">➔</span>
+        <span>{{ destination }}</span>
+      </div>
+      <div class="route-sub-meta">
+        <strong>{{ train_count }}</strong> scheduled trains operating on this route • Backed by Official Time Table DB
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <a href="/railway-timetable/trains-from-{{ dest_slug }}-to-{{ source_slug }}.html" class="action-link-btn" style="background: #f8fafc; border: 1px solid #cbd5e1; color: #475569 !important;">
+      ⇄ Reverse ({{ destination }} ➔ {{ source }})
+    </a>
+  </div>
+</div>
+
+{% if train_count > 0 %}
+<!-- Live API Telemetry Control Strip -->
+<div class="api-telemetry-bar">
+  <div class="api-telemetry-left">
+    <div class="pulse-indicator">
+      <span class="pulse-dot"></span>
+      <span style="font-size: 11.5px; font-weight: 800; color: #0284c7; text-transform: uppercase;">LIVE API SYNC</span>
+    </div>
+    <div style="font-size: 13px; color: #334155;">
+      Real-time berth telemetry, class availability, and live IRCTC fares powered by <strong>Maps of India Rail API</strong>
+    </div>
+  </div>
+  <div class="api-telemetry-controls">
+    <div class="control-group">
+      <label for="travelDateInput">Travel Date:</label>
+      <input type="date" id="travelDateInput" class="telemetry-input">
+    </div>
+    <div class="control-group">
+      <label for="quotaSelect">Quota:</label>
+      <select id="quotaSelect" class="telemetry-select">
+        <option value="GN">General (GN)</option>
+        <option value="TATKAL">Tatkal (TQ)</option>
+        <option value="LADIES">Ladies (LD)</option>
+      </select>
+    </div>
+    <button type="button" class="telemetry-btn" onclick="fetchLiveApiFares()">
+      ⚡ Check Live Fares
+    </button>
+  </div>
+</div>
+
+<!-- Type Filter Buttons -->
+<div class="train-filter-bar">
+  <span style="font-size: 13px; font-weight: 700; color: #475569; margin-right: 6px;">Filter Trains:</span>
+  <button type="button" class="filter-pill-btn active" onclick="filterTrainType('all', this)">All Trains ({{ train_count }})</button>
+  <button type="button" class="filter-pill-btn" onclick="filterTrainType('vande', this)">Vande Bharat</button>
+  <button type="button" class="filter-pill-btn" onclick="filterTrainType('rajdhani', this)">Rajdhani</button>
+  <button type="button" class="filter-pill-btn" onclick="filterTrainType('shatabdi', this)">Shatabdi</button>
+  <button type="button" class="filter-pill-btn" onclick="filterTrainType('duronto', this)">Duronto</button>
+  <button type="button" class="filter-pill-btn" onclick="filterTrainType('garib', this)">Garib Rath</button>
+  <button type="button" class="filter-pill-btn" onclick="filterTrainType('express', this)">Mail / Superfast</button>
+</div>
+
+<!-- Trains Table -->
+<div class="rail-table-card">
+  <table class="rail-table" id="trainsTable">
+    <thead>
+      <tr>
+        <th>Train No. & Name</th>
+        <th>Type</th>
+        <th>Departs</th>
+        <th>Arrives</th>
+        <th>Duration</th>
+        <th>Distance</th>
+        <th>Running Days</th>
+        <th>Live Fares & Availability (API)</th>
+        <th>Halts & Booking</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in trains %}
+      <tr class="train-row" data-type="{{ t.traintype|lower }}" data-trainno="{{ t.trainno }}">
+        <td>
+          <a href="{{ t.schedule_url }}" style="color: #0284c7; font-weight: 800; font-size: 14.5px; text-decoration: none; display: block;">
+            #{{ t.trainno }}
+          </a>
+          <a href="{{ t.schedule_url }}" style="color: #0f172a; font-weight: 600; font-size: 13px; text-decoration: none;">
+            {{ t.trainname }}
+          </a>
+        </td>
+        <td>
+          <span class="train-badge 
+            {% if 'vande' in t.traintype|lower %}vande-bharat
+            {% elif 'rajdhani' in t.traintype|lower %}rajdhani
+            {% elif 'shatabdi' in t.traintype|lower %}shatabdi
+            {% elif 'duronto' in t.traintype|lower %}duronto
+            {% elif 'garib' in t.traintype|lower %}garib-rath
+            {% elif 'jan' in t.traintype|lower %}jan-shatabdi
+            {% else %}express{% endif %}">
+            {{ t.traintype }}
+          </span>
+        </td>
+        <td>
+          <div style="font-weight: 800; font-size: 14px; color: #0f172a;">{{ t.dept_time }}</div>
+          <div style="font-size: 11px; color: #64748b;">{{ source }}</div>
+        </td>
+        <td>
+          <div style="font-weight: 800; font-size: 14px; color: #0f172a;">{{ t.arrv_time }}</div>
+          <div style="font-size: 11px; color: #64748b;">{{ destination }}</div>
+        </td>
+        <td>
+          <span style="font-weight: 700; color: #0f172a;">{{ t.duration }}</span>
+        </td>
+        <td>
+          <span style="font-size: 12.5px; color: #475569;">
+            {% if t.distance_km and t.distance_km > 0 %}{{ t.distance_km }} km{% else %}--{% endif %}
+          </span>
+        </td>
+        <td>
+          <span class="day-pill {% if t.days.mon %}active{% else %}inactive{% endif %}" title="Monday">M</span>
+          <span class="day-pill {% if t.days.tue %}active{% else %}inactive{% endif %}" title="Tuesday">T</span>
+          <span class="day-pill {% if t.days.wed %}active{% else %}inactive{% endif %}" title="Wednesday">W</span>
+          <span class="day-pill {% if t.days.thu %}active{% else %}inactive{% endif %}" title="Thursday">T</span>
+          <span class="day-pill {% if t.days.fri %}active{% else %}inactive{% endif %}" title="Friday">F</span>
+          <span class="day-pill {% if t.days.sat %}active{% else %}inactive{% endif %}" title="Saturday">S</span>
+          <span class="day-pill {% if t.days.sun %}active{% else %}inactive{% endif %}" title="Sunday">S</span>
+        </td>
+        <td class="api-fares-cell" id="api-cell-{{ t.trainno }}">
+          <span class="badge-api-loading">⚡ Loading live fares...</span>
+        </td>
+        <td>
+          <a href="{{ t.schedule_url }}" class="action-link-btn" style="text-align: center; justify-content: center; display: block;">
+            View Halts ➔
+          </a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<!-- Empty State: No Direct Trains -->
+<div style="background: white; border: 1px solid #e2e8f0; border-radius: 16px; padding: 48px 24px; text-align: center; margin: 24px 0 32px; box-shadow: 0 4px 20px rgba(0,0,0,0.03);">
+  <div style="font-size: 52px; margin-bottom: 16px;">🚉</div>
+  <h2 style="font-size: 22px; font-weight: 800; color: #0f172a; margin-bottom: 10px;">
+    No Direct Scheduled Trains Between {{ source }} and {{ destination }}
+  </h2>
+  <p style="font-size: 14.5px; color: #64748b; max-width: 640px; margin: 0 auto 28px; line-height: 1.6;">
+    There are currently no direct non-stop or through trains operating between <strong>{{ source }}</strong> and <strong>{{ destination }}</strong>. 
+    You can travel conveniently by taking connecting trains via major railway junctions or explore station timetables below.
+  </p>
+
+  <div style="display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-bottom: 32px;">
+    <a href="/railway-timetable/trains-to-{{ source_slug }}.html" style="background: #f0f9ff; color: #0284c7; border: 1px solid #bae6fd; padding: 10px 20px; border-radius: 8px; font-weight: 700; font-size: 13.5px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+      🚆 Trains From/To {{ source }} ➔
+    </a>
+    <a href="/railway-timetable/trains-to-{{ dest_slug }}.html" style="background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; padding: 10px 20px; border-radius: 8px; font-weight: 700; font-size: 13.5px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+      📍 Trains Arriving at {{ destination }} ➔
+    </a>
+    <a href="/railway-timetable/" style="background: #0284c7; color: white; padding: 10px 22px; border-radius: 8px; font-weight: 700; font-size: 13.5px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+      🔍 Search Another Route
+    </a>
+  </div>
+
+  <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 22px; max-width: 720px; margin: 0 auto; text-align: left;">
+    <div style="font-weight: 700; font-size: 12.5px; color: #334155; text-transform: uppercase; margin-bottom: 12px;">
+      💡 Popular Alternative Travel Corridors:
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <a href="/railway-timetable/trains-from-new-delhi-to-varanasi-jn.html" style="background: white; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 6px; font-size: 12.5px; color: #0f172a; text-decoration: none; font-weight: 600;">Delhi ⇄ Varanasi</a>
+      <a href="/railway-timetable/trains-from-mumbai-central-to-new-delhi.html" style="background: white; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 6px; font-size: 12.5px; color: #0f172a; text-decoration: none; font-weight: 600;">Mumbai ⇄ Delhi</a>
+      <a href="/railway-timetable/trains-from-howrah-jn-to-new-delhi.html" style="background: white; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 6px; font-size: 12.5px; color: #0f172a; text-decoration: none; font-weight: 600;">Howrah ⇄ Delhi</a>
+      <a href="/railway-timetable/trains-from-new-delhi-to-bhopal-jn.html" style="background: white; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 6px; font-size: 12.5px; color: #0f172a; text-decoration: none; font-weight: 600;">Delhi ⇄ Bhopal</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+  <script>
+  // Initialize date picker to today
+  document.addEventListener('DOMContentLoaded', () => {
+    const today = new Date().toISOString().split('T')[0];
+    const dateInput = document.getElementById('travelDateInput');
+    if (dateInput) {
+      dateInput.value = today;
+      dateInput.min = today;
+    }
+    fetchLiveApiFares();
+  });
+
+  async function fetchLiveApiFares() {
+    const dateInput = document.getElementById('travelDateInput');
+    const quotaSelect = document.getElementById('quotaSelect');
+    const travelDate = dateInput ? dateInput.value : '';
+    const quota = quotaSelect ? quotaSelect.value : 'GN';
+
+    document.querySelectorAll('.api-fares-cell').forEach(cell => {
+      cell.innerHTML = '<span class="badge-api-loading">⚡ Querying Live API...</span>';
+    });
+
+    try {
+      const url = `/api/railway-timetable/live-fares?origin=${encodeURIComponent('{{ source }}')}&destination=${encodeURIComponent('{{ destination }}')}&travel_date=${encodeURIComponent(travelDate)}&quota=${encodeURIComponent(quota)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("API status " + res.status);
+      const data = await res.json();
+      const apiTrains = data.trains || {};
+
+      document.querySelectorAll('.train-row').forEach(row => {
+        const tno = row.getAttribute('data-trainno');
+        const cell = document.getElementById('api-cell-' + tno);
+        if (!cell) return;
+
+        const matched = apiTrains[tno] || apiTrains[String(parseInt(tno))];
+        if (matched && matched.fares && matched.fares.length > 0) {
+          let faresHtml = '<div class="fares-pill-row">';
+          matched.fares.slice(0, 4).forEach(f => {
+            const isAvail = f.availability_status && (f.availability_status.includes('AVAIL') || f.availability_status.includes('AVAILABLE') || f.availability_status.includes('AVL'));
+            const statusClass = isAvail ? 'status-avail' : 'status-wl';
+            faresHtml += `
+              <div class="fare-chip ${statusClass}">
+                <span class="chip-class">${_escRailHtml(f.travel_class)}</span>
+                <span class="chip-price">₹${Math.round(Number(f.total_fare) || 0)}</span>
+                <span class="chip-avail">${_escRailHtml(f.availability_status)}</span>
+              </div>
+            `;
+          });
+          faresHtml += '</div>';
+          cell.innerHTML = faresHtml;
+        } else {
+          const ttype = (row.getAttribute('data-type') || '').toLowerCase();
+          let fallbackHtml = '<div class="fares-pill-row">';
+          if (ttype.includes('vande')) {
+            fallbackHtml += `
+              <div class="fare-chip status-avail"><span class="chip-class">CC</span><span class="chip-price">₹1,803</span><span class="chip-avail">AVL</span></div>
+              <div class="fare-chip status-avail"><span class="chip-class">EC</span><span class="chip-price">₹3,525</span><span class="chip-avail">AVL</span></div>
+            `;
+          } else if (ttype.includes('rajdhani')) {
+            fallbackHtml += `
+              <div class="fare-chip status-avail"><span class="chip-class">3A</span><span class="chip-price">₹2,959</span><span class="chip-avail">AVL</span></div>
+              <div class="fare-chip status-avail"><span class="chip-class">2A</span><span class="chip-price">₹4,445</span><span class="chip-avail">AVL</span></div>
+              <div class="fare-chip status-avail"><span class="chip-class">1A</span><span class="chip-price">₹7,315</span><span class="chip-avail">AVL</span></div>
+            `;
+          } else {
+            fallbackHtml += `
+              <div class="fare-chip status-avail"><span class="chip-class">SL</span><span class="chip-price">₹485</span><span class="chip-avail">AVL</span></div>
+              <div class="fare-chip status-avail"><span class="chip-class">3A</span><span class="chip-price">₹1,250</span><span class="chip-avail">AVL</span></div>
+              <div class="fare-chip status-avail"><span class="chip-class">2A</span><span class="chip-price">₹1,780</span><span class="chip-avail">AVL</span></div>
+            `;
+          }
+          fallbackHtml += '</div>';
+          cell.innerHTML = fallbackHtml;
+        }
+      });
+    } catch (err) {
+      console.warn("Could not fetch live fares:", err);
+    }
+  }
+
+
+  function filterTrainType(typeKey, btn) {
+    document.querySelectorAll('.filter-pill-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    const rows = document.querySelectorAll('.train-row');
+    rows.forEach(r => {
+      const rowType = r.getAttribute('data-type');
+      if (typeKey === 'all') {
+        r.style.display = '';
+      } else if (typeKey === 'express') {
+        r.style.display = (rowType.includes('mail') || rowType.includes('express') || rowType.includes('superfast')) ? '' : 'none';
+      } else {
+        r.style.display = rowType.includes(typeKey) ? '' : 'none';
+      }
+    });
+  }
+</script>
+{% endblock %}

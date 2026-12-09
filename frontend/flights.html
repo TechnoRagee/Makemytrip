@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="/assets/M%2050%20x%2050.png">
+  <link rel="shortcut icon" type="image/png" href="/assets/M%2050%20x%2050.png">
+  <link rel="apple-touch-icon" href="/assets/M%2050%20x%2050.png">
+  <title>Maps of India Flights - Search & Book Flights at Lowest Airfares</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=20261015_rev11">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+</head>
+<body>
+
+  <!-- ================= TOP NAVIGATION NAVBAR ================= -->
+      <!-- ================= UNIFIED MAPS OF INDIA NAVBAR ================= -->
+  <header class="navbar">
+    <div class="nav-container">
+      
+      <!-- Brand Logo -->
+      <a href="/flight-schedule/" class="brand" title="Maps of India">
+        <img src="/assets/Logo.png" alt="Maps of India" class="brand-logo-img">
+      </a>
+
+      <!-- Navigation Links -->
+      <nav class="nav-links">
+        <a href="/flight-schedule/" class="nav-link active-pill">Flight Schedules</a>
+        <a href="/railway-timetable/" class="nav-link">Railway Timetable</a>
+        <a href="/buses.html" class="nav-link">Intercity Buses</a>
+        <a href="/hotels.html" class="nav-link">Hotels</a>
+        <a href="/city-buses.html" class="nav-link">City Buses</a>
+      </nav>
+
+      <!-- Navigation Right Controls -->
+      <div class="nav-right"></div>
+
+    </div>
+  </header>
+
+  
+
+      <!-- Main Floating Search Card -->
+      <div class="search-card">
+        
+        <!-- Header row of the card: Mode Tabs + Trip Type -->
+        <div class="search-card-top">
+          <!-- Modes -->
+          <div class="transit-mode-tabs">
+            <a href="/flight-schedule/" class="transit-tab active" data-mode="FLIGHT">
+              <span class="tab-icon">✈</span> Flight Schedules
+            </a>
+            <a href="/railway-timetable/" class="transit-tab" data-mode="TRAIN">
+              <span class="tab-icon">🚆</span> Railway Timetable
+            </a>
+            <a href="/buses.html" class="transit-tab" data-mode="BUS">
+              <span class="tab-icon">🚌</span> Intercity Buses
+            </a>
+            <a href="/hotels.html" class="transit-tab" data-mode="HOTEL">
+              <span class="tab-icon">🏨</span> Hotels
+            </a>
+            <a href="/city-buses.html" class="transit-tab" data-mode="CITYBUS">
+              <span class="tab-icon">🚏</span> City Buses
+            </a>
+          </div>
+
+          <!-- Trip Type Pill Group -->
+          <div class="trip-type-pillgroup">
+            <button class="type-pill active" onclick="setTripType(this, 'round')">Round Trip</button>
+            <button class="type-pill" onclick="setTripType(this, 'oneway')">One Way</button>
+            <button class="type-pill" onclick="setTripType(this, 'multi')">Multi-City</button>
+          </div>
+        </div>
+
+        <!-- 5 Search Input Modules + Search Button -->
+        <div class="search-inputs-row has-cabin" style="display: grid; grid-template-columns: 1.5fr 34px 1.5fr 1.15fr 1.15fr 1.1fr 1.2fr 48px; gap: 6px; align-items: center; margin-bottom: 14px;">
+          
+          <!-- FROM MODULE -->
+          <div class="input-module" onclick="focusInput('origin-input')">
+            <div class="module-content">
+              <span class="module-label">FROM (AIRPORT)</span>
+              <div class="module-value">
+                <input type="text" id="origin-input" value="Delhi" placeholder="Airport code or city" autocomplete="off">
+                <span class="code-highlight" id="origin-code-tag">DEL</span>
+              </div>
+              <span class="module-subtext" id="origin-subtext">Indira Gandhi Int'l Airport • Terminal 1/2/3</span>
+            </div>
+            <div class="module-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            </div>
+            <div class="autocomplete-popup" id="origin-popup"></div>
+          </div>
+
+          <!-- SWAP BUTTON -->
+          <button class="swap-circle-btn" id="swap-locations-btn" title="Swap Origin and Destination" onclick="swapLocations(event)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.5"><path d="M7 16V4M7 4L3 8M7 4l4 4M17 8v12M17 20l4-4M17 20l-4-4"/></svg>
+          </button>
+
+          <!-- TO MODULE -->
+          <div class="input-module" onclick="focusInput('dest-input')">
+            <div class="module-content">
+              <span class="module-label">TO (AIRPORT)</span>
+              <div class="module-value">
+                <input type="text" id="dest-input" value="Mumbai" placeholder="Airport code or city" autocomplete="off">
+                <span class="code-highlight" id="dest-code-tag">BOM</span>
+              </div>
+              <span class="module-subtext" id="dest-subtext">Chhatrapati Shivaji Maharaj • Terminal 1/2</span>
+            </div>
+            <div class="module-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            </div>
+            <div class="autocomplete-popup" id="dest-popup"></div>
+          </div>
+
+          <!-- DEPARTURE DATE MODULE -->
+          <div class="input-module date-box" id="departure-module-box" onclick="triggerDeparturePicker()">
+            <div class="module-content">
+              <span class="module-label">DEPARTURE</span>
+              <div class="module-value">
+                <span class="date-main-text" id="dep-display-main">20 Oct '26</span>
+                <input type="date" id="dep-date-input" style="position: absolute; opacity: 0; pointer-events: none;" onchange="handleDepartureSelect(this.value)">
+              </div>
+              <span class="module-subtext" id="dep-display-sub">Tuesday</span>
+            </div>
+            <div class="module-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </div>
+          </div>
+
+          <!-- RETURN DATE MODULE (OPTIONAL) -->
+          <div class="input-module date-box return-box" id="return-module-box" onclick="triggerReturnPicker()">
+            <div class="module-content">
+              <div class="return-label-row">
+                <span class="module-label">RETURN</span>
+                <span class="optional-tag" id="return-optional-badge">Optional</span>
+              </div>
+              <div class="module-value">
+                <span class="date-main-text" id="ret-display-main">24 Oct '26</span>
+                <input type="date" id="ret-date-input" style="position: absolute; opacity: 0; pointer-events: none;" onchange="handleReturnSelect(this.value)">
+              </div>
+              <span class="module-subtext" id="ret-display-sub">Saturday</span>
+            </div>
+            <div class="module-icon-group">
+              <button type="button" class="clear-return-btn" id="clear-ret-btn" title="Remove return date (Make One-Way)" onclick="clearReturnDate(event)">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
+              <div class="module-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- PASSENGERS MODULE -->
+          <div class="input-module" id="pax-module-box" onclick="cycleTravelerCount()" title="Click to change passengers">
+            <div class="module-content">
+              <span class="module-label">PASSENGERS</span>
+              <div class="module-value">
+                <span class="pax-main-text" id="pax-display-main">1 Adult</span>
+              </div>
+              <span class="module-subtext" id="pax-display-sub">1 Traveller</span>
+            </div>
+            <div class="module-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </div>
+          </div>
+
+          <!-- CABIN CLASS MODULE -->
+          <div class="input-module cabin-box" id="cabin-module-box" onclick="toggleCabinDropdown(event)" title="Click to choose cabin class">
+            <div class="module-content">
+              <span class="module-label">CABIN CLASS</span>
+              <div class="module-value">
+                <span class="cabin-main-text" id="cabin-display-main">Economy</span>
+              </div>
+              <span class="module-subtext" id="cabin-display-sub">Regular Fare</span>
+            </div>
+            <div class="module-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><path d="M4 19h16M7 19v-6a2 2 0 012-2h6a2 2 0 012 2v6M9 11V6a2 2 0 012-2h2a2 2 0 012 2v5"/></svg>
+            </div>
+
+            <!-- Cabin Class Dropdown -->
+            <div class="cabin-dropdown-menu" id="cabin-dropdown-menu">
+              <div class="cabin-dropdown-header">Choose Cabin Class</div>
+              <div class="cabin-opt-item active" data-class="Economy" data-sub="Regular Fare" onclick="selectCabinClass('Economy', 'Regular Fare', event)">
+                <div>
+                  <div class="cabin-opt-title">Economy</div>
+                  <div class="cabin-opt-sub">Standard seat & regular fare</div>
+                </div>
+                <div class="cabin-opt-check">✓</div>
+              </div>
+              <div class="cabin-opt-item" data-class="Premium Economy" data-sub="Extra Legroom" onclick="selectCabinClass('Premium Economy', 'Extra Legroom', event)">
+                <div>
+                  <div class="cabin-opt-title">Premium Economy</div>
+                  <div class="cabin-opt-sub">Extra legroom & priority check-in</div>
+                </div>
+                <div class="cabin-opt-check">✓</div>
+              </div>
+              <div class="cabin-opt-item" data-class="Business" data-sub="Flatbed & Lounge" onclick="selectCabinClass('Business', 'Flatbed & Lounge', event)">
+                <div>
+                  <div class="cabin-opt-title">Business</div>
+                  <div class="cabin-opt-sub">Flatbed seats & premium meals</div>
+                </div>
+                <div class="cabin-opt-check">✓</div>
+              </div>
+              <div class="cabin-opt-item" data-class="First Class" data-sub="Luxury Suite" onclick="selectCabinClass('First Class', 'Luxury Suite', event)">
+                <div>
+                  <div class="cabin-opt-title">First Class</div>
+                  <div class="cabin-opt-sub">Private suite & luxury lounge</div>
+                </div>
+                <div class="cabin-opt-check">✓</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BLUE SEARCH BUTTON -->
+          <button class="hero-search-btn" id="hero-search-trigger" onclick="triggerSearch()">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+          </button>
+
+        </div>
+
+        <!-- Popular Routes Line -->
+        <div class="popular-routes-row">
+          <span class="popular-label">Popular Flights:</span>
+          <button class="popular-chip" onclick="applyPopularRoute('Delhi', 'DEL', 'Mumbai', 'BOM')">DEL → BOM (IndiGo, AI)</button>
+          <button class="popular-chip" onclick="applyPopularRoute('Delhi', 'DEL', 'Goa', 'GOI')">DEL → GOA (Direct)</button>
+          <button class="popular-chip" onclick="applyPopularRoute('Bengaluru', 'BLR', 'Delhi', 'DEL')">BLR → DEL (Air Corridor)</button>
+          <button class="popular-chip" onclick="applyPopularRoute('Mumbai', 'BOM', 'Goa', 'GOI')">BOM → GOA (1h 15m)</button>
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+
+  <!-- ================= SEARCH RESULTS PANEL (EXPANDABLE) ================= -->
+  <section class="live-results-section" id="live-results-panel" style="display: none;">
+    <div class="results-container">
+      
+      <!-- Comparison Highlights Bar (Cheapest / Fastest) -->
+      <div class="highlights-grid" id="highlights-grid">
+        <div class="highlight-tile tile-cheapest">
+          <span class="tile-badge">🏷 CHEAPEST AIRFARE</span>
+          <div class="tile-val" id="hl-cheapest-price">₹--</div>
+          <div class="tile-sub" id="hl-cheapest-desc">Live low-cost carrier fare</div>
+        </div>
+        <div class="highlight-tile tile-fastest">
+          <span class="tile-badge">⚡ FASTEST NON-STOP AIRWAY</span>
+          <div class="tile-val" id="hl-fastest-time">--h --m</div>
+          <div class="tile-sub" id="hl-fastest-desc">Direct runway to runway</div>
+        </div>
+        <div class="highlight-tile tile-total">
+          <span class="tile-badge">✈ AVAILABLE FLIGHTS</span>
+          <div class="tile-val" id="hl-total-count">0</div>
+          <div class="tile-sub" id="hl-total-breakdown">Across IndiGo, Air India, Vistara</div>
+        </div>
+      </div>
+
+      <!-- Results 2-Column: Filter + Cards Feed -->
+      <div class="results-two-column">
+        
+        <!-- Filter Sidebar -->
+        <aside class="sidebar-filters">
+          <div class="filter-top-bar">
+            <strong>Filter Flights</strong>
+            <button class="clear-filters-btn" onclick="resetAllFilters()">Clear</button>
+          </div>
+
+          <div class="filter-block">
+            <span class="filter-heading">Airlines</span>
+            <label class="check-row">
+              <input type="checkbox" id="chk-flight" checked onchange="filterAndRender()">
+              <span class="check-box"></span>
+              <span>✈ All Scheduled Airlines</span>
+              <span class="count-pill" id="badge-flight-count">0</span>
+            </label>
+          </div>
+
+          <div class="filter-block">
+            <div class="range-header">
+              <span class="filter-heading">Max Airfare</span>
+              <span class="range-val" id="price-limit-text">₹12,000</span>
+            </div>
+            <input type="range" id="price-range-slider" min="1500" max="25000" step="250" value="15000" oninput="updatePriceSlider(this.value)" onchange="filterAndRender()">
+            <div class="range-ends">
+              <span>₹1,500</span>
+              <span>₹25,000+</span>
+            </div>
+          </div>
+
+          <div class="filter-block">
+            <span class="filter-heading">Sort Order</span>
+            <select id="sort-dropdown" class="sort-select-box" onchange="triggerSearch()">
+              <option value="price">Airfare: Lowest First</option>
+              <option value="duration">Flight Time: Shortest First</option>
+              <option value="departure">Departure: Earliest Takeoff</option>
+            </select>
+          </div>
+
+          <button class="close-results-btn" onclick="closeResultsPanel()">
+            ▲ Back to Popular Flight Routes
+          </button>
+        </aside>
+
+        <!-- Feed List -->
+        <div class="results-feed" id="results-feed-list">
+          <!-- Dynamic cards injected here -->
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+
+  <!-- ================= POPULAR FLIGHT ROUTES ACROSS INDIA ================= -->
+  <section class="popular-routes-section">
+    <div class="section-container">
+      
+      <!-- Section Header -->
+      <div class="section-header-row">
+        <div>
+          <div class="section-kicker">
+            <span class="blue-dot">●</span> LIVE AIR CORRIDOR FARE BENCHMARKS
+          </div>
+          <h2 class="section-title">Popular Domestic Flight Routes</h2>
+        </div>
+        <div class="compare-modes-badge">
+          <span class="green-check">✔</span> 100% Direct Airline API Live Fares
+        </div>
+      </div>
+
+      <!-- 6 Route Cards Grid -->
+      <div class="routes-grid">
+        
+        <!-- Card 1: Delhi -> Mumbai -->
+        <div class="route-card" onclick="applyPopularRoute('Delhi', 'DEL', 'Mumbai', 'BOM')">
+          <div class="card-image-box">
+            <img src="assets/images/delhi_mumbai.jpg" alt="Delhi to Mumbai Flights" class="route-img">
+            <span class="card-tag tag-dark">Non-stop 2h 05m</span>
+            <div class="transport-icons-pill" style="display: flex; align-items: center; gap: 4px;">
+              <img src="assets/logos/indigo.svg" alt="6E" style="width: 13px; height: 13px; border-radius: 2px; object-fit: cover;">
+              <img src="assets/logos/airindia.svg" alt="AI" style="width: 13px; height: 13px; border-radius: 2px; object-fit: cover;">
+              <img src="assets/logos/vistara.svg" alt="UK" style="width: 13px; height: 13px; border-radius: 2px; object-fit: cover;">
+              <span>6E · AI · UK</span>
+            </div>
+          </div>
+          <div class="card-content">
+            <div class="route-header-line">
+              <h3 class="route-name">Delhi → Mumbai</h3>
+              <span class="route-dist">1,148 km</span>
+            </div>
+            <div class="route-desc-line">Direct air corridor • 40+ daily scheduled takeoffs</div>
+            <div class="pricing-badge-row">
+              <span class="cheapest-badge-pill">Best Deal</span>
+              <div class="price-stack">
+                <span class="price-from-label">from</span>
+                <span class="price-number">₹3,499</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Delhi -> Goa -->
+        <div class="route-card" onclick="applyPopularRoute('Delhi', 'DEL', 'Goa', 'GOI')">
+          <div class="card-image-box">
+            <img src="assets/images/delhi_goa.jpg" alt="Delhi to Goa Flights" class="route-img">
+            <span class="card-tag tag-green">Vacation Choice</span>
+            <div class="transport-icons-pill" style="display: flex; align-items: center; gap: 5px;">
+              <img src="assets/logos/indigo.svg" alt="6E" style="width: 13px; height: 13px; border-radius: 2px; object-fit: cover;">
+              <img src="assets/logos/spicejet.svg" alt="SG" style="width: 13px; height: 13px; border-radius: 2px; object-fit: cover;">
+              <span>2h 30m Direct</span>
+            </div>
+          </div>
+          <div class="card-content">
+            <div class="route-header-line">
+              <h3 class="route-name">Delhi → Goa</h3>
+              <span class="route-dist">1,510 km</span>
+            </div>
+            <div class="route-desc-line">Dabolim (GOI) & Manohar Mopa (GOX) international hubs</div>
+            <div class="pricing-badge-row">
+              <span class="cheapest-badge-pill">Direct Air</span>
+              <div class="price-stack">
+                <span class="price-from-label">from</span>
+                <span class="price-number">₹4,899</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Mumbai -> Goa -->
+        <div class="route-card" onclick="applyPopularRoute('Mumbai', 'BOM', 'Goa', 'GOI')">
+          <div class="card-image-box">
+            <img src="assets/images/mumbai_goa.jpg" alt="Mumbai to Goa Flights" class="route-img">
+            <span class="card-tag tag-blue">Scenic Coastal Air</span>
+            <div class="transport-icons-pill" style="display: flex; align-items: center; gap: 5px;">
+              <img src="assets/logos/akasa.svg" alt="QP" style="width: 13px; height: 13px; border-radius: 2px; object-fit: cover;">
+              <span>1h 15m Shuttle</span>
+            </div>
+          </div>
+          <div class="card-content">
+            <div class="route-header-line">
+              <h3 class="route-name">Mumbai → Goa</h3>
+              <span class="route-dist">435 km</span>
+            </div>
+            <div class="route-desc-line">Short coastal flight over Konkan Arabian shoreline</div>
+            <div class="pricing-badge-row">
+              <span class="cheapest-badge-pill">Shuttle Fare</span>
+              <div class="price-stack">
+                <span class="price-from-label">from</span>
+                <span class="price-number">₹2,499</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 4: Delhi -> Jaipur -->
+        <div class="route-card" onclick="applyPopularRoute('Delhi', 'DEL', 'Jaipur', 'JAI')">
+          <div class="card-image-box">
+            <img src="assets/images/delhi_jaipur.jpg" alt="Delhi to Jaipur Flights" class="route-img">
+            <span class="card-tag tag-dark">Express Flight</span>
+            <div class="transport-icons-pill" style="display: flex; align-items: center; gap: 5px;">
+              <img src="assets/logos/airindia_express.svg" alt="IX" style="width: 13px; height: 13px; border-radius: 2px; object-fit: cover;">
+              <span>55m Non-stop</span>
+            </div>
+          </div>
+          <div class="card-content">
+            <div class="route-header-line">
+              <h3 class="route-name">Delhi → Jaipur</h3>
+              <span class="route-dist">260 km</span>
+            </div>
+            <div class="route-desc-line">Quick hop to the Pink City of royal heritage</div>
+            <div class="pricing-badge-row">
+              <span class="cheapest-badge-pill">Short Hop</span>
+              <div class="price-stack">
+                <span class="price-from-label">from</span>
+                <span class="price-number">₹2,199</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 5: Bengaluru -> Chennai -->
+        <div class="route-card" onclick="applyPopularRoute('Bengaluru', 'BLR', 'Chennai', 'MAA')">
+          <div class="card-image-box">
+            <img src="assets/images/bangalore_chennai.jpg" alt="Bengaluru to Chennai Flights" class="route-img">
+            <span class="card-tag tag-dark">Tech Hub Air</span>
+            <div class="transport-icons-pill" style="display: flex; align-items: center; gap: 5px;">
+              <img src="assets/logos/indigo.svg" alt="6E" style="width: 13px; height: 13px; border-radius: 2px; object-fit: cover;">
+              <span>50m Flight</span>
+            </div>
+          </div>
+          <div class="card-content">
+            <div class="route-header-line">
+              <h3 class="route-name">Bengaluru → Chennai</h3>
+              <span class="route-dist">290 km</span>
+            </div>
+            <div class="route-desc-line">Silicon Valley to Coromandel Coast high-speed shuttle</div>
+            <div class="pricing-badge-row">
+              <span class="cheapest-badge-pill">Daily Shuttle</span>
+              <div class="price-stack">
+                <span class="price-from-label">from</span>
+                <span class="price-number">₹1,999</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 6: Delhi -> Varanasi -->
+        <div class="route-card" onclick="applyPopularRoute('Delhi', 'DEL', 'Varanasi', 'VNS')">
+          <div class="card-image-box">
+            <img src="assets/images/delhi_varanasi.jpg" alt="Delhi to Varanasi Flights" class="route-img">
+            <span class="card-tag tag-green">Spiritual Corridor</span>
+            <div class="transport-icons-pill" style="display: flex; align-items: center; gap: 5px;">
+              <img src="assets/logos/airindia.svg" alt="AI" style="width: 13px; height: 13px; border-radius: 2px; object-fit: cover;">
+              <span>1h 25m Direct</span>
+            </div>
+          </div>
+          <div class="card-content">
+            <div class="route-header-line">
+              <h3 class="route-name">Delhi → Varanasi</h3>
+              <span class="route-dist">680 km</span>
+            </div>
+            <div class="route-desc-line">Lal Bahadur Shastri Int'l direct air connectivity</div>
+            <div class="pricing-badge-row">
+              <span class="cheapest-badge-pill">Ghats Flight</span>
+              <div class="price-stack">
+                <span class="price-from-label">from</span>
+                <span class="price-number">₹2,999</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+
+  <!-- ================= FLIGHT SCHEDULES & TIMETABLE CALLOUT ================= -->
+  <section class="schedule-banner-section" style="max-width: 1220px; margin: 0 auto 40px auto; padding: 0 20px;">
+    <div style="background: linear-gradient(135deg, #0f172a 0%, #0369a1 100%); border-radius: 16px; padding: 28px 32px; color: white; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; box-shadow: 0 10px 25px -5px rgba(2, 132, 199, 0.25);">
+      <div style="max-width: 680px;">
+        <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, 0.15); padding: 4px 12px; border-radius: 9999px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 10px;">
+          <span>✈ Full Airline Timetables</span>
+        </div>
+        <h3 style="font-size: 22px; font-weight: 800; margin: 0 0 8px 0; letter-spacing: -0.01em;">Need Complete Route Schedules & Frequency?</h3>
+        <p style="font-size: 14px; color: #bae6fd; margin: 0; line-height: 1.5;">
+          Browse comprehensive daily timetables, weekly operating days, flight numbers, aircraft equipment, and airport maps across 150+ Indian domestic corridors.
+        </p>
+        <div style="margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap;">
+          <a href="/flight-schedule/delhi-mumbai.html" style="background: rgba(255,255,255,0.12); color: #ffffff; padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; text-decoration: none;">Delhi → Mumbai (58 Flights)</a>
+          <a href="/flight-schedule/bengaluru-delhi.html" style="background: rgba(255,255,255,0.12); color: #ffffff; padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; text-decoration: none;">Bengaluru → Delhi (42 Flights)</a>
+          <a href="/flight-schedule/mumbai-goa.html" style="background: rgba(255,255,255,0.12); color: #ffffff; padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; text-decoration: none;">Mumbai → Goa (26 Flights)</a>
+        </div>
+      </div>
+      <div>
+        <a href="/flight-schedule/" style="display: inline-flex; align-items: center; gap: 8px; background: #ffffff; color: #0284c7; padding: 12px 24px; border-radius: 10px; font-weight: 800; font-size: 14px; text-decoration: none; box-shadow: 0 4px 12px rgba(0,0,0,0.1); white-space: nowrap; transition: transform 0.15s;">
+          Explore All Timetables ➔
+        </a>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ================= WHY CHOOSE Maps of India FLIGHTS ================= -->
+  <section class="why-mapsofindia-section" id="why-mapsofindia">
+    <div class="section-container">
+      
+      <div class="section-header-center">
+        <div class="section-kicker"><span class="blue-dot">●</span> AIRLINE MOBILITY PLATFORM</div>
+        <h2 class="section-title">Why Book Flights on Maps of India?</h2>
+        <p class="section-subtext">Direct integration with India's DGCA certified airlines for instantaneous PNR issuance.</p>
+      </div>
+
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon-box">⚡</div>
+          <h3 class="feature-title">0% Convenience Fee</h3>
+          <p class="feature-desc">No hidden transaction charges or checkout surprises. Direct airline inventory at genuine base fares.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-box">📡</div>
+          <h3 class="feature-title">Live Aircraft Radar</h3>
+          <p class="feature-desc">Ping active altitudes, terminal gates, and baggage belts with sub-second ADS-B telemetry feeds.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-box">🛡</div>
+          <h3 class="feature-title">Auto Web Check-In</h3>
+          <p class="feature-desc">Automatic 24h seat allocation and WhatsApp digital boarding pass delivery directly to your phone.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon-box">🔄</div>
+          <h3 class="feature-title">Instant Date Change</h3>
+          <p class="feature-desc">Flexible reschedule policies across domestic carriers with transparent fare difference calculators.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+
+  <!-- ================= BOTTOM CALL TO ACTION BANNER ================= -->
+  <section class="cta-banner-section">
+    <div class="cta-banner-container">
+      <div class="cta-left">
+        <span class="cta-pill">AIRLINE OFFERS</span>
+        <h2 class="cta-headline">Ready for Takeoff? Get Up to ₹1,500 Off on Domestic Flights</h2>
+        <p class="cta-sub">Use promo code <strong>MAPSOFINDIA</strong> at checkout for verified airline seat discounts.</p>
+      </div>
+      <div class="cta-right">
+        <button class="cta-primary-btn" onclick="triggerSearch()">Search Flight Deals</button>
+        <button class="cta-secondary-btn" onclick="openRadarModal()">Track Live Flight</button>
+      </div>
+    </div>
+  </section>
+
+
+  <footer class="footer">
+    <!-- Link columns -->
+    <nav class="panel cols" aria-label="Site map">
+      <div class="col">
+        <a href="https://www.mapsofindia.com/india/"><h3>About India</h3></a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/maps/india/national-flag.htm">Flag of India</a></li>
+          <li><a href="https://www.mapsofindia.com/india/india-facts.html">Facts about India</a></li>
+          <li><a href="https://www.mapsofindia.com/geography/">Geography of India</a></li>
+          <li><a href="https://www.mapsofindia.com/history/">History of India</a></li>
+          <li><a href="https://www.mapsofindia.com/economy/">Economy of India</a></li>
+          <li><a href="https://www.mapsofindia.com/culture/">Culture of India</a></li>
+          <li><a href="https://www.mapsofindia.com/census/">India Census Maps</a></li>
+          <li><a href="https://www.mapsofindia.com/who-is-who/">Who is Who</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/google-map.html">Google Map India</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/infrastructure/"><h3>Transport in India</h3></a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/roads/">Road Map of India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/national-highway.htm">National Highways in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/india-railway-map.htm">Indian Railways</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/metro-maps.html">Metro Maps</a></li>
+          <li><a href="https://www.mapsofindia.com/air-network/">Air Network in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/airportmaps.htm">Airports in India</a></li>
+          <li><a href="https://www.mapsofindia.com/water/">Ports in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/konkanrailway.html">Konkan Railway</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/states/"><h3>India States &amp; UTs</h3></a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/andhra-pradesh/">Andhra Pradesh</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/gujarat/">Gujarat</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/goa/">Goa</a></li>
+          <li><a href="https://www.mapsofindia.com/punjab/">Punjab</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/kerala/">Kerala</a></li>
+          <li><a href="https://www.mapsofindia.com/west-bengal/">West Bengal</a></li>
+          <li><a href="https://www.mapsofindia.com/madhya-pradesh/">Madhya Pradesh</a></li>
+          <li><a href="https://www.mapsofindia.com/uttarakhand/">Uttarakhand</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/telangana/">Telangana</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/maps/cities/"><h3>Cities Of India</h3></a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/top-ten-cities-of-india/">Top Ten Cities in India</a></li>
+          <li><a href="https://www.mapsofindia.com/agra/">Agra</a></li>
+          <li><a href="https://www.mapsofindia.com/hyderabad/">Hyderabad</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/maharashtra/pune.htm">Pune</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/rajasthan/jaipurcity.htm">Jaipur</a></li>
+          <li><a href="https://www.mapsofindia.com/chandigarh/">Chandigarh</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/uttarpradesh/kanpur.htm">Kanpur</a></li>
+          <li><a href="https://www.mapsofindia.com/amritsar/">Amritsar</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/kerala/kochi.htm">Kochi</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/tourism/"><h3>Travel to India</h3></a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/hotels-india/">Hotels in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/tourist-centers.htm">Tourist Places in India</a></li>
+          <li><a href="https://www.mapsofindia.com/tourism/">India Tour</a></li>
+          <li><a href="https://www.mapsofindia.com/agra/taj-mahal.html">Taj Mahal India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/india/religious-places.htm">Religious Places</a></li>
+          <li><a href="https://www.mapsofindia.com/hill-stations-india/">Hill Stations in India</a></li>
+          <li><a href="https://www.mapsofindia.com/tourism/beaches-in-india.html">Beaches in India</a></li>
+          <li><a href="https://www.mapsofindia.com/maps/wildlife/">Wildlife Sanctuaries</a></li>
+          <li><a href="https://www.mapsofindia.com/my-india/travel/top-10-monuments-of-india">Monuments of India</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/productprofile.htm"><h3>Product &amp; Services</h3></a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/custom-maps/">Custom Mapping</a></li>
+          <li><a href="https://www.mapsofindia.com/gis/">GIS Services</a></li>
+          <li><a href="https://www.mapsofindia.com/on-this-day/">On this Day in History</a></li>
+          <li><a href="https://www.mapsofindia.com/events/">Current Events</a></li>
+          <li><a href="https://www.mapsofindia.com/events/">India Events</a></li>
+          <li><a href="https://www.mapsofindia.com/my-india/">My India</a></li>
+          <li><a href="https://www.mapsofindia.com/games/">Map Games</a></li>
+          <li><a href="https://www.mapsofindia.com/ikaailand/">Ikaai Land</a></li>
+          <li><a href="https://www.mapsofindia.com/games/iknowmyindia.html">I Know My India Game</a></li>
+        </ul>
+      </div>
+      <div class="col">
+        <a href="https://www.mapsofindia.com/world-map/"><h3>World Map</h3></a>
+        <ul>
+          <li><a href="https://www.mapsofindia.com/world-map/latitude-longitude.html">World Lat Long Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/physical.html">World Physical Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/continents.html">Continents Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/blank.html">Blank World Map</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/large.html">World Map Image</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/hindi/">World Map in Hindi</a></li>
+          <li><a href="https://www.mapsofindia.com/world-map/countries-capitals.html">Countries and Capitals of the World</a></li>
+          <li><a href="https://www.mapsofindia.com/neighbouring-countries-maps/location-map-of-nepal.html">Where is Nepal</a></li>
+        </ul>
+      </div>
+    </nav>
+    <!-- Utilities -->
+    <section class="panel utils" aria-labelledby="utils-title">
+      <a href="https://www.mapsofindia.com/utilities/"><h4 id="utils-title">India Utilities:</h4></a>
+      <ul>
+        <li><a href="https://www.mapsofindia.com/distance/">Distance Calculator India</a></li>
+        <li><a href="https://www.mapsofindia.com/pincode/">Pin Code</a></li>
+        <li><a href="/flight-schedule/">Flight Schedule</a></li>
+        <li><a href="https://www.mapsofindia.com/ifsccode/">IFSC Code</a></li>
+        <li><a href="https://www.mapsofindia.com/railway-timetable/">Railway Time Table</a></li>
+        <li><a href="https://www.mapsofindia.com/driving-directions-maps/">Driving Direction Maps</a></li>
+        <li><a href="https://www.mapsofindia.com/maps/pocketmaps/">Road Maps</a></li>
+        <li><a href="https://www.mapsofindia.com/delhi/information/mcd-circle-rates.html">MCD Delhi Circle Rate</a></li>
+        <li><a href="https://www.mapsofindia.com/std/">STD Search</a></li>
+        <li><a href="https://www.mapsofindia.com/bus-schedule/">Bus Schedule</a></li>
+        <li><a href="https://www.mapsofindia.com/census/">India census</a></li>
+        <li><a href="https://www.mapsofindia.com/cricket/">Live Cricket Score</a></li>
+        <li><a href="https://www.mapsofindia.com/international-flight-schedule/">International Flights Schedule</a></li>
+      </ul>
+    </section>
+    <!-- Bottom links -->
+    <div class="bottom">
+      <ul>
+        <li><a href="https://www.mapsofindia.com/testimonials.html">Testimonials</a></li>
+        <li><a href="https://www.mapsofindia.com/sponsors/index.html">Sponsors Directory</a></li>
+        <li><a href="https://www.mapsofindia.com/disclaim.htm">Disclaimer</a></li>
+        <li><a href="https://www.mapsofindia.com/faq.html">FAQs</a></li>
+        <li><a href="https://www.mapsofindia.com/affiliatenetwork.htm">Our Affiliates</a></li>
+        <li><a href="https://www.mapsofindia.com/suggestamap.htm">Suggest a Map</a></li>
+        <li><a href="https://www.mapsofindia.com/become-our-sponsor.html">Become Our Sponsor</a></li>
+        <li><a href="https://www.mapsofindia.com/copyright/index.html">Copyright &amp; Terms of Use</a></li>
+        <li><a href="https://www.mapsofindia.com/privacy-policy/index.html">Privacy Policy</a></li>
+        <li><a href="https://www.mapsofindia.com/aboutus.html">About Us</a></li>
+        <li><a href="https://www.mapsofindia.com/aboutus.html#contact">Contact Us</a></li>
+        <li><a href="https://www.mapsofindia.com/feedback.html">Feedback</a></li>
+        <li><a href="https://www.mapsofindia.com/careers.html">Careers</a></li>
+        <li><a href="https://www.mapsofindia.com/sitemap.htm">Site Map</a></li>
+        <li><a href="https://www.mapsofindia.com/link/">Link to Us</a></li>
+        <li><a href="https://www.mapsofindia.com/press-release.html">Press Release</a></li>
+        <li><a href="https://www.mapsofindia.com/newsletter/">Get the latest Issue of Weekly Newsletter</a></li>
+      </ul>
+      <p class="copy">&copy; Copyright 2026 | All rights reserved | <a href="https://www.mapsofindia.com/">www.mapsofindia.com</a></p>
+    </div>
+  </footer>
+
+
+  <!-- ================= RADAR / STATUS MODAL ================= -->
+  <div class="modal-backdrop" id="radar-modal" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Live Transit GPS Tracker</h3>
+        <button class="modal-close" onclick="closeRadarModal()">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="color: #64748b; font-size: 13px; margin-bottom: 12px;">Track any flight, express train, intercity coach, or city bus in real-time.</p>
+        <div class="radar-mode-tabs">
+          <button type="button" class="radar-tab active" data-mode="auto" onclick="setRadarMode('auto', this)">⚡ Auto-Detect</button>
+          <button type="button" class="radar-tab" data-mode="citybus" onclick="setRadarMode('citybus', this)">🚌 City Buses (DTC/BEST)</button>
+          <button type="button" class="radar-tab" data-mode="train" onclick="setRadarMode('train', this)">🚆 Trains (IRCTC)</button>
+          <button type="button" class="radar-tab" data-mode="intercity" onclick="setRadarMode('intercity', this)">🚍 Highway Coaches</button>
+          <button type="button" class="radar-tab" data-mode="flight" onclick="setRadarMode('flight', this)">✈ Flights</button>
+        </div>
+        <div class="modal-search-row">
+          <input type="text" id="radar-input" placeholder="Flight, Train #, or Bus Route (e.g. 813, 12951, 6E-204)" value="813">
+          <button class="modal-btn" onclick="trackTransit()">Track Now</button>
+        </div>
+        <div class="radar-chips-row">
+          <span>Popular:</span>
+          <span class="radar-chip" onclick="quickTrack('813', 'citybus')">🚌 813 (DTC Bus)</span>
+          <span class="radar-chip" onclick="quickTrack('12951', 'train')">🚆 12951 (Rajdhani)</span>
+          <span class="radar-chip" onclick="quickTrack('6E-204', 'flight')">✈ 6E-204 (IndiGo)</span>
+          <span class="radar-chip" onclick="quickTrack('NG-Del-Mum-04', 'intercity')">🚍 NG-Del-Mum-04 (NueGo)</span>
+        </div>
+        <div id="radar-result" class="radar-box">
+          <p style="color: #64748b;">Enter any city bus route (e.g. <strong>813</strong>), train number (e.g. <strong>12951</strong>), or flight code to ping live satellite telemetry.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ================= ADMIN MODAL ================= -->
+  <div class="modal-backdrop" id="admin-modal" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Maps of India Platform Operations</h3>
+        <button class="modal-close" onclick="closeAdminModal()">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="color: #64748b; font-size: 13px; margin-bottom: 12px;">Manage backend scheduler, fare refreshers across top routes, and monitor MySQL persistence.</p>
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 8px; font-size: 13px; margin-bottom: 14px;">
+          <div><strong>Scheduler State:</strong> <span style="color: #16a34a; font-weight: bold;">ACTIVE (Every 2 Hours)</span></div>
+          <div><strong>Monitored Routes:</strong> DEL-BOM, BLR-DEL, DEL-GOA, BOM-GOA</div>
+        </div>
+        <button class="modal-btn" id="btn-admin-refresh" onclick="triggerAdminRefresh()">⚡ Trigger Immediate Fare Refresher Cycle</button>
+        <div id="admin-status-alert" style="margin-top: 10px; font-size: 12px; display: none;"></div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ================= BOOKING TICKET MODAL ================= -->
+  <div class="modal-backdrop" id="booking-modal" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="book-modal-title">Confirm Transit Itinerary</h3>
+        <button class="modal-close" onclick="closeBookingModal()">×</button>
+      </div>
+      <div class="modal-body" id="book-modal-content">
+        <!-- Injected dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="js/app.js?v=20261015_rev17"></script>
+</body>
+</html>

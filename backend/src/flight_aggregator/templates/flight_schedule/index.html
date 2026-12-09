@@ -1,0 +1,106 @@
+{% extends "flight_schedule/base.html" %}
+
+{% block meta_tags %}
+<title>Flight schedule of air india,jet airways, indigo, spicejet, Go Air, Akasa Air | Maps of India</title>
+<meta name="description" content="Flight Schedule of air india, indigo, spicejet, akasa air, air india express. Track Flight Status and domestic air schedules.">
+<meta name="keywords" content="Flight Schedule of air india, indigo, spicejet, akasa air, air india express, Go Air. Track Flight Status and domestic air schedules.">
+<link rel="canonical" href="https://www.mapsofindia.com/flight-schedule/">
+<meta property="og:title" content="Flight schedule of air india, indigo, spicejet, akasa air">
+<meta property="og:url" content="https://www.mapsofindia.com/flight-schedule/">
+<meta property="og:description" content="Flight Schedule of air india, indigo, spicejet, akasa air, air india express. Track Flight Status.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+{% endblock %}
+
+{% block content %}
+<div class="flight-card">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+    <div>
+      <h2 style="font-size: 24px; font-weight: 800; color: #0f172a; margin: 0 0 4px 0;">Popular Domestic Flight Routes</h2>
+      <p style="color: #64748b; font-size: 14px; margin: 0;">Explore high-frequency direct flight corridors with daily schedules and carrier timetables</p>
+    </div>
+    <span style="font-size: 13px; font-weight: 700; background: #e0f2fe; color: #0369a1; padding: 6px 14px; border-radius: 20px;">
+      {{ popular_routes|length }} Major Corridors
+    </span>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px;">
+    {% for r in popular_routes %}
+    <a href="/flight-schedule/{{ r.slug }}.html" style="text-decoration: none; color: inherit; display: block; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; transition: all 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.02);" onmouseover="this.style.borderColor='#0284c7'; this.style.transform='translateY(-2px)';" onmouseout="this.style.borderColor='#e2e8f0'; this.style.transform='translateY(0)';">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <span style="font-size: 12px; font-weight: 800; color: #0284c7; background: #f0f9ff; padding: 3px 8px; border-radius: 6px;">{{ r.origin_iata }} → {{ r.destination_iata }}</span>
+        <span style="font-size: 12px; color: #64748b; font-weight: 600;">{{ r.distance_km|int }} km</span>
+      </div>
+      <div style="font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">
+        {{ r.origin_city }} to {{ r.destination_city }}
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #64748b;">
+        <span>✈ <strong>{{ r.flight_count }}</strong> daily flights</span>
+        <span style="color: #0284c7; font-weight: 700;">View Timings ➔</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Commercial Airports Directory -->
+<div class="flight-card">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 12px;">
+    <div>
+      <h2 style="font-size: 22px; font-weight: 800; color: #0f172a; margin: 0 0 4px 0;">Commercial Airport Directory ({{ airports|length }} Hubs)</h2>
+      <p style="color: #64748b; font-size: 14px; margin: 0;">Select any city to view all outbound departures and incoming arrivals</p>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px;">
+    {% for a in airports %}
+    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+        <strong style="font-size: 15px; color: #0f172a;">{{ a.city }}</strong>
+        <span style="font-size: 12px; font-weight: 800; color: #475569; background: #e2e8f0; padding: 2px 6px; border-radius: 4px;">{{ a.iata_code }}</span>
+      </div>
+      <div style="font-size: 12px; color: #64748b; margin-bottom: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ a.name }}">
+        {{ a.name }}
+      </div>
+      <div style="display: flex; gap: 8px; font-size: 12px;">
+        <a href="/flight-schedule/{{ a.city|lower|replace(' ', '-') }}-flight-schedule.html" style="color: #0284c7; text-decoration: none; font-weight: 700;">Departures ↗</a>
+        <span style="color: #cbd5e1;">|</span>
+        <a href="/flight-schedule/flights-to-{{ a.city|lower|replace(' ', '-') }}.html" style="color: #ea580c; text-decoration: none; font-weight: 700;">Arrivals ↘</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- SEO Editorial Guide -->
+<div class="flight-card" style="line-height: 1.8; color: #334155;">
+  <h2 style="font-size: 22px; font-weight: 800; color: #0f172a; margin-bottom: 14px;">About Indian Domestic Flight Schedules</h2>
+  <p>India represents one of the fastest-growing civil aviation markets globally, connecting metropolitan centers like New Delhi, Mumbai, Bengaluru, Chennai, Kolkata, and Hyderabad with dynamic tier-2 and tier-3 regional commercial hubs across every state and union territory.</p>
+
+  <h3 style="font-size: 17px; font-weight: 800; color: #0f172a; margin: 22px 0 8px 0;">Major Airlines Operating in India</h3>
+  <ul style="padding-left: 20px; margin: 0 0 16px 0;">
+    <li><strong>IndiGo (6E):</strong> India's largest domestic carrier operating Airbus A320neo, A321neo, and ATR-72 fleets with unmatched punctuality and network connectivity.</li>
+    <li><strong>Air India (AI):</strong> The premier national full-service carrier operating widebody Boeing and narrowbody Airbus aircraft with complimentary meals and seamless international connections.</li>
+    <li><strong>SpiceJet (SG):</strong> Low-cost carrier connecting key industrial and tourist hubs with Boeing 737 and Q400 aircraft.</li>
+    <li><strong>Akasa Air (QP):</strong> Fast-growing modern airline operating Boeing 737 MAX aircraft with ultra-quiet cabins and USB charging ports at every seat.</li>
+    <li><strong>Air India Express (IX):</strong> Value carrier operating high-frequency domestic and regional routes across Indian states.</li>
+  </ul>
+
+  <h3 style="font-size: 17px; font-weight: 800; color: #0f172a; margin: 22px 0 8px 0;">Airport Check-in Guidelines</h3>
+  <ul style="padding-left: 20px; margin: 0 0 16px 0;">
+    <li><strong>Reporting Time:</strong> Domestic passengers should reach the airport at least 2 hours prior to scheduled departure. Check-in counters close 60 minutes before departure, and boarding gates close 25 minutes prior to takeoff.</li>
+    <li><strong>DigiYatra:</strong> Biometric facial recognition entry is enabled at major airports (Delhi, Mumbai, Bengaluru, Hyderabad, Kolkata, Varanasi) enabling contactless 10-second security access.</li>
+    <li><strong>Baggage Allowances:</strong> Most standard domestic economy tickets include 15 kg check-in baggage and 7 kg cabin baggage per passenger.</li>
+  </ul>
+
+  <h3 style="font-size: 17px; font-weight: 800; color: #0f172a; margin: 22px 0 8px 0;">Frequently Asked Questions</h3>
+  <details style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin-bottom: 8px;">
+    <summary style="font-weight: 700; color: #0f172a; cursor: pointer;">How do I track real-time flight departure timings?</summary>
+    <p style="margin: 8px 0 0 0; color: #475569;">Enter your origin and destination cities in the search bar above to view live timetable schedules, operating days, terminal allocations, and airline flight numbers.</p>
+  </details>
+  <details style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px;">
+    <summary style="font-weight: 700; color: #0f172a; cursor: pointer;">Which identification documents are accepted at Indian airports?</summary>
+    <p style="margin: 8px 0 0 0; color: #475569;">Valid government-issued photo IDs accepted include Aadhaar Card, Passport, Voter ID Card, Driving License, or DigiLocker digital credentials.</p>
+  </details>
+</div>
+{% endblock %}
