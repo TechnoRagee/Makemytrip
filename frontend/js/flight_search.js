@@ -988,7 +988,7 @@ function renderFlightCards() {
               <li><span class="chk">✔</span> Date Change: Standard airline fees apply</li>
               <li><span class="chk">✔</span> Cancellation: Standard airline cancellation fee</li>
             </ul>
-            <button class="fs-tier-select-btn" onclick="openFlightBookingModalWithTier('${f.id}', 'Saver', ${f.price})">
+            <button class="fs-tier-select-btn" onclick="openFlightBookingModalWithTier('${_fsEscJsArg(f.id)}', 'Saver', ${Number(f.price) || 0})">
               Book Saver
             </button>
           </div>
@@ -1008,7 +1008,7 @@ function renderFlightCards() {
               <li><span class="chk">✔</span> <strong>₹0 Unlimited Date Change Fee</strong> (up to 2h)</li>
               <li><span class="chk">✔</span> <strong>Priority Boarding</strong> with front group</li>
             </ul>
-            <button class="fs-tier-select-btn btn-featured" onclick="openFlightBookingModalWithTier('${f.id}', 'Flexi Plus', ${f.price + 750})">
+            <button class="fs-tier-select-btn btn-featured" onclick="openFlightBookingModalWithTier('${_fsEscJsArg(f.id)}', 'Flexi Plus', ${(Number(f.price) || 0) + 750})">
               Book Flexi Plus
             </button>
           </div>
@@ -1027,7 +1027,7 @@ function renderFlightCards() {
               <li><span class="chk">✔</span> <strong>Free Changes + Low ₹499 Cancellation fee</strong></li>
               <li><span class="chk">✔</span> <strong>Priority Check-in + Priority Baggage Delivery</strong></li>
             </ul>
-            <button class="fs-tier-select-btn" onclick="openFlightBookingModalWithTier('${f.id}', 'Super 6E', ${f.price + 1950})">
+            <button class="fs-tier-select-btn" onclick="openFlightBookingModalWithTier('${_fsEscJsArg(f.id)}', 'Super 6E', ${(Number(f.price) || 0) + 1950})">
               Book Super 6E
             </button>
           </div>
@@ -1088,7 +1088,7 @@ function renderActiveFilterChips() {
     chip.className = "fs-chip";
     chip.innerHTML = `
       <span>${c.label}</span>
-      <button class="fs-chip-close" onclick="removeActiveChip('${c.key}')">×</button>
+      <button class="fs-chip-close" onclick="removeActiveChip('${_fsEscJsArg(c.key)}')">×</button>
     `;
     container.appendChild(chip);
   });

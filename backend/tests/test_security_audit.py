@@ -32,6 +32,31 @@ from flight_aggregator.services.audit_service import (
 from flight_aggregator.services.auth_service import AuthService, validate_password_policy
 
 
+class _BrowserLikeAdminClient(TestClient):
+    """
+    Behaves like the real admin frontend (admin.js): on mutating requests that carry the
+    admin session cookie it sends a same-origin Origin and the session-bound X-CSRF-Token.
+    Headers a test sets explicitly (e.g. a hostile Origin) are never overridden.
+    """
+
+    def request(self, method, url, **kwargs):
+        if str(method).upper() not in ("GET", "HEAD", "OPTIONS"):
+            from flight_aggregator.api.dependencies import CSRF_HEADER_NAME, compute_admin_csrf_token
+
+            headers = dict(kwargs.get("headers") or {})
+            present = {k.lower() for k in headers}
+            cookies = kwargs.get("cookies")
+            session = cookies.get(settings.ADMIN_COOKIE_NAME) if isinstance(cookies, dict) else None
+            session = session or self.cookies.get(settings.ADMIN_COOKIE_NAME)
+            if session:
+                if "origin" not in present and "referer" not in present:
+                    headers["Origin"] = str(self.base_url).rstrip("/")
+                if CSRF_HEADER_NAME.lower() not in present:
+                    headers[CSRF_HEADER_NAME] = compute_admin_csrf_token(session)
+            kwargs["headers"] = headers
+        return super().request(method, url, **kwargs)
+
+
 class SecurityAuditVerificationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -57,7 +82,7 @@ class SecurityAuditVerificationTests(unittest.TestCase):
         async def _test_superadmin_only(u: dict = Depends(require_admin_role("superadmin"))):
             return {"ok": True}
 
-        cls.client_ctx = TestClient(cls.app, client=("127.0.0.1", 50001))
+        cls.client_ctx = _BrowserLikeAdminClient(cls.app, client=("127.0.0.1", 50001))
         cls.client = cls.client_ctx.__enter__()
 
     @classmethod

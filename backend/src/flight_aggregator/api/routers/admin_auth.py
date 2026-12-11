@@ -15,6 +15,7 @@ from flight_aggregator.services.auth_service import AuthService
 from flight_aggregator.api.dependencies import (
     require_admin_user,
     require_admin_role,
+    set_admin_csrf_cookie,
     try_get_admin_user_from_request,
     _validate_same_origin_csrf,
 )
@@ -56,12 +57,15 @@ def _set_admin_cookie(response: Response, token: str) -> None:
         path="/",
         max_age=settings.ADMIN_SESSION_EXPIRE_MINUTES * 60,
     )
+    # Every session cookie is issued together with its session-bound CSRF token
+    set_admin_csrf_cookie(response, token)
 
 
 @router.post("/login")
 async def admin_login(payload: AdminLoginRequest, request: Request, response: Response):
     """Authenticates admin User ID and password and sets an HttpOnly session cookie."""
-    _validate_same_origin_csrf(request)
+    # No session exists yet, so there is no CSRF token to check; Origin/Sec-Fetch-Site still apply
+    _validate_same_origin_csrf(request, require_token=False)
     client_ip = resolve_client_ip(request)
     auth_result = await run_in_threadpool(
         AuthService.authenticate_admin,
@@ -97,12 +101,22 @@ async def admin_logout(request: Request, response: Response):
         secure=settings.ADMIN_COOKIE_SECURE,
         samesite="lax",
     )
+    response.delete_cookie(
+        key=settings.ADMIN_CSRF_COOKIE_NAME,
+        path="/",
+        secure=settings.ADMIN_COOKIE_SECURE,
+        samesite="strict",
+    )
     return {"status": "success", "message": "Logged out successfully"}
 
 
 @router.get("/me")
-async def admin_me(admin_user: dict = Depends(require_admin_user)):
-    """Returns currently authenticated admin identity."""
+async def admin_me(request: Request, response: Response, admin_user: dict = Depends(require_admin_user)):
+    """Returns currently authenticated admin identity (and refreshes the CSRF token cookie)."""
+    session_token = request.cookies.get(settings.ADMIN_COOKIE_NAME)
+    if session_token:
+        # Sessions created before CSRF tokens existed get one here (admin.js calls /me on load)
+        set_admin_csrf_cookie(response, session_token)
     return {
         "status": "success",
         "authenticated": True,

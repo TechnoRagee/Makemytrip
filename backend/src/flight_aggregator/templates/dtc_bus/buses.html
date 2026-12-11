@@ -485,6 +485,14 @@
 <script>
   // Extract stops coordinates from Jinja2
   const stops = {{ bus_data.routes[0].stops | tojson }};
+  // Label is built server-side and JSON-encoded (bus number comes from the URL)
+  const busPopupLabel = {{ ((operator_name|default('DTC')) ~ ' Bus ' ~ (bus_no_upper|default(''))) | tojson }};
+  // Leaflet inserts popup/icon content as HTML: escape all data-derived text
+  function escHtml(val) {
+    return String(val ?? '').replace(/[&<>"'`]/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;'
+    }[c]));
+  }
   let map, polyline;
   let markers = [];
   let activeIndex = -1;
@@ -535,7 +543,7 @@
       // Custom circular HTML icon matching the screenshot numbers
       const customIcon = L.divIcon({
         className: 'custom-leaflet-container',
-        html: `<div class="${markerClass}" id="marker-${index}" style="width: 24px; height: 24px;">${stop.sequence}</div>`,
+        html: `<div class="${markerClass}" id="marker-${index}" style="width: 24px; height: 24px;">${escHtml(stop.sequence)}</div>`,
         iconSize: [24, 24],
         iconAnchor: [12, 12],
         popupAnchor: [0, -14]
@@ -546,9 +554,9 @@
       // Custom Popup
       marker.bindPopup(`
         <div style="font-family: 'Plus Jakarta Sans', sans-serif; min-width: 150px;">
-          <div style="font-size: 11px; font-weight: 800; color: #2563eb; text-transform: uppercase;">Stop #${stop.sequence}</div>
-          <div style="font-size: 14px; font-weight: 700; color: #0f172a; margin-top: 2px;">${stop.station}</div>
-          <div style="font-size: 11px; color: #64748b; margin-top: 4px;">{{ operator_name|default('DTC') }} Bus ${"{{ bus_no_upper }}"}</div>
+          <div style="font-size: 11px; font-weight: 800; color: #2563eb; text-transform: uppercase;">Stop #${escHtml(stop.sequence)}</div>
+          <div style="font-size: 14px; font-weight: 700; color: #0f172a; margin-top: 2px;">${escHtml(stop.station)}</div>
+          <div style="font-size: 11px; color: #64748b; margin-top: 4px;">${escHtml(busPopupLabel)}</div>
         </div>
       `, { closeButton: false, offset: [0, -4] });
 

@@ -343,7 +343,7 @@
     const quotaSelect = document.getElementById('trainQuotaSelect');
     const selectedDate = dateInput ? dateInput.value : '';
     const quota = quotaSelect ? quotaSelect.value : 'GN';
-    const trainno = '{{ train.trainno }}';
+    const trainno = {{ train.trainno | tojson }};
 
     const row = document.getElementById('train-detail-fares-row');
     if (row) {
@@ -351,7 +351,7 @@
     }
 
     try {
-      const url = `/api/railway-timetable/live-fares?trainno=${encodeURIComponent(trainno)}&origin=${encodeURIComponent('{{ train.origin }}')}&destination=${encodeURIComponent('{{ train.destination }}')}&travel_date=${encodeURIComponent(selectedDate)}&quota=${encodeURIComponent(quota)}`;
+      const url = `/api/railway-timetable/live-fares?trainno=${encodeURIComponent(trainno)}&origin=${encodeURIComponent({{ train.origin | tojson }})}&destination=${encodeURIComponent({{ train.destination | tojson }})}&travel_date=${encodeURIComponent(selectedDate)}&quota=${encodeURIComponent(quota)}`;
       const res = await fetch(url);
       if (!res.ok) return;
       const data = await res.json();

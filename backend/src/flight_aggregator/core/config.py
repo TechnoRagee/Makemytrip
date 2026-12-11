@@ -7,6 +7,11 @@ from typing import List, Optional
 from pydantic import model_validator, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Placeholder credentials that ship with the code / .env examples. Acceptable for local
+# development, refused when APP_ENV=production.
+INSECURE_DEFAULT_API_KEYS = {"dev-api-key-123", "enterprise-partner-key-456"}
+INSECURE_DEFAULT_DB_PASSWORDS = {"", "root", "password", "changeme", "admin"}
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -20,6 +25,8 @@ class Settings(BaseSettings):
     APP_NAME: str = "Enterprise Flight Data Aggregator"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = False
+    # 'development' (default) or 'production'. Production refuses insecure default secrets.
+    APP_ENV: str = "development"
     LOG_LEVEL: str = "INFO"
     SITE_BASE_URL: str = ""  # Optional canonical base URL override for XML sitemaps
 
@@ -69,6 +76,7 @@ class Settings(BaseSettings):
     # Admin Panel Session & Brute-Force Protection
     ADMIN_SESSION_EXPIRE_MINUTES: int = 480  # 8 hours
     ADMIN_COOKIE_NAME: str = "admin_session"
+    ADMIN_CSRF_COOKIE_NAME: str = "admin_csrf"  # readable, session-bound CSRF token carrier
     ADMIN_COOKIE_SECURE: bool = False  # Set True behind HTTPS in production
     ADMIN_LOGIN_MAX_ATTEMPTS: int = 5
     ADMIN_LOGIN_LOCKOUT_MINUTES: int = 15
@@ -118,6 +126,37 @@ class Settings(BaseSettings):
     def is_weak_secret_key(self) -> bool:
         key = (self.SECRET_KEY or "").strip()
         return len(key) < 32 or "change-this-secret-key" in key or "replace-with-a-secure" in key
+
+    @property
+    def is_production(self) -> bool:
+        return (self.APP_ENV or "").strip().lower() in ("production", "prod")
+
+    def production_config_problems(self) -> List[str]:
+        """Insecure settings that must never reach production (empty list = OK)."""
+        problems = []
+        if self.is_weak_secret_key:
+            problems.append("SECRET_KEY is missing, shorter than 32 chars, or the shipped placeholder")
+        default_keys = sorted(set(self.valid_api_keys) & INSECURE_DEFAULT_API_KEYS)
+        if default_keys:
+            problems.append(f"API_KEYS contains shipped development key(s): {', '.join(default_keys)}")
+        if not self.ADMIN_COOKIE_SECURE:
+            problems.append("ADMIN_COOKIE_SECURE must be true (admin session cookie over HTTPS only)")
+        if self.DEBUG:
+            problems.append("DEBUG must be false (it exposes internal error details)")
+        if (self.MYSQL_PASSWORD or "").strip().lower() in INSECURE_DEFAULT_DB_PASSWORDS:
+            problems.append("MYSQL_PASSWORD is empty or a default value")
+        return problems
+
+    @model_validator(mode="after")
+    def _refuse_insecure_production_config(self):
+        if self.is_production:
+            problems = self.production_config_problems()
+            if problems:
+                raise ValueError(
+                    "Refusing to start with APP_ENV=production and insecure configuration: "
+                    + "; ".join(problems)
+                )
+        return self
 
     @property
     def target_routes(self) -> List[tuple[str, str]]:

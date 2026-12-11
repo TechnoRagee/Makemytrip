@@ -1425,7 +1425,7 @@ function openTrainBookingModalWithClass(itemRef, className, price, availStatus, 
         <div style="flex: 1; height: 1px; background: #e2e8f0;"></div>
       </div>
 
-      <button class="modal-btn" style="width: 100%; padding: 10.5px; font-size: 12.5px; font-weight: 700; background: #0f172a; color: white; border: none; border-radius: 8px; cursor: pointer;" onclick="confirmTrainTicket('${item.service_identifier}', '${className}', ${price}, '${quotaDisplayName}', '${mmtUrl}')">
+      <button class="modal-btn" style="width: 100%; padding: 10.5px; font-size: 12.5px; font-weight: 700; background: #0f172a; color: white; border: none; border-radius: 8px; cursor: pointer;" onclick="confirmTrainTicket('${_escJsArg(item.service_identifier)}', '${_escJsArg(className)}', ${Number(price) || 0}, '${_escJsArg(quotaDisplayName)}', '${_escJsArg(mmtUrl)}')">
         CONFIRM & GENERATE IRCTC E-TICKET (PNR)
       </button>
     </div>
@@ -1600,7 +1600,7 @@ function filterAndRender() {
         </div>
         ${isTrain ? `
           <div>
-            <span class="live-footer-right-link" onclick="toggleTrainFareOptions(this, '${trainId}')">
+            <span class="live-footer-right-link" onclick="toggleTrainFareOptions(this, '${_escJsArg(trainId)}')">
               View Fare Options ↓
             </span>
           </div>
@@ -2767,7 +2767,7 @@ function initTransitOsmMap(originHub, destHub, mode, item) {
     .addTo(transitOsmMapInstance)
     .bindPopup(`
       <div style="font-size: 12px; line-height: 1.4;">
-        <strong style="color: #0f172a;">${item.provider_name} (${item.service_identifier})</strong><br>
+        <strong style="color: #0f172a;">${_escHtml(item.provider_name)} (${_escHtml(item.service_identifier)})</strong><br>
         <span style="color: #16a34a; font-weight: 700;">● Live GPS Telemetry</span><br>
         Speed: <strong>${speedText}</strong><br>
         Status: <strong>On Schedule</strong>
@@ -2830,9 +2830,11 @@ async function triggerAdminRefresh() {
   btn.textContent = "Dispatched...";
 
   try {
+    const csrfMatch = document.cookie.match(/(?:^|;\s*)admin_csrf=([^;]+)/);
     const res = await fetch(`${API_BASE}/admin/refresh-fares?days_ahead=3&run_in_background=true`, {
       method: "POST",
-      credentials: "same-origin"
+      credentials: "same-origin",
+      headers: { "X-CSRF-Token": csrfMatch ? decodeURIComponent(csrfMatch[1]) : "" },
     });
     const d = await res.json();
     alert.style.display = "block";
@@ -3456,7 +3458,7 @@ function renderMetroRouteCards(routes) {
         </div>
 
         <!-- Timetable Accordion Toggle -->
-        <button class="timetable-accordion-btn" onclick="toggleTimetableDrawer('${cardId}')">
+        <button class="timetable-accordion-btn" onclick="toggleTimetableDrawer('${_escJsArg(cardId)}')">
           <span>🕒 View Scheduled Timetable & Departure Slots</span>
           <span>▼</span>
         </button>

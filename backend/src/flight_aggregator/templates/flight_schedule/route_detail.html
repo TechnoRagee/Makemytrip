@@ -257,14 +257,25 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
   let flightMapInstance = null;
-  const origLat = {{ origin_airport.latitude }};
-  const origLon = {{ origin_airport.longitude }};
-  const destLat = {{ destination_airport.latitude }};
-  const destLon = {{ destination_airport.longitude }};
-  const origCity = "{{ origin_airport.city }}";
-  const origIata = "{{ origin_airport.iata_code }}";
-  const destCity = "{{ destination_airport.city }}";
-  const destIata = "{{ destination_airport.iata_code }}";
+  // All server values are JSON-encoded (|tojson): missing coordinates become null instead of a
+  // JS syntax error, and text can never break out of the script/string context.
+  const origLat = {{ origin_airport.latitude | tojson }};
+  const origLon = {{ origin_airport.longitude | tojson }};
+  const destLat = {{ destination_airport.latitude | tojson }};
+  const destLon = {{ destination_airport.longitude | tojson }};
+  const origCity = {{ origin_airport.city | tojson }};
+  const origIata = {{ origin_airport.iata_code | tojson }};
+  const origName = {{ origin_airport.name | tojson }};
+  const destCity = {{ destination_airport.city | tojson }};
+  const destIata = {{ destination_airport.iata_code | tojson }};
+  const destName = {{ destination_airport.name | tojson }};
+  const hasRouteCoords = [origLat, origLon, destLat, destLon].every(v => typeof v === 'number' && isFinite(v));
+  // Leaflet popups are HTML: escape data-derived text
+  function escHtml(val) {
+    return String(val ?? '').replace(/[&<>"'`]/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;'
+    }[c]));
+  }
 
   function openFlightMapModal() {
     const modal = document.getElementById('flightMapModal');
@@ -273,6 +284,10 @@
     document.documentElement.classList.add('modal-open');
 
     setTimeout(() => {
+      if (!hasRouteCoords) {
+        document.getElementById('flightMapContainer').textContent = 'Map unavailable: airport coordinates are missing for this route.';
+        return;
+      }
       if (!flightMapInstance) {
         flightMapInstance = L.map('flightMapContainer');
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -281,11 +296,11 @@
         }).addTo(flightMapInstance);
 
         const origMarker = L.marker([origLat, origLon]).addTo(flightMapInstance)
-          .bindPopup(`<b>${origCity} (${origIata})</b><br>{{ origin_airport.name }}`)
+          .bindPopup(`<b>${escHtml(origCity)} (${escHtml(origIata)})</b><br>${escHtml(origName)}`)
           .openPopup();
 
         const destMarker = L.marker([destLat, destLon]).addTo(flightMapInstance)
-          .bindPopup(`<b>${destCity} (${destIata})</b><br>{{ destination_airport.name }}`);
+          .bindPopup(`<b>${escHtml(destCity)} (${escHtml(destIata)})</b><br>${escHtml(destName)}`);
 
         const latlngs = [[origLat, origLon], [destLat, destLon]];
         const polyline = L.polyline(latlngs, {color: '#0284c7', weight: 4, dashArray: '6, 8'}).addTo(flightMapInstance);

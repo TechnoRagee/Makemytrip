@@ -1659,8 +1659,8 @@
       if (!container) return;
 
       let html = `
-        <button type="button" class="cat-pill active" onclick="filterCategory('all', this)">
-          All Stays <span class="count-badge">${total || 0}</span>
+        <button type="button" class="cat-pill active" data-category="all">
+          All Stays <span class="count-badge">${escapeHtml(String(total || 0))}</span>
         </button>
       `;
 
@@ -1673,14 +1673,19 @@
         validCats.forEach(c => {
           const catName = String(c.category).trim();
           html += `
-            <button type="button" class="cat-pill" onclick="filterCategory('${escapeHtml(catName)}', this)">
-              ${escapeHtml(catName)} <span class="count-badge">${c.cnt}</span>
+            <button type="button" class="cat-pill" data-category="${escapeHtml(catName)}">
+              ${escapeHtml(catName)} <span class="count-badge">${escapeHtml(String(c.cnt ?? 0))}</span>
             </button>
           `;
         });
       }
 
       container.innerHTML = html;
+      // Category names come from hotel data: pass them via data-* + listeners, never inside an
+      // inline onclick JS string (HTML-escaping is undone by the browser before JS runs).
+      container.querySelectorAll('.cat-pill').forEach(btn => {
+        btn.addEventListener('click', () => filterCategory(btn.dataset.category, btn));
+      });
     }
 
     function initLeafletMap(markers, cityName, cityCenter) {
@@ -1791,7 +1796,7 @@
               </div>
               <p style="margin: 0 0 6px; color: #475569; font-size: 11px;">📍 ${escapeHtml(areaClean || m.address || '')}</p>
               ${phoneClean ? `<p style="margin: 0 0 6px; font-size: 11px;"><strong>📞 Phone:</strong> <a href="tel:${escapeHtml(phoneClean)}" style="color: #0284c7; text-decoration: none;">${escapeHtml(phoneClean)}</a></p>` : ''}
-              <a href="/hotels/${m.stateslug || globalStateSlug}/${m.cityslug || globalCitySlug}/${m.slug || m.id}" style="display: inline-block; font-size: 11.5px; font-weight: 700; color: #0284c7; background: #e0f2fe; border: 1px solid #bae6fd; padding: 4px 10px; border-radius: 5px; cursor: pointer; margin-top: 6px; font-family: inherit; text-decoration: none;">View More &rarr;</a>
+              <a href="/hotels/${encodeURIComponent(m.stateslug || globalStateSlug)}/${encodeURIComponent(m.cityslug || globalCitySlug)}/${encodeURIComponent(m.slug || m.id)}" style="display: inline-block; font-size: 11.5px; font-weight: 700; color: #0284c7; background: #e0f2fe; border: 1px solid #bae6fd; padding: 4px 10px; border-radius: 5px; cursor: pointer; margin-top: 6px; font-family: inherit; text-decoration: none;">View More &rarr;</a>
             </div>
           `;
 
@@ -2263,7 +2268,7 @@
       const sSlug = h?.stateslug || globalStateSlug || 'india';
       const cSlug = h?.cityslug || globalCitySlug || 'hotels';
       const target = h?.slug || id;
-      window.location.href = `/hotels/${sSlug}/${cSlug}/${target}`;
+      window.location.href = `/hotels/${encodeURIComponent(sSlug)}/${encodeURIComponent(cSlug)}/${encodeURIComponent(target)}`;
     }
 
     function closeHotelModal() {

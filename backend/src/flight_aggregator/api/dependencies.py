@@ -2,6 +2,8 @@
 FastAPI dependency injection providers.
 """
 
+import hashlib
+import hmac
 from typing import Dict, Any, Optional
 from urllib.parse import urlparse
 from fastapi import Depends, Query, Request, Security, HTTPException, status
@@ -36,68 +38,99 @@ def _extract_admin_token(
     return None
 
 
-def _validate_same_origin_csrf(request: Request) -> None:
+CSRF_HEADER_NAME = "X-CSRF-Token"
+
+
+def compute_admin_csrf_token(session_token: str) -> str:
     """
-    CSRF defense-in-depth for cookie-authenticated mutating requests.
-    Checks Sec-Fetch-Site (rejects cross-site/same-site) and validates Origin/Referer host matches Host.
+    Session-bound CSRF token: HMAC(SECRET_KEY, session token).
+
+    The server recomputes it from the HttpOnly session cookie, so the readable CSRF cookie
+    is only a carrier for same-origin JavaScript. A token injected/planted in a cookie by an
+    attacker can never validate without SECRET_KEY, unlike a plain random double-submit value.
+    """
+    return hmac.new(
+        settings.SECRET_KEY.encode("utf-8"),
+        b"admin-csrf:v1:" + session_token.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def set_admin_csrf_cookie(response, session_token: str) -> None:
+    """Expose the session's CSRF token to same-origin JS (deliberately not HttpOnly)."""
+    response.set_cookie(
+        key=settings.ADMIN_CSRF_COOKIE_NAME,
+        value=compute_admin_csrf_token(session_token),
+        httponly=False,
+        secure=settings.ADMIN_COOKIE_SECURE,
+        samesite="strict",
+        path="/",
+        max_age=settings.ADMIN_SESSION_EXPIRE_MINUTES * 60,
+    )
+
+
+def _block_csrf(request: Request, reason: str, metadata: Dict[str, Any]) -> None:
+    logger.warning(f"Security Alert: Blocked admin mutation on {request.url.path}: {reason}")
+    try:
+        from flight_aggregator.services.audit_service import AuditService
+        AuditService.log_event(
+            action="CSRF_BLOCKED",
+            module="ADMIN_CSRF",
+            event_category="SECURITY",
+            outcome="BLOCKED",
+            severity="HIGH",
+            resource_type="HTTP_ENDPOINT",
+            resource_id=request.url.path,
+            metadata={**metadata, "method": request.method},
+            failure_reason=reason,
+        )
+    except Exception as log_err:
+        logger.warning(f"Failed to record CSRF audit event: {log_err}")
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Cross-origin request rejected (CSRF protection).",
+    )
+
+
+def _validate_same_origin_csrf(request: Request, require_token: bool = True) -> None:
+    """
+    CSRF protection for mutating requests (POST/PUT/PATCH/DELETE).
+
+    Layers, for requests carrying the admin session cookie:
+      1. Sec-Fetch-Site must be same-origin/none when present.
+      2. Origin (or Referer) is REQUIRED and its host must equal Host; a missing or
+         "null" Origin is rejected (a cookie-authenticated browser request always has one).
+      3. X-CSRF-Token must equal HMAC(SECRET_KEY, session cookie)  [require_token=True].
+    Requests without the session cookie (e.g. login) still get layers 1-2 when the
+    headers are present. Bearer-header-only clients are not exposed to cookie CSRF.
     """
     if request.method in ("GET", "HEAD", "OPTIONS"):
         return
-    # Bearer-header-only clients aren't vulnerable to browser cookie CSRF
-    if not request.cookies.get(settings.ADMIN_COOKIE_NAME) and request.headers.get("Authorization"):
+    session_cookie = request.cookies.get(settings.ADMIN_COOKIE_NAME)
+    if not session_cookie and request.headers.get("Authorization"):
         return
 
     sec_fetch_site = (request.headers.get("sec-fetch-site") or "").lower().strip()
     if sec_fetch_site and sec_fetch_site not in ("same-origin", "none"):
-        logger.warning(f"Security Alert: Blocked cross-site admin mutation Sec-Fetch-Site='{sec_fetch_site}'")
-        try:
-            from flight_aggregator.services.audit_service import AuditService
-            AuditService.log_event(
-                action="CSRF_BLOCKED",
-                module="ADMIN_CSRF",
-                event_category="SECURITY",
-                outcome="BLOCKED",
-                severity="HIGH",
-                resource_type="HTTP_ENDPOINT",
-                resource_id=request.url.path,
-                metadata={"sec_fetch_site": sec_fetch_site, "method": request.method},
-                failure_reason=f"Disallowed Sec-Fetch-Site header '{sec_fetch_site}'",
-            )
-        except Exception as log_err:
-            logger.warning(f"Failed to record CSRF audit event: {log_err}")
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Cross-origin request rejected (CSRF protection).",
-        )
+        _block_csrf(request, f"Disallowed Sec-Fetch-Site header '{sec_fetch_site}'", {"sec_fetch_site": sec_fetch_site})
 
     req_host = (request.headers.get("host") or "").lower().strip()
-    origin = request.headers.get("origin")
-    referer = request.headers.get("referer")
-    source_url = origin or referer
+    source_url = request.headers.get("origin") or request.headers.get("referer")
+    if session_cookie and (not source_url or source_url.strip().lower() == "null"):
+        _block_csrf(request, "Missing or null Origin/Referer on cookie-authenticated mutation", {"origin": source_url or ""})
     if source_url and req_host:
-        parsed = urlparse(source_url)
-        source_host = (parsed.netloc or "").lower().strip()
+        source_host = (urlparse(source_url).netloc or "").lower().strip()
         if not source_host or source_host != req_host:
-            logger.warning(f"Security Alert: Blocked cross-origin admin mutation origin='{source_host}' host='{req_host}'")
-            try:
-                from flight_aggregator.services.audit_service import AuditService
-                AuditService.log_event(
-                    action="CSRF_BLOCKED",
-                    module="ADMIN_CSRF",
-                    event_category="SECURITY",
-                    outcome="BLOCKED",
-                    severity="HIGH",
-                    resource_type="HTTP_ENDPOINT",
-                    resource_id=request.url.path,
-                    metadata={"origin_host": source_host, "request_host": req_host, "method": request.method},
-                    failure_reason="Cross-origin Origin/Referer header mismatch",
-                )
-            except Exception as log_err:
-                logger.warning(f"Failed to record CSRF audit event: {log_err}")
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Cross-origin request rejected (CSRF protection).",
+            _block_csrf(
+                request, "Cross-origin Origin/Referer header mismatch",
+                {"origin_host": source_host, "request_host": req_host},
             )
+
+    if session_cookie and require_token:
+        supplied = (request.headers.get(CSRF_HEADER_NAME) or "").strip()
+        expected = compute_admin_csrf_token(session_cookie)
+        if not supplied or not hmac.compare_digest(supplied, expected):
+            _block_csrf(request, "Missing or invalid CSRF token", {"csrf_header_present": bool(supplied)})
 
 
 def try_get_admin_user_from_request(request: Request) -> Optional[Dict[str, Any]]:

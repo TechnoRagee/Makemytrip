@@ -25,20 +25,22 @@
   "@graph": [
     {
       "@type": "WebPage",
-      "@id": "https://www.mapsofindia.com/railway-timetable/trains-from-{{ source_slug }}-to-{{ dest_slug }}.html#webpage",
-      "url": "https://www.mapsofindia.com/railway-timetable/trains-from-{{ source_slug }}-to-{{ dest_slug }}.html",
-      "name": "Trains from {{ source }} to {{ destination }} - Railway Time Table",
-      "description": "Complete list of {{ train_count }} trains running from {{ source }} to {{ destination }}.",
+{#- JSON-LD values are JSON-encoded with |tojson (source/destination/slugs come from the URL) -#}
+{%- set _ld_url = "https://www.mapsofindia.com/railway-timetable/trains-from-" ~ source_slug ~ "-to-" ~ dest_slug ~ ".html" %}
+      "@id": {{ (_ld_url ~ "#webpage") | tojson }},
+      "url": {{ _ld_url | tojson }},
+      "name": {{ ("Trains from " ~ source ~ " to " ~ destination ~ " - Railway Time Table") | tojson }},
+      "description": {{ ("Complete list of " ~ train_count ~ " trains running from " ~ source ~ " to " ~ destination ~ ".") | tojson }},
       "inLanguage": "en-IN",
       "isPartOf": { "@id": "https://www.mapsofindia.com/#website" }
     },
     {
       "@type": "BreadcrumbList",
-      "@id": "https://www.mapsofindia.com/railway-timetable/trains-from-{{ source_slug }}-to-{{ dest_slug }}.html#breadcrumb",
+      "@id": {{ (_ld_url ~ "#breadcrumb") | tojson }},
       "itemListElement": [
         { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.mapsofindia.com/" },
         { "@type": "ListItem", "position": 2, "name": "Indian Railways Timetable", "item": "https://www.mapsofindia.com/railway-timetable/" },
-        { "@type": "ListItem", "position": 3, "name": "{{ source }} to {{ destination }}" }
+        { "@type": "ListItem", "position": 3, "name": {{ (source ~ " to " ~ destination) | tojson }} }
       ]
     }
   ]
@@ -551,7 +553,7 @@
     });
 
     try {
-      const url = `/api/railway-timetable/live-fares?origin=${encodeURIComponent('{{ source }}')}&destination=${encodeURIComponent('{{ destination }}')}&travel_date=${encodeURIComponent(travelDate)}&quota=${encodeURIComponent(quota)}`;
+      const url = `/api/railway-timetable/live-fares?origin=${encodeURIComponent({{ source | tojson }})}&destination=${encodeURIComponent({{ destination | tojson }})}&travel_date=${encodeURIComponent(travelDate)}&quota=${encodeURIComponent(quota)}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error("API status " + res.status);
       const data = await res.json();

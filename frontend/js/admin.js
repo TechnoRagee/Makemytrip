@@ -166,10 +166,22 @@
     // ------------------------------------------------------------------------
     // Authentication & Session Guard
     // ------------------------------------------------------------------------
+    getCsrfToken() {
+      // Session-bound token issued by the server in the readable 'admin_csrf' cookie
+      const match = document.cookie.match(/(?:^|;\s*)admin_csrf=([^;]+)/);
+      return match ? decodeURIComponent(match[1]) : '';
+    },
+
     async apiFetch(url, options = {}) {
+      const method = String(options.method || 'GET').toUpperCase();
+      const headers = new Headers(options.headers || {});
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+        headers.set('X-CSRF-Token', this.getCsrfToken());
+      }
       const opts = {
         credentials: 'same-origin',
         ...options,
+        headers,
       };
       const res = await fetch(url, opts);
       if (res.status === 401) {
@@ -215,6 +227,7 @@
         await fetch('/api/v1/admin/auth/logout', {
           method: 'POST',
           credentials: 'same-origin',
+          headers: { 'X-CSRF-Token': this.getCsrfToken() },
         });
       } catch (err) {
         console.warn('Logout error:', err);
@@ -863,14 +876,18 @@
         const tdActions = document.createElement('td');
         tdActions.innerHTML = `
           <div class="row-actions">
-            <button class="action-icon-btn edit-btn" title="Edit Record" onclick="AdminApp.openEditModal('${this.escapeHtml(pkValue)}')">
+            <button type="button" class="action-icon-btn edit-btn" title="Edit Record">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
             </button>
-            <button class="action-icon-btn delete-btn" title="Delete Record" onclick="AdminApp.openSingleDeleteConfirm('${this.escapeHtml(pkValue)}')">
+            <button type="button" class="action-icon-btn delete-btn" title="Delete Record">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
             </button>
           </div>
         `;
+        // Bind with closures instead of an inline onclick handler that embeds the key in a JS string:
+        // HTML-escaping cannot make a value safe there (the browser decodes &#39; before JS runs).
+        tdActions.querySelector('.edit-btn').addEventListener('click', () => this.openEditModal(pkValue));
+        tdActions.querySelector('.delete-btn').addEventListener('click', () => this.openSingleDeleteConfirm(pkValue));
         tr.appendChild(tdActions);
 
         // Data Fields
