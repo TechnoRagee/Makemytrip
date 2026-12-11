@@ -72,6 +72,13 @@ class AsyncIOJobQueue(BaseJobQueue):
 
     async def shutdown(self) -> None:
         """Gracefully cancel worker tasks during application shutdown."""
+        if self._loop is not None and self._loop is not asyncio.get_running_loop():
+            # Workers belong to a different event loop: they can only be awaited (and
+            # safely cancelled) from that loop. Awaiting them here raises "Future attached
+            # to a different loop". _ensure_workers() rebuilds workers whenever it is used
+            # from a new loop, so leaving them to their own loop's shutdown is safe.
+            logger.info("Job queue shutdown skipped: workers belong to another event loop.")
+            return
         tasks = [t for t in self._worker_tasks if not t.done()]
         for t in tasks:
             t.cancel()

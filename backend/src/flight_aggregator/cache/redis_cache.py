@@ -2,7 +2,9 @@
 Redis cache implementation using redis.asyncio.
 """
 
+import asyncio
 import json
+import weakref
 from typing import Any, Optional
 from flight_aggregator.cache.base import BaseCache
 from flight_aggregator.core.logging import logger
@@ -17,19 +19,27 @@ except ImportError:
 class RedisCache(BaseCache):
     def __init__(self, redis_url: str):
         self.redis_url = redis_url
-        self._client: Optional[any] = None
+        # One client (and connection pool) per running event loop. redis.asyncio
+        # connections are bound to the loop that created them; sharing one pool
+        # across loops (uvicorn + Celery asyncio.run, TestClient portals, etc.)
+        # causes "attached to a different loop" errors and can hang loop shutdown.
+        # Weak keys let a client be dropped once its loop is garbage-collected.
+        self._clients: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, Any]" = weakref.WeakKeyDictionary()
 
     async def _get_client(self):
         if not HAS_REDIS:
             raise RuntimeError("redis package is not installed.")
-        if self._client is None:
-            self._client = aioredis.from_url(
+        loop = asyncio.get_running_loop()
+        client = self._clients.get(loop)
+        if client is None:
+            client = aioredis.from_url(
                 self.redis_url,
                 encoding="utf-8",
                 decode_responses=True,
                 socket_connect_timeout=2.0,
             )
-        return self._client
+            self._clients[loop] = client
+        return client
 
     async def get(self, key: str) -> Optional[Any]:
         try:
