@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from flight_aggregator.core.logging import logger
 from flight_aggregator.models.railway import RailwayStation, Train, TrainSchedule, TrainFare
 from flight_aggregator.models.search import DataSource, CollectionRun, RawDataArchive
-from flight_aggregator.pipeline.normalizer import normalize_datetime_to_utc
+from flight_aggregator.pipeline.normalizer import normalize_datetime_to_ist_naive
 
 
 STATION_METADATA = {
@@ -108,8 +108,8 @@ class RailwayStorage:
                 session.add(train)
                 await session.flush()
 
-            dep_dt = normalize_datetime_to_utc(rec["departure_time"])
-            arr_dt = normalize_datetime_to_utc(rec["arrival_time"])
+            dep_dt = normalize_datetime_to_ist_naive(rec["departure_time"])
+            arr_dt = normalize_datetime_to_ist_naive(rec["arrival_time"])
 
             # Train Schedule
             sched_stmt = select(TrainSchedule).where(

@@ -13,7 +13,7 @@ from flight_aggregator.core.logging import logger
 from flight_aggregator.schemas.raw import RawCollectionBatch, RawFlightItem
 from flight_aggregator.pipeline.normalizer import (
     normalize_flight_number,
-    normalize_datetime_to_utc,
+    normalize_datetime_to_ist_naive,
     normalize_duration,
     normalize_currency_to_target,
 )
@@ -109,11 +109,11 @@ class PipelineStorage:
             dest_code = (item.source_dest or "").strip().upper()
 
             # Datetimes
-            dep_utc = normalize_datetime_to_utc(item.source_dep_time)
-            arr_utc = normalize_datetime_to_utc(item.source_arr_time)
+            dep_ist = normalize_datetime_to_ist_naive(item.source_dep_time)
+            arr_ist = normalize_datetime_to_ist_naive(item.source_arr_time)
             duration_mins = normalize_duration(item.source_duration_str)
-            if duration_mins <= 0 and arr_utc > dep_utc:
-                duration_mins = int((arr_utc - dep_utc).total_seconds() / 60)
+            if duration_mins <= 0 and arr_ist > dep_ist:
+                duration_mins = int((arr_ist - dep_ist).total_seconds() / 60)
 
             # Currency normalization
             target_curr = "INR"
@@ -207,7 +207,7 @@ class PipelineStorage:
                 and_(
                     Flight.flight_number == flight_no,
                     Flight.route_id == route.id,
-                    Flight.departure_time == dep_utc,
+                    Flight.departure_time == dep_ist,
                 )
             )
             f_res = await session.execute(flight_stmt)
@@ -221,8 +221,8 @@ class PipelineStorage:
                     flight_number=flight_no,
                     airline_id=airline.id,
                     route_id=route.id,
-                    departure_time=dep_utc,
-                    arrival_time=arr_utc,
+                    departure_time=dep_ist,
+                    arrival_time=arr_ist,
                     duration_minutes=duration_mins,
                     stops=stops_val,
                     stopover_airports=stopovers_str,
@@ -233,7 +233,7 @@ class PipelineStorage:
                 session.add(flight)
                 await session.flush()
             else:
-                flight.arrival_time = arr_utc
+                flight.arrival_time = arr_ist
                 flight.duration_minutes = duration_mins
                 flight.stops = stops_val
                 flight.stopover_airports = stopovers_str
@@ -294,7 +294,7 @@ class PipelineStorage:
                 search_hash=search_hash,
                 origin=origin_code,
                 destination=dest_code,
-                departure_date=dep_utc.date(),
+                departure_date=dep_ist.date(),
                 flight_id=flight.id,
                 collection_run_id=collection_run_id,
             )

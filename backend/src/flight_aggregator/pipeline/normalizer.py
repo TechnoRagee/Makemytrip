@@ -147,6 +147,25 @@ def normalize_datetime_to_utc(
     return parsed if parsed is not None else datetime.now(timezone.utc)
 
 
+IST = ZoneInfo("Asia/Kolkata")
+
+
+def normalize_datetime_to_ist_naive(
+    dt_input: Optional[any],
+    ref_date: Optional[datetime] = None,
+) -> datetime:
+    """
+    Canonical STORAGE form for schedule times: naive IST wall-clock datetime.
+
+    Project convention ("IST everywhere"): flight/train/bus departure and arrival times are
+    stored as local Indian time without tzinfo. This matches the AirLabs schedule data
+    (the vast majority of rows) and the day-window searches, which use naive local midnight
+    bounds. Naive inputs are taken as IST; aware inputs (e.g. '...Z') are converted to IST.
+    """
+    aware_utc = normalize_datetime_to_utc(dt_input, local_tz_str="Asia/Kolkata", ref_date=ref_date)
+    return aware_utc.astimezone(IST).replace(tzinfo=None)
+
+
 def normalize_currency_to_target(
     amount: float,
     source_curr: str,

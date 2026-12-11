@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from flight_aggregator.core.logging import logger
 from flight_aggregator.models.bus import BusOperator, BusService, BusBoardingPoint, BusFare
 from flight_aggregator.models.search import DataSource, CollectionRun, RawDataArchive
-from flight_aggregator.pipeline.normalizer import normalize_datetime_to_utc
+from flight_aggregator.pipeline.normalizer import normalize_datetime_to_ist_naive
 
 
 class BusStorage:
@@ -55,8 +55,8 @@ class BusStorage:
                 operator_cache[op_name] = op
             operator = operator_cache[op_name]
 
-            dep_dt = normalize_datetime_to_utc(rec["departure_time"])
-            arr_dt = normalize_datetime_to_utc(rec["arrival_time"])
+            dep_dt = normalize_datetime_to_ist_naive(rec["departure_time"])
+            arr_dt = normalize_datetime_to_ist_naive(rec["arrival_time"])
 
             # Bus Service
             srv_no = rec["service_number"].strip()
@@ -89,7 +89,7 @@ class BusStorage:
                         point_type="BOARDING",
                         name=bp["name"],
                         landmark=bp.get("landmark"),
-                        scheduled_time=normalize_datetime_to_utc(bp.get("time")),
+                        scheduled_time=normalize_datetime_to_ist_naive(bp.get("time")),
                     )
                     session.add(point)
 
@@ -100,7 +100,7 @@ class BusStorage:
                         point_type="DROPPING",
                         name=dp["name"],
                         landmark=dp.get("landmark"),
-                        scheduled_time=normalize_datetime_to_utc(dp.get("time")),
+                        scheduled_time=normalize_datetime_to_ist_naive(dp.get("time")),
                     )
                     session.add(point)
 

@@ -138,6 +138,80 @@ def test_be07_parse_strict_and_lenient_normalizer():
 
 
 # --------------------------------------------------------------------------- #
+# BE-07 - "IST everywhere": schedule times are stored as naive IST wall-clock time
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("raw,expected", [
+    ("2026-12-20 02:15:00", datetime(2026, 12, 20, 2, 15)),          # naive input = IST
+    ("2026-12-20 23:50:00", datetime(2026, 12, 20, 23, 50)),
+    ("2026-12-19T20:45:00Z", datetime(2026, 12, 20, 2, 15)),          # aware UTC -> IST
+    ("2026-12-20T02:15:00+05:30", datetime(2026, 12, 20, 2, 15)),     # aware IST unchanged
+    (datetime(2026, 12, 20, 2, 15), datetime(2026, 12, 20, 2, 15)),   # naive datetime = IST
+])
+def test_be07_normalize_to_ist_naive(raw, expected):
+    from flight_aggregator.pipeline.normalizer import normalize_datetime_to_ist_naive
+
+    got = normalize_datetime_to_ist_naive(raw)
+    assert got == expected and got.tzinfo is None
+
+
+@pytest.mark.parametrize("module", ["storage", "bus_storage", "railway_storage"])
+def test_be07_all_pipelines_store_ist_not_utc(module):
+    import importlib
+    import inspect
+
+    src = inspect.getsource(importlib.import_module(f"flight_aggregator.pipeline.{module}"))
+    assert "normalize_datetime_to_ist_naive" in src
+    assert "normalize_datetime_to_utc" not in src
+
+
+@pytest.mark.asyncio
+async def test_be07_early_morning_ist_flight_found_on_its_own_date(db_session):
+    """
+    Regression for the reported symptom: a 02:15 IST departure (20:45 UTC the previous
+    day) was stored in UTC and fell outside the requested day's window. It must now be
+    stored as 02:15 on its IST date and returned by a search for that date.
+    """
+    from flight_aggregator.models.search import CollectionRun, DataSource
+    from flight_aggregator.pipeline.storage import PipelineStorage
+    from flight_aggregator.schemas.raw import RawCollectionBatch, RawFlightItem
+    from flight_aggregator.schemas.search import FlightSearchRequest
+    from flight_aggregator.services.flight_service import FlightService
+    from sqlalchemy import select
+
+    day = date.today() + timedelta(days=90)
+    ds = (await db_session.execute(select(DataSource).where(DataSource.name == "pytest-ist"))).scalar_one_or_none()
+    if ds is None:
+        ds = DataSource(name="pytest-ist", source_type="TEST", confidence_score=1.0)
+        db_session.add(ds)
+        await db_session.flush()
+    run = CollectionRun(data_source_id=ds.id, search_hash="pytest-ist", status="RUNNING")
+    db_session.add(run)
+    await db_session.commit()
+
+    def item(no, dep, arr):
+        return RawFlightItem(
+            source_airline="6E", source_flight_no=no, source_origin="DEL", source_dest="BOM",
+            source_dep_time=f"{day} {dep}", source_arr_time=f"{day} {arr}", source_price=4321.0,
+        )
+
+    batch = RawCollectionBatch(
+        source_name="pytest-ist", search_params={"search_hash": "pytest-ist"}, checksum="pytest-ist",
+        raw_records=[item("6E-9901", "02:15:00", "04:20:00"), item("6E-9902", "23:50:00", "23:59:00")],
+    )
+    persisted, rejected = await PipelineStorage.process_and_store_batch(db_session, batch, run.id)
+    await db_session.commit()
+    assert persisted == 2 and rejected == 0
+
+    found = await FlightService._query_database_flights(
+        db_session, FlightSearchRequest(origin="DEL", destination="BOM", departure_date=day)
+    )
+    by_no = {f.flight_number: f.departure_time for f in found}
+    assert "6E-9901" in by_no and "6E-9902" in by_no, sorted(by_no)
+    assert by_no["6E-9901"].replace(tzinfo=None) == datetime(day.year, day.month, day.day, 2, 15)
+    assert by_no["6E-9902"].replace(tzinfo=None) == datetime(day.year, day.month, day.day, 23, 50)
+
+
+# --------------------------------------------------------------------------- #
 # BE-06a - task-scoped engine works across consecutive fresh event loops (Celery)
 # --------------------------------------------------------------------------- #
 def test_be06a_collection_jobs_on_consecutive_event_loops():
