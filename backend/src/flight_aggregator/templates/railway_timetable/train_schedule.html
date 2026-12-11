@@ -349,11 +349,20 @@
     if (row) {
       row.innerHTML = '<span style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 9px; font-size: 11px; font-weight: 600; color: #64748b;">⚡ Querying live API...</span>';
     }
+    // Replace the loading badge whenever live fares cannot be shown, so it never stays stuck.
+    const showFareState = (message, isError) => {
+      if (!row) return;
+      row.innerHTML = `<span style="background: ${isError ? '#fef2f2' : '#f8fafc'}; border: 1px solid ${isError ? '#fecaca' : '#e2e8f0'}; border-radius: 6px; padding: 5px 9px; font-size: 11px; font-weight: 600; color: ${isError ? '#b91c1c' : '#64748b'};">${_escRailHtml(message)}</span>`
+        + (isError ? ' <button type="button" onclick="loadTrainFares()" style="border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 4px 9px; font-size: 11px; font-weight: 700; cursor: pointer;">Retry</button>' : '');
+    };
 
     try {
       const url = `/api/railway-timetable/live-fares?trainno=${encodeURIComponent(trainno)}&origin=${encodeURIComponent({{ train.origin | tojson }})}&destination=${encodeURIComponent({{ train.destination | tojson }})}&travel_date=${encodeURIComponent(selectedDate)}&quota=${encodeURIComponent(quota)}`;
       const res = await fetch(url);
-      if (!res.ok) return;
+      if (!res.ok) {
+        showFareState(`Live fares unavailable right now (HTTP ${res.status}).`, true);
+        return;
+      }
       const data = await res.json();
       const matched = data.trains ? (data.trains[trainno] || data.trains[String(parseInt(trainno))]) : null;
 
@@ -375,14 +384,18 @@
           });
           row.innerHTML = html;
         }
+      } else {
+        showFareState('No live fares published for this train on the selected date and quota.', false);
       }
     } catch (e) {
       console.warn("Could not hydrate train schedule live fares:", e);
+      showFareState('Live fares could not be loaded. Check your connection and retry.', true);
     }
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    const today = new Date().toISOString().split('T')[0];
+// Today's date in IST (the site's timezone) as YYYY-MM-DD; toISOString() would give the UTC date.
+    const today = new Date(Date.now() + 330 * 60000).toISOString().split('T')[0];
     const dateInput = document.getElementById('trainTravelDate');
     if (dateInput) {
       dateInput.value = today;

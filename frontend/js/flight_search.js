@@ -378,12 +378,22 @@ async function initFlightSearchPage() {
   const fromHub = getAirportHub(fromCity, "DEL");
   const toHub = getAirportHub(toCity, "GOI");
   const isoDate = parseDateToIso(rawDate);
+  // Remember the hubs: the route map falls back to these when a card has no codes.
+  fsState.originHub = fromHub;
+  fsState.toHub = toHub;
 
-  // Update Summary Bar
-  const sumRoute = document.getElementById("fs-summary-route");
-  if (sumRoute) sumRoute.textContent = `${fromCity} (${fromHub.code}) → ${toCity} (${toHub.code})`;
-  const sumDate = document.getElementById("fs-summary-date");
-  if (sumDate) sumDate.textContent = rawDate;
+  // Update Summary Bar (element IDs as defined in flight-search.html)
+  const barOrigin = document.getElementById("fs-bar-origin");
+  if (barOrigin) barOrigin.textContent = `${fromCity} (${fromHub.code})`;
+  const barDest = document.getElementById("fs-bar-dest");
+  if (barDest) barDest.textContent = `${toCity} (${toHub.code})`;
+  const barDate = document.getElementById("fs-bar-date");
+  if (barDate) {
+    const d = new Date(`${isoDate}T00:00:00`);
+    barDate.textContent = isNaN(d.getTime())
+      ? rawDate
+      : d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "2-digit" });
+  }
 
   // Update Page Title
   const mainTitle = document.getElementById("fs-results-title");
@@ -426,7 +436,13 @@ async function initFlightSearchPage() {
   try {
     const rawFlights = await fetchBackendFlights(fromHub.code, toHub.code, isoDate);
 
-    if (rawFlights && rawFlights.length > 0) {
+    if (rawFlights === null) {
+      // The live API failed: show the error state instead of presenting generated flights as real.
+      fsState.allFlights = [];
+      switchSimulationState("error");
+      return;
+    }
+    if (rawFlights.length > 0) {
       fsState.allFlights = transformApiFlights(rawFlights, fromHub, toHub);
     } else {
       // Route has 0 scheduled database flights, generate realistic dynamic schedule
@@ -434,7 +450,9 @@ async function initFlightSearchPage() {
     }
   } catch (err) {
     console.error("Flight fetch error:", err);
-    fsState.allFlights = generateDynamicRouteFlights(fromHub, toHub, isoDate);
+    fsState.allFlights = [];
+    switchSimulationState("error");
+    return;
   }
 
   // Update sidebar pricing & dynamic counters
@@ -468,6 +486,17 @@ async function fetchBackendFlights(originCode, destCode, departureDate) {
     console.warn("Backend API not reachable or errored:", err);
     return null;
   }
+}
+
+// The API sends aircraft as an object ({ manufacturer, model, code }) or null.
+function _fsAircraftLabel(aircraft) {
+  if (!aircraft) return "";
+  if (typeof aircraft === "string") return aircraft;
+  if (typeof aircraft !== "object") return "";
+  const model = String(aircraft.model || "").trim();
+  const maker = String(aircraft.manufacturer || "").trim();
+  if (model && maker && !model.toLowerCase().startsWith(maker.toLowerCase())) return `${maker} ${model}`;
+  return model || maker || String(aircraft.code || "").trim();
 }
 
 // Transform backend flight schema to frontend card models
@@ -527,7 +556,7 @@ function transformApiFlights(apiFlights, fromHub, toHub) {
       logoText: airlineMeta.logoText,
       logoUrl: airlineMeta.logoUrl,
       flightNo: f.flight_number || `${airlineMeta.logoText}-${idx + 100}`,
-      aircraft: f.aircraft || airlineMeta.aircraft,
+      aircraft: _fsAircraftLabel(f.aircraft) || airlineMeta.aircraft,
       ribbonType: ribbonType,
       ribbonText: ribbonText,
       ribbonRight: ribbonRight,
@@ -560,7 +589,8 @@ function transformApiFlights(apiFlights, fromHub, toHub) {
 function generateDynamicRouteFlights(fromHub, toHub, isoDate) {
   let templates = [];
 
-  if ((fromHub.code === "DEL" && toHub.code === "GOI") || toHub.code === "GOI") {
+  // BOM -> GOI has its own schedule below; every other origin into Goa uses the DEL -> GOI one.
+  if (toHub.code === "GOI" && fromHub.code !== "BOM") {
     // Exact MakeMyTrip DEL -> GOI live flight schedule & prices
     templates = [
       { code: "6E", flightNo: "6E-357", name: "IndiGo", dep: "19:30", dur: 150, stops: "nonstop", price: 9261, aircraft: "Airbus A321neo · Neo Engine" },
@@ -965,7 +995,7 @@ function renderFlightCards() {
       </div>
 
       <!-- MakeMyTrip Style Fare Families Drawer -->
-      <div class="fs-fare-drawer" id="fare-drawer-${f.id}" style="display: none;">
+      <div class="fs-fare-drawer" id="fare-drawer-${_fsEscHtml(f.id)}" style="display: none;">
         <div class="fs-fare-drawer-header">
           <div class="fs-fd-title">
             <span class="fs-fd-plane-icon">✈</span> Select Fare Option for <strong>${f.airline}</strong> (${f.flightNo})
@@ -1352,7 +1382,7 @@ function openFlightBookingModalWithTier(flightId, tierName, tierPrice) {
 
 function toggleFareOptions(btn, flightId) {
   if (!flightId && btn) {
-    const card = btn.closest(".fs-flight-card");
+    const card = btn.closest(".fs-card");
     if (card) {
       const drawer = card.querySelector(".fs-fare-drawer");
       if (drawer) flightId = drawer.id.replace("fare-drawer-", "");

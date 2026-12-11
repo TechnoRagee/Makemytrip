@@ -477,7 +477,7 @@
             <p style="color: var(--slate-500); font-size: 13.5px; max-width: 420px; margin: 0 auto 20px auto;">
               We couldn't connect to the airline reservation engine. Please check your internet connection or retry in a few moments.
             </p>
-            <button class="fs-select-btn" style="margin: 0 auto;" onclick="switchSimulationState('results')">Retry Connection</button>
+            <button class="fs-select-btn" style="margin: 0 auto;" onclick="initFlightSearchPage()">Retry Connection</button>
           </div>
 
         </div>
@@ -678,6 +678,7 @@
       <div class="modal-body">
         <p style="color: #64748b; font-size: 13px; margin-bottom: 12px;">Manage backend scheduler, fare refreshers across top routes, and monitor MySQL persistence.</p>
         <button class="modal-btn" id="btn-admin-refresh" onclick="triggerAdminRefresh()">⚡ Trigger Immediate Fare Refresher Cycle</button>
+        <div id="admin-status-alert" style="margin-top: 10px; font-size: 12px; display: none;"></div>
       </div>
     </div>
   </div>
@@ -743,7 +744,7 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="js/app.js?v=20261015_rev17"></script>
-  <script src="js/flight_search.js?v=20261015_rev17"></script>
+  <script src="js/app.js?v=20261211_p4"></script>
+  <script src="js/flight_search.js?v=20261211_p4"></script>
 </body>
 </html>

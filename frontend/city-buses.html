@@ -186,9 +186,9 @@
               </svg> City Buses</a>
           </div>
           <div class="trip-type-pillgroup">
-            <button class="type-pill active">All City Routes</button>
-            <button class="type-pill">AC &amp; Electric</button>
-            <button class="type-pill">Express / Airport</button>
+            <button type="button" class="type-pill active" id="pill-all" onclick="selectCityPropulsion('ALL', 'All Fleet', 'Any Bus Type', event)">All City Routes</button>
+            <button type="button" class="type-pill" id="pill-electric" onclick="selectCityPropulsion('ELECTRIC', 'Electric AC', 'Zero Emission', event)">AC &amp; Electric</button>
+            <button type="button" class="type-pill" id="pill-airport" onclick="selectCityPropulsion('AIRPORT', 'Airport Express', 'Vayu Vajra / Express', event)">Express / Airport</button>
           </div>
         </div>
 
@@ -710,7 +710,7 @@
     </div>
 
     <script src="js/metro_bus_data.js?v=20261116_rev4"></script>
-    <script src="js/app.js?v=20261116_rev21"></script>
+    <script src="js/app.js?v=20261211_p4"></script>
 </body>
 
 </html>

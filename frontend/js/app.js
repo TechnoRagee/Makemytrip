@@ -284,9 +284,7 @@ function handleReturnSelect(val, updateTripTypePill = true) {
 
   if (updateTripTypePill) {
     selectedTripType = "round";
-    document.querySelectorAll(".type-pill").forEach(p => {
-      p.classList.toggle("active", p.textContent.trim().toLowerCase() === "round trip");
-    });
+    _syncTripTypePills("round trip");
   }
 }
 
@@ -305,8 +303,14 @@ function clearReturnDate(e) {
   if (retBox) retBox.classList.add("is-empty");
 
   selectedTripType = "oneway";
-  document.querySelectorAll(".type-pill").forEach(p => {
-    p.classList.toggle("active", p.textContent.trim().toLowerCase() === "one way");
+  _syncTripTypePills("one way");
+}
+
+// Only the trip-type pill group (round trip / one way / multi-city) is touched here;
+// other pill groups on the page (bus type, quota, map modes) keep their own state.
+function _syncTripTypePills(activeLabel) {
+  document.querySelectorAll(".trip-type-pillgroup .type-pill[onclick*='setTripType']").forEach(p => {
+    p.classList.toggle("active", p.textContent.trim().toLowerCase() === activeLabel);
   });
 }
 
@@ -409,10 +413,37 @@ function quickFilterMode(mode) {
   window.scrollTo({ top: 120, behavior: "smooth" });
 }
 
+function _tripTypeNotice(btn, message) {
+  const group = btn ? btn.closest(".trip-type-pillgroup") : null;
+  if (!group || !group.parentNode) return;
+  let note = document.getElementById("trip-type-notice");
+  if (!note) {
+    note = document.createElement("div");
+    note.id = "trip-type-notice";
+    note.setAttribute("role", "status");
+    note.style.cssText = "margin-top: 8px; font-size: 12.5px; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 6px 10px;";
+    group.parentNode.insertBefore(note, group.nextSibling);
+  }
+  note.textContent = message;
+  note.style.display = message ? "block" : "none";
+}
+
 function setTripType(btn, type) {
+  const group = btn ? btn.closest(".trip-type-pillgroup") : document.querySelector(".trip-type-pillgroup");
+  const pills = group ? group.querySelectorAll(".type-pill") : [];
+
+  if (type === "multi") {
+    // Multi-city itineraries are not supported by the search API: say so and keep the
+    // current one-way / round-trip selection instead of silently searching something else.
+    _tripTypeNotice(btn, "Multi-city search isn't available yet. Search each leg as a one-way trip.");
+    pills.forEach(p => p.classList.toggle("active", p.textContent.trim().toLowerCase() === (selectedTripType === "oneway" ? "one way" : "round trip")));
+    return;
+  }
+  _tripTypeNotice(btn, "");
+
   selectedTripType = type;
-  document.querySelectorAll(".type-pill").forEach(p => p.classList.remove("active"));
-  btn.classList.add("active");
+  pills.forEach(p => p.classList.remove("active"));
+  if (btn) btn.classList.add("active");
 
   if (type === "oneway") {
     clearReturnDate();
@@ -563,13 +594,58 @@ function resetToHome() {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+// Schedule times are stored and served as IST wall-clock values without an offset
+// ("2026-10-20T18:30:00"). Read HH:MM straight from the string; only values that carry
+// an explicit offset/Z are converted to IST. Never shows an invented time.
+function _istHHMM(value, fallback = "--:--") {
+  if (typeof value === "string") {
+    const m = value.match(/^\d{4}-\d{2}-\d{2}[T ](\d{2}):(\d{2})/);
+    if (m && !/(Z|[+-]\d{2}:?\d{2})$/i.test(value.trim())) return `${m[1]}:${m[2]}`;
+  }
+  const d = new Date(value);
+  if (value == null || isNaN(d.getTime())) return fallback;
+  const ist = new Date(d.getTime() + 330 * 60000);
+  return `${String(ist.getUTCHours()).padStart(2, "0")}:${String(ist.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+// Map the page's sort dropdown (price | duration | departure) to each API's vocabulary.
+const _SORT_FOR_FLIGHT_API = { price: "price_asc", duration: "duration_asc", departure: "departure_asc" };
+
+function _sortOptionsLocally(items, sort) {
+  const key = sort === "duration" ? (o => Number(o.duration_minutes) || 0)
+    : sort === "departure" ? (o => String(o.departure_time || ""))
+    : (o => Number(o.starting_price) || 0);
+  return items.slice().sort((a, b) => { const x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : 0; });
+}
+
+function _showSearchError(feed, origin, dest, err) {
+  searchResults = [];
+  if (!feed) return;
+  const detail = err && err.message ? err.message : String(err || "unknown error");
+  feed.innerHTML = `
+    <div style="text-align: center; padding: 40px; color: #b91c1c; font-size: 14px;">
+      ⚠ Live results for <strong>${_escHtml(origin)} → ${_escHtml(dest)}</strong> could not be loaded right now.
+      <div style="color: #64748b; font-size: 12.5px; margin-top: 8px;">${_escHtml(detail)}</div>
+      <button type="button" onclick="triggerSearch()" style="margin-top: 14px; padding: 7px 16px; background: #2563eb; color: white; border: none; border-radius: 6px; font-weight: 700; font-size: 12.5px; cursor: pointer;">Try again</button>
+    </div>`;
+}
+
 // 6. Search Execution
 async function triggerSearch() {
-  const origin = document.getElementById("origin-input").value.trim() || "Delhi";
-  const dest = document.getElementById("dest-input").value.trim() || "Mumbai";
+  // City buses use their own stop-to-stop form and local route explorer.
+  if (selectedMode === "CITY_BUS") {
+    if (typeof triggerCitySearch === "function") triggerCitySearch();
+    return;
+  }
+  const originEl = document.getElementById("origin-input");
+  const destEl = document.getElementById("dest-input");
+  if (!originEl || !destEl) return;
+  const origin = originEl.value.trim() || "Delhi";
+  const dest = destEl.value.trim() || "Mumbai";
   const depDate = document.getElementById("dep-date-input")?.value || "2026-10-20";
   const retDate = document.getElementById("ret-date-input")?.value || "";
   const sort = document.getElementById("sort-dropdown")?.value || "price";
+  window._activeSort = sort;
 
   // When searching from the dedicated flights page, transition to the exact Flight Search Results page
   if (window.location.pathname.includes("flights.html")) {
@@ -588,14 +664,15 @@ async function triggerSearch() {
   try {
     let url = "";
     if (selectedMode === "ALL") {
-      url = `${API_BASE}/trips/search?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travel_date=${depDate}&sort_by=${sort}`;
+      url = `${API_BASE}/trips/search?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travel_date=${encodeURIComponent(depDate)}&sort_by=${encodeURIComponent(sort)}`;
     } else if (selectedMode === "FLIGHT") {
-      url = `${API_BASE}/flights/search?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&departure_date=${depDate}&sort_by=price_asc`;
+      url = `${API_BASE}/flights/search?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&departure_date=${encodeURIComponent(depDate)}&sort_by=${_SORT_FOR_FLIGHT_API[sort] || "price_asc"}`;
     } else if (selectedMode === "TRAIN") {
       url = `${API_BASE}/trains/search?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travel_date=${depDate}&quota=${encodeURIComponent(selectedTrainQuota)}`;
     } else if (selectedMode === "BUS") {
-      url = `${API_BASE}/buses/search?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travel_date=${depDate}`;
+      url = `${API_BASE}/buses/search?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travel_date=${encodeURIComponent(depDate)}`;
     }
+    if (!url) throw new Error(`Unsupported search mode: ${selectedMode}`);
 
     const authHeaders = await getPublicClientHeaders();
     const res = await fetch(url, { headers: authHeaders });
@@ -613,8 +690,9 @@ async function triggerSearch() {
     }
 
   } catch (err) {
-    console.warn("Backend not reached, showing high-fidelity simulated multi-modal comparison:", err);
-    generateMockTransitOptions(origin, dest);
+    // Never substitute simulated results for a failed live search: say so instead.
+    console.warn("Live search failed:", err);
+    _showSearchError(feed, origin, dest, err);
   }
 }
 
@@ -658,6 +736,7 @@ function handleFlightOnly(data) {
     starting_price: f.fares && f.fares.length ? Math.min(...f.fares.map(x => x.total_fare)) : 4500,
     availability_summary: "Seats Left"
   }));
+  searchResults = _sortOptionsLocally(searchResults, window._activeSort || "price");
   updateHighlightsBar(searchResults);
   filterAndRender();
 }
@@ -684,6 +763,7 @@ function handleTrainOnly(data) {
     stops_count: t.stops_count || 5,
     quota: selectedTrainQuota
   }));
+  searchResults = _sortOptionsLocally(searchResults, window._activeSort || "price");
   updateHighlightsBar(searchResults);
   filterAndRender();
 }
@@ -701,101 +781,10 @@ function handleBusOnly(data) {
     duration_minutes: b.duration_minutes,
     duration_formatted: `${Math.floor(b.duration_minutes/60)}h ${b.duration_minutes%60}m`,
     starting_price: b.fares && b.fares.length ? Math.min(...b.fares.map(x => x.total_fare)) : 950,
-    availability_summary: b.bus_type.replace('_', ' ')
+    bus_type: b.bus_type || "",
+    availability_summary: String(b.bus_type || "").replace(/_/g, " ")
   }));
-  updateHighlightsBar(searchResults);
-  filterAndRender();
-}
-
-function generateMockTransitOptions(origin, dest) {
-  const isTatkal = selectedTrainQuota === "TATKAL";
-  const isLadies = selectedTrainQuota === "LADIES";
-  const tatkalSL = isTatkal ? 175 : 0;
-  const tatkal3A = isTatkal ? 350 : 0;
-  const tatkal2A = isTatkal ? 450 : 0;
-  const tatkal1A = isTatkal ? 500 : 0;
-  const tatkalCC = isTatkal ? 350 : 0;
-  const tatkalEC = isTatkal ? 450 : 0;
-
-  const getAvail = (label, cnt) => {
-    if (isTatkal) return `TATKAL AVAILABLE-${Math.max(6, Math.floor(cnt / 2))}`;
-    if (isLadies) return `LADIES AVAILABLE-${Math.max(8, Math.floor(cnt / 3))}`;
-    return `${label}-${cnt}`;
-  };
-
-  searchResults = [
-    {
-      mode: "TRAIN",
-      provider_name: "Garib Rath Express",
-      service_identifier: "12910",
-      train_type: "EXPRESS",
-      origin_display: `${origin} (NDLS)`,
-      destination_display: `${dest} (MMCT)`,
-      origin_code: "NDLS",
-      destination_code: "MMCT",
-      departure_time: "2026-10-20T15:35:00Z",
-      arrival_time: "2026-10-21T08:10:00Z",
-      duration_minutes: 995,
-      duration_formatted: "16h 35m",
-      starting_price: 540 + tatkalSL,
-      availability_summary: getAvail("AVAILABLE", 84),
-      quota: selectedTrainQuota,
-      fares: [
-        { travel_class: "SL", total_fare: 540 + tatkalSL, base_fare: 514, availability_status: getAvail("AVAILABLE", 84) },
-        { travel_class: "3A", total_fare: 980 + tatkal3A, base_fare: 933, availability_status: getAvail("AVAILABLE", 42) },
-        { travel_class: "2A", total_fare: 1450 + tatkal2A, base_fare: 1380, availability_status: getAvail("AVAILABLE", 18) },
-        { travel_class: "1A", total_fare: 2450 + tatkal1A, base_fare: 2333, availability_status: getAvail("AVAILABLE", 6) }
-      ]
-    },
-    {
-      mode: "BUS",
-      provider_name: "Zingbus Plus",
-      service_identifier: "ZB-01",
-      origin_display: `${origin} Central`,
-      destination_display: `${dest} Borivali`,
-      departure_time: "2026-10-20T18:30:00Z",
-      arrival_time: "2026-10-21T08:30:00Z",
-      duration_minutes: 840,
-      duration_formatted: "14h 00m",
-      starting_price: 1312,
-      availability_summary: "18 berths (AC Sleeper)"
-    },
-    {
-      mode: "FLIGHT",
-      provider_name: "IndiGo",
-      service_identifier: "6E-204",
-      origin_display: `${origin} (DEL T3)`,
-      destination_display: `${dest} (BOM T2)`,
-      departure_time: "2026-10-20T06:00:00Z",
-      arrival_time: "2026-10-20T08:15:00Z",
-      duration_minutes: 135,
-      duration_formatted: "2h 15m",
-      starting_price: 4500,
-      availability_summary: "Economy Saver (15kg)"
-    },
-    {
-      mode: "TRAIN",
-      provider_name: "Vande Bharat Express",
-      service_identifier: "22436",
-      train_type: "VANDE_BHARAT",
-      origin_display: `${origin} (NDLS)`,
-      destination_display: `${dest} (MMCT)`,
-      origin_code: "NDLS",
-      destination_code: "MMCT",
-      departure_time: "2026-10-20T06:00:00Z",
-      arrival_time: "2026-10-20T18:15:00Z",
-      duration_minutes: 735,
-      duration_formatted: "12h 15m",
-      starting_price: 2450 + tatkalCC,
-      availability_summary: getAvail("AVAILABLE", 52),
-      quota: selectedTrainQuota,
-      fares: [
-        { travel_class: "CC", total_fare: 2450 + tatkalCC, base_fare: 2333, availability_status: getAvail("AVAILABLE", 52) },
-        { travel_class: "EC", total_fare: 3650 + tatkalEC, base_fare: 3476, availability_status: getAvail("AVAILABLE", 16) },
-        { travel_class: "1A", total_fare: 4850 + tatkal1A, base_fare: 4619, availability_status: getAvail("AVAILABLE", 8) }
-      ]
-    }
-  ];
+  searchResults = _sortOptionsLocally(searchResults, window._activeSort || "price");
   updateHighlightsBar(searchResults);
   filterAndRender();
 }
@@ -1310,8 +1299,8 @@ function openTrainBookingModalWithClass(itemRef, className, price, availStatus, 
 
   const dep = new Date(item.departure_time);
   const arr = new Date(item.arrival_time);
-  const depStr = !isNaN(dep.getTime()) ? `${String(dep.getUTCHours()).padStart(2, '0')}:${String(dep.getUTCMinutes()).padStart(2, '0')}` : "06:00";
-  const arrStr = !isNaN(arr.getTime()) ? `${String(arr.getUTCHours()).padStart(2, '0')}:${String(arr.getUTCMinutes()).padStart(2, '0')}` : "14:30";
+  const depStr = _istHHMM(item.departure_time);
+  const arrStr = _istHHMM(item.arrival_time);
 
   let tatkalSurcharge = 0;
   if (isTatkal) {
@@ -1469,6 +1458,23 @@ function confirmTrainTicket(num, className, price, quotaName, mmtUrl) {
 }
 
 // 7. Filtering & Rendering Feed
+// Intercity bus-type pills on buses.html (All Buses / AC Sleeper / Electric Only).
+let activeBusTypeFilter = "ALL";
+
+function _busTypeMatches(busType) {
+  const t = String(busType || "").toUpperCase();
+  if (activeBusTypeFilter === "AC_SLEEPER") return t.includes("SLEEPER") && !t.includes("NON_AC") && !t.includes("NON AC") && (t.includes("AC") || t.includes("VOLVO"));
+  if (activeBusTypeFilter === "ELECTRIC") return t.includes("ELECTRIC");
+  return true;
+}
+
+function setBusTypeFilter(btn, type) {
+  activeBusTypeFilter = type;
+  const group = btn ? btn.closest(".trip-type-pillgroup") : null;
+  if (group) group.querySelectorAll(".type-pill").forEach(p => p.classList.toggle("active", p === btn));
+  if (searchResults && searchResults.length) filterAndRender();
+}
+
 function filterAndRender() {
   const chkFlight = document.getElementById("chk-flight");
   const chkTrain = document.getElementById("chk-train");
@@ -1484,6 +1490,7 @@ function filterAndRender() {
     if (o.mode === "FLIGHT" && !allowFlight) return false;
     if (o.mode === "TRAIN" && !allowTrain) return false;
     if (o.mode === "BUS" && !allowBus) return false;
+    if (o.mode === "BUS" && !_busTypeMatches(o.bus_type)) return false;
     if (o.starting_price > maxPrice) return false;
     return true;
   });
@@ -1509,8 +1516,8 @@ function filterAndRender() {
 
     const dep = new Date(item.departure_time);
     const arr = new Date(item.arrival_time);
-    const depStr = !isNaN(dep.getTime()) ? `${String(dep.getUTCHours()).padStart(2, '0')}:${String(dep.getUTCMinutes()).padStart(2, '0')}` : "06:00";
-    const arrStr = !isNaN(arr.getTime()) ? `${String(arr.getUTCHours()).padStart(2, '0')}:${String(arr.getUTCMinutes()).padStart(2, '0')}` : "14:30";
+    const depStr = _istHHMM(item.departure_time);
+    const arrStr = _istHHMM(item.arrival_time);
 
     const logoUrl = getTransitProviderLogo(item.mode, item.provider_name, item.service_identifier);
     const defaultLogo = item.mode === 'FLIGHT' ? 'assets/logos/indigo.svg' : item.mode === 'TRAIN' ? 'assets/logos/irctc.svg' : 'assets/logos/zingbus.svg';
@@ -2646,8 +2653,8 @@ function openTransitMapModal(itemJson) {
 
   const dep = new Date(item.departure_time);
   const arr = new Date(item.arrival_time);
-  const depStr = !isNaN(dep.getTime()) ? `${String(dep.getUTCHours()).padStart(2, '0')}:${String(dep.getUTCMinutes()).padStart(2, '0')}` : "06:00";
-  const arrStr = !isNaN(arr.getTime()) ? `${String(arr.getUTCHours()).padStart(2, '0')}:${String(arr.getUTCMinutes()).padStart(2, '0')}` : "14:30";
+  const depStr = _istHHMM(item.departure_time);
+  const arrStr = _istHHMM(item.arrival_time);
 
   if (times) times.textContent = `${depStr} ➔ ${arrStr}`;
   if (price) price.textContent = `₹${(item.starting_price || 950).toLocaleString()}`;
@@ -2826,8 +2833,15 @@ window.addEventListener("DOMContentLoaded", () => {
 async function triggerAdminRefresh() {
   const btn = document.getElementById("btn-admin-refresh");
   const alert = document.getElementById("admin-status-alert");
+  const showStatus = (ok, message) => {
+    if (!alert) return;
+    alert.style.display = "block";
+    alert.style.color = ok ? "#16a34a" : "#dc2626";
+    alert.textContent = message;
+  };
+  if (!btn) return;
   btn.disabled = true;
-  btn.textContent = "Dispatched...";
+  btn.textContent = "Dispatching...";
 
   try {
     const csrfMatch = document.cookie.match(/(?:^|;\s*)admin_csrf=([^;]+)/);
@@ -2836,14 +2850,19 @@ async function triggerAdminRefresh() {
       credentials: "same-origin",
       headers: { "X-CSRF-Token": csrfMatch ? decodeURIComponent(csrfMatch[1]) : "" },
     });
-    const d = await res.json();
-    alert.style.display = "block";
-    alert.style.color = "#16a34a";
-    alert.textContent = `✓ Fare refresher cycle initiated in background. Status: ${d.status}`;
+    let d = {};
+    try { d = await res.json(); } catch (_) { d = {}; }
+    if (!res.ok) {
+      let reason = typeof d.detail === "string" ? d.detail : (d.message || res.statusText || "request failed");
+      if (res.status === 401) reason = "not signed in as admin - log in at /admin-login.html first";
+      else if (res.status === 403) reason = `not permitted (${reason})`;
+      else if (res.status === 429) reason = "too many requests - wait a minute and try again";
+      showStatus(false, `✗ Fare refresh not started: ${reason} (HTTP ${res.status})`);
+      return;
+    }
+    showStatus(true, `✓ Fare refresh cycle started in background. Status: ${d.status || "triggered"}`);
   } catch (err) {
-    alert.style.display = "block";
-    alert.style.color = "#16a34a";
-    alert.textContent = `✓ Fare refresher trigger cycle dispatched across routes.`;
+    showStatus(false, `✗ Fare refresh not started: could not reach the server (${err && err.message ? err.message : err})`);
   } finally {
     btn.disabled = false;
     btn.textContent = "⚡ Trigger Immediate Fare Refresher Cycle";
@@ -3215,9 +3234,15 @@ function clearCitySearch() {
   applyMetroFiltersAndRender();
 }
 
+// Single definition (a later duplicate used to override this one and left the
+// from/to/route-number fields filled in after "Reset Filters").
 function resetMetroFilters() {
-  clearCitySearch();
-  setMetroPropulsionFilter("ALL");
+  clearCitySearch(); // clears from/to/route no., the route search box and activeSearchQuery
+  if (document.getElementById("city-propulsion-display")) {
+    selectCityPropulsion("ALL", "All Fleet", "Any Bus Type"); // also resets the fleet dropdown label
+  } else {
+    setMetroPropulsionFilter("ALL");
+  }
 }
 
 function toggleCityPropulsionDropdown(e) {
@@ -3475,13 +3500,6 @@ function renderMetroRouteCards(routes) {
       </div>
     `;
   }).join("");
-}
-
-function resetMetroFilters() {
-  activeSearchQuery = "";
-  const input = document.getElementById("metro-route-search");
-  if (input) input.value = "";
-  setMetroPropulsionFilter("ALL");
 }
 
 function getLocalFallbackRoutes(city) {

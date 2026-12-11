@@ -363,7 +363,20 @@
     </div>
   </div>
 
-  
+  <!-- Hero Search: between stops / by bus number -->
+  <section class="dtc-hero-box" id="dtcHeroSearch">
+    <h1 class="dtc-hero-title">{{ city_name|default('Delhi') }} {{ operator_name|default('DTC') }} Bus Route Finder</h1>
+    <p class="dtc-hero-subtitle">Find buses between any two stops, or look up a route by its bus number</p>
+    <div class="dtc-search-grid">
+      <!-- Search Between Stops -->
+      <div class="dtc-card-form">
+        <h3>📍 Search Between Stops</h3>
+        <form id="fromToForm" onsubmit="handleFromToSubmit(event)">
+          <div class="dtc-input-wrap">
+            <span class="dtc-input-icon">🚏</span>
+            <input type="text" id="originInput" class="dtc-input" placeholder="Enter Source Stop" autocomplete="off" required>
+            <div id="originMenu" class="dtc-autocomplete-menu"></div>
+          </div>
           <div class="dtc-input-wrap">
             <span class="dtc-input-icon">🏁</span>
             <input type="text" id="destinationInput" class="dtc-input" placeholder="Enter Destination Stop" autocomplete="off" required>
@@ -540,12 +553,14 @@
 
   <!-- Autocomplete and Form Redirection Script -->
   <script>
-    const currentRoutePrefix = "{{ route_prefix|default('dtc-bus-route') }}";
-    const currentCity = "{{ city_name|default('Delhi') }}";
+    const currentRoutePrefix = {{ route_prefix|default('dtc-bus-route')|tojson }};
+    const currentCity = {{ city_name|default('Delhi')|tojson }};
 
     function setupAutocomplete(inputId, menuId, endpoint, onSelect) {
       const input = document.getElementById(inputId);
       const menu = document.getElementById(menuId);
+      // A page without this field must not abort the remaining autocomplete setups.
+      if (!input || !menu) return;
       let debounceTimer;
 
       input.addEventListener('input', () => {

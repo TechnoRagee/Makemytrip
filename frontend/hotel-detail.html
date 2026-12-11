@@ -1222,9 +1222,13 @@
           }
         }
 
-        // 1. Page Title & Breadcrumbs
-        document.title = `${h.name} - ${h.city || 'Hotels'}, ${h.state || 'India'} | Maps of India`;
-        document.getElementById('pageTitle').textContent = `${h.name} - ${h.city}, ${h.state} | Maps of India`;
+        // 1. Page Title & Breadcrumbs (null-safe: never show "null"/"undefined")
+        const _clean = v => (v === null || v === undefined || ['nan', 'none', 'null', 'undefined'].includes(String(v).trim().toLowerCase())) ? '' : String(v).trim();
+        const hotelName = _clean(h.name) || 'Hotel';
+        const titleText = `${hotelName} - ${_clean(h.city) || 'Hotels'}, ${_clean(h.state) || 'India'} | Maps of India`;
+        document.title = titleText;
+        const pageTitleEl = document.getElementById('pageTitle');
+        if (pageTitleEl) pageTitleEl.textContent = titleText;
         
         const bcState = document.getElementById('bcState');
         bcState.textContent = h.state || 'State';
@@ -1234,10 +1238,10 @@
         bcCity.textContent = h.city || 'City';
         bcCity.href = `/hotels/${h.stateslug || ''}/${h.cityslug || ''}`;
 
-        document.getElementById('bcHotel').textContent = h.name;
+        document.getElementById('bcHotel').textContent = hotelName;
 
         // 2. Hero Information
-        document.getElementById('heroHotelName').textContent = h.name;
+        document.getElementById('heroHotelName').textContent = hotelName;
         
         const ratingVal = h.rating ? parseFloat(h.rating).toFixed(1) : '4.0';
         const ratingEl = document.getElementById('heroRating');
@@ -1332,11 +1336,15 @@
         // 6. Interactive Map
         const latVal = (h.latitude !== undefined && h.latitude !== null && h.latitude !== '') ? h.latitude : h.lat;
         const lngVal = (h.longitude !== undefined && h.longitude !== null && h.longitude !== '') ? h.longitude : h.lng;
-        const fLat = parseFloat(latVal);
-        const fLng = parseFloat(lngVal);
+        const _coordNum = v => (typeof v === 'number') ? v
+          : (/^[-+]?\d+(\.\d+)?$/.test(String(v ?? '').trim()) ? Number(String(v).trim()) : NaN);
+        const fLat = _coordNum(latVal);
+        const fLng = _coordNum(lngVal);
+        const coordsValid = Number.isFinite(fLat) && Number.isFinite(fLng)
+          && Math.abs(fLat) <= 90 && Math.abs(fLng) <= 180 && !(fLat === 0 && fLng === 0);
 
-        if (!isNaN(fLat) && !isNaN(fLng)) {
-          renderHotelMap(fLat, fLng, h.name, h.category || 'Hotel', h.address || '');
+        if (coordsValid) {
+          renderHotelMap(fLat, fLng, hotelName, h.category || 'Hotel', h.address || '');
         } else {
           document.getElementById('mapSection').style.display = 'none';
           document.getElementById('heroPinMapBtn').style.display = 'none';

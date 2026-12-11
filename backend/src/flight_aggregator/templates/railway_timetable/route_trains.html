@@ -533,7 +533,8 @@
   <script>
   // Initialize date picker to today
   document.addEventListener('DOMContentLoaded', () => {
-    const today = new Date().toISOString().split('T')[0];
+// Today's date in IST (the site's timezone) as YYYY-MM-DD; toISOString() would give the UTC date.
+    const today = new Date(Date.now() + 330 * 60000).toISOString().split('T')[0];
     const dateInput = document.getElementById('travelDateInput');
     if (dateInput) {
       dateInput.value = today;
@@ -607,6 +608,11 @@
       });
     } catch (err) {
       console.warn("Could not fetch live fares:", err);
+      // Replace every "Querying Live API..." badge so the table never stays stuck loading.
+      document.querySelectorAll('.api-fares-cell').forEach(cell => {
+        cell.innerHTML = '<span class="badge-api-loading" style="color: #b91c1c; background: #fef2f2; border-color: #fecaca;">Live fares unavailable</span>'
+          + ' <button type="button" onclick="fetchLiveApiFares()" style="border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700; cursor: pointer;">Retry</button>';
+      });
     }
   }
 

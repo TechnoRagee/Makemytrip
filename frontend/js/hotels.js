@@ -10,107 +10,21 @@
   'use strict';
 
   const HotelsApp = {
+    // hotels.html only has the location field, trending chips, search button and the
+    // "view more" toggles; date / guest / price controls no longer exist on the page.
     state: {
-      rooms: 1,
-      adults: 2,
-      children: 0,
       location: 'Goa, India',
       selectedStateSlug: 'goa',
       selectedCitySlug: 'panaji',
-      checkInDate: null,
-      checkOutDate: null,
-      priceRange: 'Select price range',
     },
 
     init() {
-      console.log('Initializing Maps of India Hotels Portal...');
-      this.initDates();
       this.bindEvents();
       this.initAutocomplete();
     },
 
-    // Initialize Dynamic Dates
-    initDates() {
-      const today = new Date();
-      const checkIn = new Date(today);
-      checkIn.setDate(today.getDate() + 1); // Tomorrow
-
-      const checkOut = new Date(today);
-      checkOut.setDate(today.getDate() + 2); // Day after tomorrow
-
-      this.state.checkInDate = checkIn;
-      this.state.checkOutDate = checkOut;
-
-      this.updateDateDisplay('checkin', checkIn);
-      this.updateDateDisplay('checkout', checkOut);
-    },
-
-    formatDate(d) {
-      const day = d.getDate();
-      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      const month = months[d.getMonth()];
-      const year = String(d.getFullYear()).slice(-2);
-      return `${day} ${month} '${year}`;
-    },
-
-    getDayName(d) {
-      const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-      return days[d.getDay()];
-    },
-
-    updateDateDisplay(type, dateObj) {
-      const dateTextEl = document.getElementById(`${type}DateDisplay`);
-      const daySubtextEl = document.getElementById(`${type}DayDisplay`);
-
-      if (dateTextEl) dateTextEl.textContent = this.formatDate(dateObj);
-      if (daySubtextEl) daySubtextEl.textContent = this.getDayName(dateObj);
-    },
-
     // Event Bindings
     bindEvents() {
-      // Toggle Rooms & Guests Popover
-      const guestsBox = document.getElementById('boxRoomsGuests');
-      const guestsPopover = document.getElementById('popoverGuests');
-
-      if (guestsBox && guestsPopover) {
-        guestsBox.addEventListener('click', (e) => {
-          e.stopPropagation();
-          guestsPopover.classList.toggle('show');
-        });
-
-        document.addEventListener('click', (e) => {
-          if (!guestsPopover.contains(e.target) && !guestsBox.contains(e.target)) {
-            guestsPopover.classList.remove('show');
-          }
-        });
-      }
-
-      // Popover Counter Controls
-      this.bindCounter('Rooms', 1, 4, (val) => {
-        this.state.rooms = val;
-        this.updateGuestsDisplay();
-      });
-
-      this.bindCounter('Adults', 1, 8, (val) => {
-        this.state.adults = val;
-        this.updateGuestsDisplay();
-      });
-
-      this.bindCounter('Children', 0, 6, (val) => {
-        this.state.children = val;
-        this.updateGuestsDisplay();
-      });
-
-      // Price Dropdown
-      const priceSelect = document.getElementById('hotelPriceSelect');
-      if (priceSelect) {
-        priceSelect.addEventListener('change', (e) => {
-          this.state.priceRange = e.target.value;
-          const subEl = document.getElementById('hotelPriceSubtext');
-          if (subEl) subEl.textContent = e.target.value === 'all' ? '₹0–₹1,500, ₹1,500–₹2,500...' : `Max budget: ${e.target.value}`;
-        });
-      }
-
       // Trending Chips
       document.querySelectorAll('.trending-chip').forEach((chip) => {
         chip.addEventListener('click', (e) => {
@@ -119,9 +33,12 @@
           const locInput = document.getElementById('hotelLocationInput');
           if (locInput) {
             locInput.value = targetLoc;
-            this.state.location = targetLoc;
             locInput.focus();
           }
+          // Forget the previously chosen destination so "Search" looks up this chip's place.
+          this.state.location = targetLoc;
+          this.state.selectedStateSlug = null;
+          this.state.selectedCitySlug = null;
         });
       });
 
@@ -163,44 +80,6 @@
             }
           }
         });
-      }
-    },
-
-    bindCounter(name, min, max, onChange) {
-      const minusBtn = document.getElementById(`btnMinus${name}`);
-      const plusBtn = document.getElementById(`btnPlus${name}`);
-      const valEl = document.getElementById(`count${name}`);
-
-      if (!minusBtn || !plusBtn || !valEl) return;
-
-      minusBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        let cur = parseInt(valEl.textContent, 10);
-        if (cur > min) {
-          cur--;
-          valEl.textContent = cur;
-          onChange(cur);
-        }
-      });
-
-      plusBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        let cur = parseInt(valEl.textContent, 10);
-        if (cur < max) {
-          cur++;
-          valEl.textContent = cur;
-          onChange(cur);
-        }
-      });
-    },
-
-    updateGuestsDisplay() {
-      const mainEl = document.getElementById('guestsMainDisplay');
-      if (mainEl) {
-        const roomText = `${this.state.rooms} Room${this.state.rooms > 1 ? 's' : ''}`;
-        const adultText = `${this.state.adults} Adult${this.state.adults > 1 ? 's' : ''}`;
-        const childText = this.state.children > 0 ? `, ${this.state.children} Child` : '';
-        mainEl.textContent = `${roomText}, ${adultText}${childText}`;
       }
     },
 
@@ -273,12 +152,12 @@
         html += `<div style="padding: 6px 12px; font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; background: #f8fafc;">Cities &amp; Destinations</div>`;
         cities.forEach((c) => {
           html += `
-            <div class="ac-item" data-type="city" data-city="${this.escapeHtml(c.city)}" data-state="${this.escapeHtml(c.state)}" data-cslug="${c.cityslug}" data-sslug="${c.stateslug}">
+            <div class="ac-item" data-type="city" data-city="${this.escapeHtml(c.city)}" data-state="${this.escapeHtml(c.state)}" data-cslug="${this.escapeHtml(c.cityslug)}" data-sslug="${this.escapeHtml(c.stateslug)}">
               <div>
                 <div class="ac-item-title">${this.escapeHtml(c.city)}, ${this.escapeHtml(c.state)}</div>
                 <div class="ac-item-sub">Popular destination in ${this.escapeHtml(c.state)}</div>
               </div>
-              <span class="ac-badge">${c.hotel_count} ${c.hotel_count === 1 ? 'Stay' : 'Stays'}</span>
+              <span class="ac-badge">${Number(c.hotel_count) || 0} ${Number(c.hotel_count) === 1 ? 'Stay' : 'Stays'}</span>
             </div>
           `;
         });
@@ -288,12 +167,12 @@
         html += `<div style="padding: 6px 12px; font-size: 11px; font-weight: 800; color: #94a3b8; text-transform: uppercase; background: #f8fafc;">Properties &amp; Resorts</div>`;
         hotels.forEach((h) => {
           html += `
-            <div class="ac-item" data-type="hotel" data-name="${this.escapeHtml(h.name)}" data-city="${this.escapeHtml(h.city)}" data-state="${this.escapeHtml(h.state)}" data-cslug="${h.cityslug}" data-sslug="${h.stateslug}">
+            <div class="ac-item" data-type="hotel" data-name="${this.escapeHtml(h.name)}" data-city="${this.escapeHtml(h.city)}" data-state="${this.escapeHtml(h.state)}" data-cslug="${this.escapeHtml(h.cityslug)}" data-sslug="${this.escapeHtml(h.stateslug)}">
               <div>
                 <div class="ac-item-title">${this.escapeHtml(h.name)}</div>
                 <div class="ac-item-sub">${this.escapeHtml(h.city)}, ${this.escapeHtml(h.state)} &bull; ${this.escapeHtml(h.category || 'Hotel')}</div>
               </div>
-              <span class="ac-badge" style="background: #fef3c7; color: #b45309;">★ ${h.rating || '4.5'}</span>
+              <span class="ac-badge" style="background: #fef3c7; color: #b45309;">★ ${this.escapeHtml(h.rating || '4.5')}</span>
             </div>
           `;
         });
@@ -317,7 +196,7 @@
             console.warn('Destination slug missing, falling back to state or portal');
             dropdown.style.display = 'none';
             if (sslug && sslug !== 'null' && sslug !== 'undefined') {
-              window.location.href = `/hotels/${sslug}`;
+              window.location.href = `/hotels/${encodeURIComponent(sslug)}`;
             } else {
               window.location.href = '/hotels.html';
             }
@@ -330,7 +209,7 @@
             this.state.selectedCitySlug = cslug;
             this.state.selectedStateSlug = sslug;
             dropdown.style.display = 'none';
-            window.location.href = `/hotels/${sslug}/${cslug}`;
+            window.location.href = `/hotels/${encodeURIComponent(sslug)}/${encodeURIComponent(cslug)}`;
           } else {
             const name = item.dataset.name;
             locInput.value = `${name} (${city})`;
@@ -338,7 +217,7 @@
             this.state.selectedCitySlug = cslug;
             this.state.selectedStateSlug = sslug;
             dropdown.style.display = 'none';
-            window.location.href = `/hotels/${sslug}/${cslug}`;
+            window.location.href = `/hotels/${encodeURIComponent(sslug)}/${encodeURIComponent(cslug)}`;
           }
         });
       });
@@ -346,8 +225,10 @@
 
     async handleSearch() {
       const locInput = document.getElementById('hotelLocationInput');
-      const val = locInput ? locInput.value.trim() : this.state.location;
-      const valLower = (val || '').toLowerCase().trim();
+      // "Goa, India" -> "Goa": the country suffix only confuses the destination lookup.
+      const rawVal = locInput ? locInput.value.trim() : (this.state.location || '');
+      const val = rawVal.replace(/,\s*india\s*$/i, '').trim();
+      const valLower = val.toLowerCase();
 
       // Direct check for popular cities
       if (valLower === 'delhi' || valLower === 'new delhi' || valLower === 'newdelhi') {
@@ -362,68 +243,51 @@
       // If we already have selected slugs, navigate directly
       if (this.state.selectedStateSlug && this.state.selectedCitySlug &&
           this.state.selectedStateSlug !== 'null' && this.state.selectedCitySlug !== 'null') {
-        window.location.href = `/hotels/${this.state.selectedStateSlug}/${this.state.selectedCitySlug}`;
+        window.location.href = `/hotels/${encodeURIComponent(this.state.selectedStateSlug)}/${encodeURIComponent(this.state.selectedCitySlug)}`;
         return;
       }
 
-      // Try searching via autocomplete API
-      if (val && val.length >= 2) {
-        try {
-          const res = await fetch(`/api/v1/hotels/search/autocomplete?q=${encodeURIComponent(val)}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.cities && data.cities.length > 0) {
-              const validCity = data.cities.find(c => c.stateslug && c.stateslug !== 'null' && c.cityslug && c.cityslug !== 'null');
-              if (validCity) {
-                window.location.href = `/hotels/${validCity.stateslug}/${validCity.cityslug}`;
-                return;
-              }
-            }
-          }
-        } catch (e) {
-          console.error(e);
-        }
+      if (!val || val.length < 2) {
+        this.showSearchMessage('Enter a city, state or hotel name to search.');
+        return;
       }
 
-      // Fallback: Default to Goa
-      window.location.href = '/hotels/goa/panaji';
+      // Resolve the destination via the autocomplete API.
+      try {
+        const res = await fetch(`/api/v1/hotels/search/autocomplete?q=${encodeURIComponent(val)}`);
+        if (!res.ok) {
+          this.showSearchMessage(`Hotel search is unavailable right now (HTTP ${res.status}). Please try again.`);
+          return;
+        }
+        const data = await res.json();
+        const okSlug = v => v && v !== 'null' && v !== 'undefined';
+        const validCity = (data.cities || []).find(c => okSlug(c.stateslug) && okSlug(c.cityslug));
+        if (validCity) {
+          window.location.href = `/hotels/${encodeURIComponent(validCity.stateslug)}/${encodeURIComponent(validCity.cityslug)}`;
+          return;
+        }
+        const validHotel = (data.hotels || []).find(h => okSlug(h.stateslug) && okSlug(h.cityslug));
+        if (validHotel) {
+          window.location.href = `/hotels/${encodeURIComponent(validHotel.stateslug)}/${encodeURIComponent(validHotel.cityslug)}`;
+          return;
+        }
+      } catch (e) {
+        console.error(e);
+        this.showSearchMessage('Hotel search could not reach the server. Check your connection and try again.');
+        return;
+      }
+
+      // No silent redirect to an unrelated city: tell the user nothing matched.
+      this.showSearchMessage(`No destinations found for "${val}". Try a city or state name.`);
     },
 
-    legacyModalSearch() {
-      const locInput = document.getElementById('hotelLocationInput');
-      const location = locInput ? locInput.value.trim() : this.state.location;
-
-      const resultsModal = document.getElementById('hotelResultsModal');
-      const modalContent = document.getElementById('hotelResultsContent');
-
-      if (resultsModal && modalContent) {
-        modalContent.innerHTML = `
-          <div style="text-align: center; padding: 20px 10px;">
-            <div style="font-size: 32px; margin-bottom: 8px;">🏨</div>
-            <h3 style="font-size: 18px; font-weight: 800; color: #0f172a; margin-bottom: 6px;">Searching verified properties in ${this.escapeHtml(location || 'India')}</h3>
-            <p style="font-size: 13px; color: #64748b; margin-bottom: 18px;">
-              Dates: <strong>${this.formatDate(this.state.checkInDate)}</strong> to <strong>${this.formatDate(this.state.checkOutDate)}</strong> &bull; 
-              Guests: <strong>${this.state.rooms} Room, ${this.state.adults} Adults</strong>
-            </p>
-            <div style="background: #f0f7fd; border: 1px solid #cbe3f7; border-radius: 8px; padding: 16px; text-align: left; font-size: 13px; color: #334155;">
-              <div><strong>Top Recommended Hotels in ${this.escapeHtml(location)}:</strong></div>
-              <ul style="margin: 8px 0 0 20px; line-height: 1.8;">
-                <li><strong>Taj Exotica Resort & Spa</strong> - Benaulim, South Goa (5-Star Luxury)</li>
-                <li><strong>The Leela Goa</strong> - Mobor Beach, Cavelossim (Scenic Coastal Resort)</li>
-                <li><strong>Grand Hyatt Goa</strong> - Bambolim Bay (Premium Beachfront)</li>
-                <li><strong>WelcomHeritage Panjim Inn</strong> - Fontainhas Latin Quarter (Heritage Stay)</li>
-              </ul>
-            </div>
-            <div style="margin-top: 18px;">
-              <button class="btn-hotel-search" style="margin: 0 auto; display: inline-flex; min-height: 40px; padding: 0 20px; font-size: 13px;" onclick="document.getElementById('hotelResultsModal').style.display='none'">
-                Close & Explore State Directory &darr;
-              </button>
-            </div>
-          </div>
-        `;
-        resultsModal.style.display = 'flex';
+    showSearchMessage(message) {
+      const sub = document.getElementById('hotelLocationSubtext');
+      if (sub) {
+        sub.textContent = message;
+        sub.style.color = '#b91c1c';
       } else {
-        alert(`Searching hotels in ${location} for ${this.state.rooms} Room, ${this.state.adults} Adults!`);
+        alert(message);
       }
     },
 
@@ -433,7 +297,8 @@
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     },
   };
 

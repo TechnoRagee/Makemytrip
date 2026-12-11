@@ -1764,23 +1764,16 @@
         }).addTo(mapInstance);
       }
 
-      const validMarkers = (markers || []).filter(m => {
-        const latVal = (m.lat !== undefined && m.lat !== null && m.lat !== '') ? m.lat : (m.latitude !== undefined && m.latitude !== null && m.latitude !== '' ? m.latitude : null);
-        const lngVal = (m.lng !== undefined && m.lng !== null && m.lng !== '') ? m.lng : (m.longitude !== undefined && m.longitude !== null && m.longitude !== '' ? m.longitude : null);
-        if (latVal === null || lngVal === null) return false;
-        const fLat = parseFloat(latVal);
-        const fLng = parseFloat(lngVal);
-        return !isNaN(fLat) && !isNaN(fLng);
-      });
+      const markerCoords = m => parseCoordPair(
+        (m.lat !== undefined && m.lat !== null && m.lat !== '') ? m.lat : m.latitude,
+        (m.lng !== undefined && m.lng !== null && m.lng !== '') ? m.lng : m.longitude);
+      const validMarkers = (markers || []).filter(m => markerCoords(m) !== null);
 
       const bounds = [];
 
       if (validMarkers.length > 0) {
         validMarkers.forEach(m => {
-          const latVal = (m.lat !== undefined && m.lat !== null && m.lat !== '') ? m.lat : m.latitude;
-          const lngVal = (m.lng !== undefined && m.lng !== null && m.lng !== '') ? m.lng : m.longitude;
-          const lat = parseFloat(latVal);
-          const lng = parseFloat(lngVal);
+          const [lat, lng] = markerCoords(m);
           bounds.push([lat, lng]);
 
           const ratingScore = m.rating ? parseFloat(m.rating).toFixed(1) : '4.0';
@@ -1994,9 +1987,12 @@
         const rating = h.rating ? parseFloat(h.rating).toFixed(1) : '4.0';
         const rawPhone = h.phone || h.contact_phone;
         const phoneClean = (rawPhone && rawPhone !== 'N/A' && rawPhone !== 'nan') ? String(rawPhone).split(',')[0].trim() : '';
-        const lat = h.latitude !== undefined && h.latitude !== null ? h.latitude : (h.lat ? parseFloat(h.lat) : null);
-        const lng = h.longitude !== undefined && h.longitude !== null ? h.longitude : (h.lng ? parseFloat(h.lng) : null);
-        const hasCoords = (lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng));
+        const coordPair = parseCoordPair(
+          (h.latitude !== undefined && h.latitude !== null && h.latitude !== '') ? h.latitude : h.lat,
+          (h.longitude !== undefined && h.longitude !== null && h.longitude !== '') ? h.longitude : h.lng);
+        const hasCoords = coordPair !== null;
+        const lat = hasCoords ? coordPair[0] : null;
+        const lng = hasCoords ? coordPair[1] : null;
         const areaText = h.area || h.city || '';
         const mapsUrl = (h.maps_url && h.maps_url !== 'nan') ? h.maps_url : '';
 
@@ -2231,9 +2227,10 @@
       if (!isMapVisible) {
         toggleMapVisibility();
       }
-      const fLat = parseFloat(lat);
-      const fLng = parseFloat(lng);
-      if (mapInstance && !isNaN(fLat) && !isNaN(fLng)) {
+      const pair = parseCoordPair(lat, lng);
+      const fLat = pair ? pair[0] : NaN;
+      const fLng = pair ? pair[1] : NaN;
+      if (mapInstance && pair) {
         const mapCard = document.getElementById('mapCardContainer');
         if (mapCard) {
           window.scrollTo({ top: mapCard.offsetTop - 70, behavior: 'smooth' });
@@ -2294,6 +2291,23 @@
         mapInstance.invalidateSize();
       }
     });
+
+    // Strict coordinate parsing: both values must be real numbers inside the valid
+    // lat/lng ranges, and (0, 0) - what blank or "nan" values used to become - is rejected.
+    function parseCoordPair(latRaw, lngRaw) {
+      const toNum = v => {
+        if (v === null || v === undefined) return NaN;
+        if (typeof v === 'number') return v;
+        const t = String(v).trim();
+        if (!t || !/^[-+]?\d+(\.\d+)?$/.test(t)) return NaN;
+        return Number(t);
+      };
+      const lat = toNum(latRaw), lng = toNum(lngRaw);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+      if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+      if (lat === 0 && lng === 0) return null;
+      return [lat, lng];
+    }
 
     function escapeHtml(str) {
       if (!str) return '';
