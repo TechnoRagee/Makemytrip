@@ -196,36 +196,13 @@ async def train_shortcut_lookup(request: Request, identifier: str):
 
 
 @router.get("/railway-timetable/sitemap.xml")
-async def railway_sitemap():
-    """Generates an XML sitemap for SEO indexing of railway timetable pages."""
-    categories = await run_in_threadpool(RailwayTimetableService.get_premier_trains_by_category)
-    corridors = await run_in_threadpool(RailwayTimetableService.get_popular_corridors)
-    stations = await run_in_threadpool(RailwayTimetableService.get_top_stations, limit=50)
+async def railway_sitemap(request: Request):
+    """Generates an XML sitemap containing all railway corridors, stations, and trains."""
+    from flight_aggregator.services.sitemap_service import SitemapService, build_urlset_xml, resolve_sitemap_base_url
 
-    urls = [
-        "https://www.mapsofindia.com/railway-timetable/",
-        "https://www.mapsofindia.com/railway-timetable/index.html",
-    ]
-
-    for c in corridors:
-        urls.append(f"https://www.mapsofindia.com{c['route_url']}")
-
-    for s in stations:
-        urls.append(f"https://www.mapsofindia.com{s['url']}")
-
-    for cat_name, train_list in categories.items():
-        for t in train_list[:15]:
-            urls.append(f"https://www.mapsofindia.com/railway-timetable/{t['slug']}.html")
-
-    xml_lines = [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-    ]
-    for u in urls:
-        xml_lines.append(f"  <url><loc>{html.escape(u)}</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>")
-    xml_lines.append('</urlset>')
-
-    return Response(content="\n".join(xml_lines), media_type="application/xml")
+    base_url = resolve_sitemap_base_url(request)
+    entries = await run_in_threadpool(SitemapService.get_railway_timetable_urls)
+    return Response(content=build_urlset_xml(base_url, entries), media_type="application/xml")
 
 
 # ==========================================

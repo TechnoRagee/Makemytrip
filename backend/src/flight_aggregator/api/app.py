@@ -14,7 +14,7 @@ from flight_aggregator.core.database import init_db, close_db
 from flight_aggregator.core.db_helper import dispose_sync_engine
 from flight_aggregator.api.middleware.logging import RequestLoggingMiddleware
 from flight_aggregator.api.middleware.rate_limit import RateLimitMiddleware
-from flight_aggregator.api.routers import flights, metadata, fares, health, admin, admin_auth, admin_manager, admin_security, trains, buses, trips, intracity_buses, dtc_bus, flight_schedule, railway_timetable, hotels
+from flight_aggregator.api.routers import flights, metadata, fares, health, admin, admin_auth, admin_manager, admin_security, trains, buses, trips, intracity_buses, dtc_bus, flight_schedule, railway_timetable, hotels, sitemaps
 from flight_aggregator.api.dependencies import try_get_admin_user_from_request
 from flight_aggregator.services.auth_service import AuthService
 from flight_aggregator.services.audit_service import AuditService
@@ -187,6 +187,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_manager.router)
     app.include_router(admin_security.router)
     app.include_router(hotels.router)
+    app.include_router(sitemaps.router)
 
     # 6. Mount Frontend Web App
     from pathlib import Path

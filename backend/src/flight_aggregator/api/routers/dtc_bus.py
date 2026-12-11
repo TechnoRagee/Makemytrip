@@ -114,30 +114,13 @@ async def _render_city_from_to(request: Request, city_key: str, source: str, des
     )
 
 
-async def _render_city_sitemap(city_key: str):
+async def _render_city_sitemap(request: Request, city_key: str):
+    from flight_aggregator.services.sitemap_service import SitemapService, build_urlset_xml, resolve_sitemap_base_url
+
     meta = CITY_METADATA[city_key]
-    slugs = await run_in_threadpool(CityBusService.get_all_sitemap_urls, city=meta["city_name"])
-    prefix = meta["route_prefix"]
-
-    xml_lines = [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-        '  <url>',
-        f'    <loc>https://www.mapsofindia.com/{html.escape(prefix)}/</loc>',
-        '    <changefreq>daily</changefreq>',
-        '    <priority>1.0</priority>',
-        '  </url>',
-    ]
-    for s in slugs:
-        loc = f"https://www.mapsofindia.com/{prefix}/route-for-{s['slug']}.html"
-        xml_lines.append('  <url>')
-        xml_lines.append(f'    <loc>{html.escape(loc)}</loc>')
-        xml_lines.append('    <changefreq>monthly</changefreq>')
-        xml_lines.append('    <priority>0.8</priority>')
-        xml_lines.append('  </url>')
-    xml_lines.append('</urlset>')
-
-    return Response(content="\n".join(xml_lines), media_type="application/xml")
+    base_url = resolve_sitemap_base_url(request)
+    entries = await run_in_threadpool(SitemapService.get_city_bus_urls, meta["city_name"], meta["route_prefix"])
+    return Response(content=build_urlset_xml(base_url, entries), media_type="application/xml")
 
 
 # -------------------------------------------------------------
@@ -158,8 +141,8 @@ async def dtc_from_to(request: Request, source: str, destination: str):
     return await _render_city_from_to(request, "delhi", source, destination)
 
 @router.get("/dtc-bus-route/dtc-bus-route-sitemap.xml", include_in_schema=False)
-async def dtc_sitemap():
-    return await _render_city_sitemap("delhi")
+async def dtc_sitemap(request: Request):
+    return await _render_city_sitemap(request, "delhi")
 
 
 # -------------------------------------------------------------
@@ -184,8 +167,8 @@ async def best_from_to(request: Request, source: str, destination: str):
     return await _render_city_from_to(request, "mumbai", source, destination)
 
 @router.get("/best-bus-route/best-bus-route-sitemap.xml", include_in_schema=False)
-async def best_sitemap():
-    return await _render_city_sitemap("mumbai")
+async def best_sitemap(request: Request):
+    return await _render_city_sitemap(request, "mumbai")
 
 
 # -------------------------------------------------------------
@@ -210,8 +193,8 @@ async def bmtc_from_to(request: Request, source: str, destination: str):
     return await _render_city_from_to(request, "bengaluru", source, destination)
 
 @router.get("/bmtc-bus-route/bmtc-bus-route-sitemap.xml", include_in_schema=False)
-async def bmtc_sitemap():
-    return await _render_city_sitemap("bengaluru")
+async def bmtc_sitemap(request: Request):
+    return await _render_city_sitemap(request, "bengaluru")
 
 
 # -------------------------------------------------------------
@@ -236,8 +219,8 @@ async def mtc_from_to(request: Request, source: str, destination: str):
     return await _render_city_from_to(request, "chennai", source, destination)
 
 @router.get("/mtc-bus-route/mtc-bus-route-sitemap.xml", include_in_schema=False)
-async def mtc_sitemap():
-    return await _render_city_sitemap("chennai")
+async def mtc_sitemap(request: Request):
+    return await _render_city_sitemap(request, "chennai")
 
 
 # -------------------------------------------------------------

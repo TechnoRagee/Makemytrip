@@ -247,52 +247,13 @@ async def city_pair_flight_schedule_page(
 
 
 @router.get("/flight-schedule/flight-schedule-sitemap.xml")
-async def flight_schedule_sitemap_xml():
+async def flight_schedule_sitemap_xml(request: Request):
     """Valid XML Sitemap of all flight schedule corridor URLs for search engine indexation."""
-    routes = await run_in_threadpool(FlightScheduleService.get_all_route_slugs)
-    airports = await run_in_threadpool(FlightScheduleService.get_all_airports)
+    from flight_aggregator.services.sitemap_service import SitemapService, build_urlset_xml, resolve_sitemap_base_url
 
-    xml_lines = [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-        '  <url>',
-        '    <loc>https://www.mapsofindia.com/flight-schedule/</loc>',
-        '    <changefreq>daily</changefreq>',
-        '    <priority>1.0</priority>',
-        '  </url>',
-    ]
-
-    # Add all city pairs
-    for r in routes:
-        loc = f"https://www.mapsofindia.com/flight-schedule/{r['slug']}.html"
-        xml_lines.extend([
-            '  <url>',
-            f'    <loc>{html.escape(loc)}</loc>',
-            '    <changefreq>daily</changefreq>',
-            '    <priority>0.8</priority>',
-            '  </url>',
-        ])
-
-    # Add city departures & arrivals
-    for a in airports:
-        slug = FlightScheduleService.clean_slug(a["city"])
-        dep_loc = f"https://www.mapsofindia.com/flight-schedule/{slug}-flight-schedule.html"
-        arr_loc = f"https://www.mapsofindia.com/flight-schedule/flights-to-{slug}.html"
-        xml_lines.extend([
-            '  <url>',
-            f'    <loc>{html.escape(dep_loc)}</loc>',
-            '    <changefreq>daily</changefreq>',
-            '    <priority>0.7</priority>',
-            '  </url>',
-            '  <url>',
-            f'    <loc>{html.escape(arr_loc)}</loc>',
-            '    <changefreq>daily</changefreq>',
-            '    <priority>0.7</priority>',
-            '  </url>',
-        ])
-
-    xml_lines.append('</urlset>')
-    return Response(content="\n".join(xml_lines), media_type="application/xml")
+    base_url = resolve_sitemap_base_url(request)
+    entries = await run_in_threadpool(SitemapService.get_flight_schedule_urls)
+    return Response(content=build_urlset_xml(base_url, entries), media_type="application/xml")
 
 
 # ==========================================

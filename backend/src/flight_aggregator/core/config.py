@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = False
     LOG_LEVEL: str = "INFO"
+    SITE_BASE_URL: str = ""  # Optional canonical base URL override for XML sitemaps
 
     # Database (MySQL only)
     DATABASE_URL: str = ""
