@@ -113,7 +113,7 @@ def neutralize_spreadsheet_cell(val: Any) -> Any:
     if val is None or not isinstance(val, str):
         return val
     stripped_leading = val.lstrip(" \t\r\n")
-    if val.startswith(("=", "+", "-", "@", "\t", "\r")) or stripped_leading.startswith(("=", "+", "@")):
+    if val.startswith(("=", "+", "-", "@", "\t", "\r")) or stripped_leading.startswith(("=", "+", "-", "@")):
         return "'" + val
     return val
 

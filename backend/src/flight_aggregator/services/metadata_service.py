@@ -5,7 +5,7 @@ Metadata Service: lookup endpoints for Airlines, Airports, Routes, Fares, Status
 from datetime import datetime, date
 from typing import Any, Dict, List, Optional, Tuple
 from sqlalchemy import select, and_, or_, desc, func
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import aliased, selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from flight_aggregator.models.aviation import Airline, Airport, Route
@@ -106,10 +106,18 @@ class MetadataService:
             selectinload(Route.origin_airport),
             selectinload(Route.destination_airport),
         )
+        # Separate aliases: joining `airports` twice unaliased fails on MySQL
+        # (1066 Not unique table/alias) when both filters are supplied.
         if origin:
-            stmt = stmt.join(Route.origin_airport).where(Airport.iata_code == origin.upper())
+            orig_airport = aliased(Airport, name="orig_airport")
+            stmt = stmt.join(orig_airport, Route.origin_airport_id == orig_airport.id).where(
+                orig_airport.iata_code == origin.upper()
+            )
         if destination:
-            stmt = stmt.join(Route.destination_airport).where(Airport.iata_code == destination.upper())
+            dest_airport = aliased(Airport, name="dest_airport")
+            stmt = stmt.join(dest_airport, Route.destination_airport_id == dest_airport.id).where(
+                dest_airport.iata_code == destination.upper()
+            )
 
         count_stmt = select(func.count()).select_from(stmt.subquery())
         total = (await session.execute(count_stmt)).scalar() or 0

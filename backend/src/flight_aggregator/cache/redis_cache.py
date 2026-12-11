@@ -48,7 +48,9 @@ class RedisCache(BaseCache):
     async def set(self, key: str, value: Any, ttl_seconds: Optional[int] = None) -> None:
         try:
             client = await self._get_client()
-            serialized = json.dumps(value) if not isinstance(value, str) else value
+            # Always JSON-encode so get()'s json.loads round-trips types exactly
+            # (a raw "123" string would otherwise come back as int 123).
+            serialized = json.dumps(value)
             if ttl_seconds:
                 await client.setex(key, ttl_seconds, serialized)
             else:

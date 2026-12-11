@@ -560,13 +560,15 @@
 
         const data = await res.json();
         this.state.totalRecords = data.total || 0;
-        this.state.totalPages = data.total_pages || 1;
+        // Backend returns `pages`; keep `total_pages` as a fallback for older responses
+        const totalPages = data.pages || data.total_pages || 1;
+        this.state.totalPages = totalPages;
         this.state.selectedIds.clear();
         this.updateBulkDeleteButton();
 
         this.renderTableHeader(data.columns, data.primary_key);
         this.renderTableRows(data.records, data.columns, data.primary_key);
-        this.renderPagination(data.page, data.total_pages, data.total, data.limit);
+        this.renderPagination(data.page, totalPages, data.total, data.limit);
       } catch (err) {
         console.error('loadTableData error:', err);
         tbody.innerHTML = `<tr><td colspan="100" style="text-align:center; padding: 30px; color: var(--danger);">

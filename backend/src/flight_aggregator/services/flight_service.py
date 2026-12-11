@@ -206,7 +206,10 @@ class FlightService:
     async def search(cls, session: AsyncSession, request: FlightSearchRequest) -> FlightSearchResponse:
         start_time = time.time()
         cache = await get_cache()
-        cache_key = f"flight_search:{request.search_hash}:{request.sort_by.value}:{request.page}:{request.page_size}"
+        cache_key = (
+            f"flight_search:{request.search_hash}:{request.filter_hash}:"
+            f"{request.sort_by.value}:{request.page}:{request.page_size}"
+        )
 
         # 1. Check Cache
         cached_data = await cache.get(cache_key)

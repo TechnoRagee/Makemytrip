@@ -435,22 +435,28 @@
       Departure times from {{ bus_data.routes[0].origin }} to {{ bus_data.routes[0].destination }}.
     </p>
 
+    {#- Numeric telemetry: use the value whenever it is a real number (0 is valid, e.g. a free fare);
+        fall back only when missing/None/non-numeric. `default(x, true)` would wrongly replace 0. -#}
+    {%- set _t = bus_data.telemetry if bus_data.telemetry else {} -%}
+    {%- set _freq = _t.frequency_minutes if _t.frequency_minutes is number else 8 -%}
+    {%- set _fare_min = _t.fare_min if _t.fare_min is number else 5.0 -%}
+    {%- set _fare_max = _t.fare_max if _t.fare_max is number else 25.0 %}
     <div class="dtc-info-grid">
       <div class="dtc-info-tile">
         <h4>Operational Service Hours</h4>
-        <p>{{ bus_data.telemetry.first_bus_time|default('05:30') }} AM – {{ bus_data.telemetry.last_bus_time|default('11:00') }} PM</p>
+        <p>{{ _t.first_bus_time|default('05:30', true) }} AM – {{ _t.last_bus_time|default('11:00', true) }} PM</p>
         <span style="font-size: 12px; color: #64748b; margin-top: 4px; display: block;">Daily Service (Mon-Sun)</span>
       </div>
 
       <div class="dtc-info-tile">
         <h4>Peak Departure Frequency</h4>
-        <p>Every {{ bus_data.telemetry.frequency_minutes|default(8) }} – {{ (bus_data.telemetry.frequency_minutes|default(8) * 1.5)|int }} Minutes</p>
-        <span style="font-size: 12px; color: #64748b; margin-top: 4px; display: block;">{{ bus_data.telemetry.bus_type|default('Electric AC')|replace('_', ' ')|title }} Fleet</span>
+        <p>Every {{ _freq }} – {{ (_freq * 1.5)|int }} Minutes</p>
+        <span style="font-size: 12px; color: #64748b; margin-top: 4px; display: block;">{{ _t.bus_type|default('Electric AC', true)|replace('_', ' ')|title }} Fleet</span>
       </div>
 
       <div class="dtc-info-tile">
         <h4>Fare Structure</h4>
-        <p>₹{{ bus_data.telemetry.fare_min|default(5.0)|round(0)|int }} to ₹{{ bus_data.telemetry.fare_max|default(25.0)|round(0)|int }}</p>
+        <p>₹{{ _fare_min|round(0)|int }} to ₹{{ _fare_max|round(0)|int }}</p>
         <span style="font-size: 12px; color: #059669; font-weight: 700; margin-top: 4px; display: block;">Standard Distance-Based Fare</span>
       </div>
     </div>
@@ -469,7 +475,7 @@
 
     <!-- Helpline Banner -->
     <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; font-size: 13.5px; color: #334155;">
-      <strong>{{ operator_name|default('DTC') }} Commuter Support:</strong> Depot: <strong>{{ bus_data.telemetry.depot_name|default('Transit Terminal') }}</strong>. For live arrival telemetry and transit queries, consult official {{ operator_full_name|default('Municipal Transit') }} passenger helpline.
+      <strong>{{ operator_name|default('DTC') }} Commuter Support:</strong> Depot: <strong>{{ _t.depot_name|default('Transit Terminal', true) }}</strong>. For live arrival telemetry and transit queries, consult official {{ operator_full_name|default('Municipal Transit') }} passenger helpline.
     </div>
   </div>
 

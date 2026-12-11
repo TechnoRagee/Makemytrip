@@ -158,11 +158,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             existing = self._history.get(bucket_key)
             timestamps = [t for t in existing if t > window_start] if existing else []
 
-            if len(timestamps) >= limit:
+            if limit <= 0 or len(timestamps) >= limit:
                 if existing is not None:
                     self._history[bucket_key] = timestamps
                     self._history.move_to_end(bucket_key)
-                return True, len(timestamps), timestamps[0]
+                return True, len(timestamps), (timestamps[0] if timestamps else now)
 
             timestamps.append(now)
             self._history[bucket_key] = timestamps

@@ -471,8 +471,7 @@ def sync_airlabs_and_expand_365(
             total_inserted += len(batch_rows)
             batch_rows.clear()
 
-        if is_mysql:
-            raw_cur.close()
+        raw_cur.close()
 
     print(
         f"DONE: api_queries_used={api_queries_used}, routes_synced={routes_synced}, "

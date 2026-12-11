@@ -47,6 +47,23 @@ class FlightSearchRequest(BaseModel):
         ret = f"{self.return_date}" if self.return_date else "none"
         return f"{self.origin}:{self.destination}:{self.departure_date}:{ret}:{self.passengers}:{self.cabin_class.value}"
 
+    @property
+    def filter_hash(self) -> str:
+        """
+        Deterministic key segment for result filters (stops, airlines, price).
+
+        Kept separate from search_hash on purpose: search_hash identifies the route
+        query (persisted in String(64) DB columns and used by the refresher to
+        invalidate `flight_search:{search_hash}:*`), while filters only change which
+        results are returned, so they must be part of the cache key.
+        """
+        stops = "any" if self.max_stops is None else str(self.max_stops)
+        airlines = ",".join(sorted({a.strip().upper() for a in self.airlines if a and a.strip()})) if self.airlines else "any"
+        # repr() is the exact round-trip form; ':g' would collapse e.g. 123456.2 and
+        # 123456.4 into the same key (6 significant digits) and re-open cache poisoning.
+        price = "any" if self.max_price is None else repr(float(self.max_price))
+        return f"s={stops}|a={airlines or 'any'}|p={price}"
+
 
 class SearchMetadata(BaseModel):
     search_hash: str

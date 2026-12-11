@@ -74,7 +74,7 @@
     <p style="font-size: 14px; margin-bottom: 16px;">We could not find any single direct bus running directly between <strong>{{ source }}</strong> and <strong>{{ destination }}</strong>.</p>
     <p style="font-size: 13px; color: #b45309;">Tip: Try searching for a major nearby metro interchange terminal (such as ISBT Kashmiri Gate, Anand Vihar ISBT, or Kendriya Terminal).</p>
     <div style="margin-top: 16px;">
-      <a href="/dtc-bus-route/" style="display: inline-block; padding: 8px 16px; background: #d97706; color: white; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 13px;">
+      <a href="/{{ route_prefix|default('dtc-bus-route') }}/" style="display: inline-block; padding: 8px 16px; background: #d97706; color: white; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 13px;">
         Browse All Bus Routes
       </a>
     </div>

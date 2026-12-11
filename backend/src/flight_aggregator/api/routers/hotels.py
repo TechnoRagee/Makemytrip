@@ -96,8 +96,10 @@ CITY_SLUG_ALIASES: Dict[str, str] = {
     "colva": "south-goa",
     "benaulim": "south-goa",
     "palolem": "south-goa",
+    # NOTE: aliases here drive 301 redirects, so they MUST be strictly one-way
+    # (old -> canonical). A reverse entry creates an infinite redirect loop.
+    # Spelling variants that only matter for DB matching go in CITY_SLUG_DB_VARIANTS.
     "bangalore": "bengaluru",
-    "bengaluru": "bangalore",
     "bombay": "mumbai",
     "calcutta": "kolkata",
     "madras": "chennai",
@@ -108,6 +110,21 @@ CITY_SLUG_ALIASES: Dict[str, str] = {
     "havelock": "havelock-island",
     "vizag": "visakhapatnam"
 }
+
+# Bidirectional spelling variants used ONLY for DB lookups (never for redirects):
+# hotel rows may be stored under either spelling of the city slug.
+CITY_SLUG_DB_VARIANTS: Dict[str, List[str]] = {
+    "bengaluru": ["bengaluru", "bangalore"],
+    "bangalore": ["bengaluru", "bangalore"],
+}
+
+
+def city_slug_db_candidates(canonical_slug: str) -> List[str]:
+    """All DB slug spellings to try for a canonical city slug, canonical first."""
+    variants = CITY_SLUG_DB_VARIANTS.get(canonical_slug)
+    if not variants:
+        return [canonical_slug]
+    return [canonical_slug] + [v for v in variants if v != canonical_slug]
 
 
 def _query_hotel_states_sync() -> Dict[str, Any]:
@@ -422,13 +439,17 @@ def _query_city_hotels_detail_sync(state_slug: str, city_slug: str, category: Op
     with get_db_connection("flight_aggregator") as conn:
         cur = conn.cursor()
 
-        cur.execute("""
-            SELECT DISTINCT city, state, stateslug, cityslug
-            FROM hotels
-            WHERE (stateslug = ? OR stateslug = ?) AND (cityslug = ? OR cityslug = REPLACE(?, '-', '')) AND is_active = 1
-            LIMIT 1
-        """, (s_slug, s_slug_clean, c_slug, c_slug))
-        dest_row = cur.fetchone()
+        dest_row = None
+        for c_candidate in city_slug_db_candidates(c_slug):
+            cur.execute("""
+                SELECT DISTINCT city, state, stateslug, cityslug
+                FROM hotels
+                WHERE (stateslug = ? OR stateslug = ?) AND (cityslug = ? OR cityslug = REPLACE(?, '-', '')) AND is_active = 1
+                LIMIT 1
+            """, (s_slug, s_slug_clean, c_candidate, c_candidate))
+            dest_row = cur.fetchone()
+            if dest_row:
+                break
 
         if not dest_row:
             esc_c = escape_like_wildcards(c_slug)

@@ -34,6 +34,7 @@ async def _invalidate_table_caches(table_key: str) -> None:
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB upload limit
 ALLOWED_UPLOAD_EXTENSIONS = {".xlsx", ".xls", ".csv", ".tsv", ".docx", ".json", ".txt"}
+ALLOWED_IMPORT_MODES = {"preview", "append", "upsert", "replace"}
 
 router = APIRouter(
     prefix="/api/v1/admin",
@@ -254,6 +255,13 @@ async def upload_and_import_file(
     Parses Excel (.xlsx/.xls), CSV, TSV, Word Document (.docx), or JSON files,
     enforces size & extension checks, and commits to MySQL or returns preview.
     """
+    clean_mode = (mode or "").lower().strip()
+    if clean_mode not in ALLOWED_IMPORT_MODES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid import mode '{mode}'. Allowed: {', '.join(sorted(ALLOWED_IMPORT_MODES))}",
+        )
+
     try:
         raw_name = os.path.basename(file.filename or "uploaded_data.xlsx")
         ext = os.path.splitext(raw_name.lower())[1]
@@ -314,7 +322,6 @@ async def upload_and_import_file(
             )
             raise HTTPException(status_code=400, detail=str(val_err))
 
-        clean_mode = mode.lower().strip()
         actor_role = str(admin_user.get("role") or "").lower()
         if clean_mode == "replace" and actor_role not in ("superadmin", "admin"):
             await run_in_threadpool(
