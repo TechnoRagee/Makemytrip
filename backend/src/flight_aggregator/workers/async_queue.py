@@ -25,15 +25,22 @@ class AsyncIOJobQueue(BaseJobQueue):
     _MAX_RETAINED_JOBS = 500
     _JOB_RETENTION_SECONDS = 3600.0
 
-    def __init__(self, concurrency: int = 4, max_queue_size: int = 200):
+    def __init__(self, concurrency: int = 4, max_queue_size: int = 200, session_factory=None):
         self.concurrency = max(1, concurrency)
         self.max_queue_size = max(10, max_queue_size)
+        # Optional injected async_sessionmaker (e.g. a task-scoped engine in Celery, where every
+        # task runs on a fresh event loop). Defaults to the module-level factory, looked up at
+        # call time so it can still be swapped by tests.
+        self._session_factory = session_factory
         self._queue: Optional[asyncio.Queue] = None
         self._jobs: OrderedDict[str, Dict[str, Any]] = OrderedDict()
         self._events: Dict[str, asyncio.Event] = {}
         self._worker_tasks: List[asyncio.Task] = []
         self._workers_started = False
         self._loop: Optional[asyncio.AbstractEventLoop] = None
+
+    def _new_session(self):
+        return (self._session_factory or AsyncSessionFactory)()
 
     def _prune_old_jobs(self) -> None:
         cutoff = time.time() - self._JOB_RETENTION_SECONDS
@@ -124,7 +131,7 @@ class AsyncIOJobQueue(BaseJobQueue):
         source = get_source(source_name or "mock")
         logger.info(f"Processing job {job_id} using source {source.name} for {request.origin}->{request.destination}")
 
-        async with AsyncSessionFactory() as session:
+        async with self._new_session() as session:
             # Look up or create DataSource
             ds_stmt = select(DataSource).where(DataSource.name == source.name)
             res = await session.execute(ds_stmt)
@@ -166,7 +173,7 @@ class AsyncIOJobQueue(BaseJobQueue):
 
         if not batch:
             # Mark collection run as failed
-            async with AsyncSessionFactory() as session:
+            async with self._new_session() as session:
                 run = await session.get(CollectionRun, run_id)
                 if run:
                     run.status = "FAILED"
@@ -179,7 +186,7 @@ class AsyncIOJobQueue(BaseJobQueue):
             return
 
         # Process through normalization pipeline & save
-        async with AsyncSessionFactory() as session:
+        async with self._new_session() as session:
             persisted, rejected = await PipelineStorage.process_and_store_batch(
                 session=session,
                 batch=batch,

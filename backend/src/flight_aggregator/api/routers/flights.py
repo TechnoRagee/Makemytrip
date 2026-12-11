@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from flight_aggregator.core.database import get_db_session
 from flight_aggregator.api.dependencies import get_current_client
+from flight_aggregator.schemas.request_builder import build_request_model
 from flight_aggregator.schemas.search import FlightSearchRequest, FlightSearchResponse
 from flight_aggregator.schemas.flight import FlightDetailDTO
 from flight_aggregator.schemas.common import CabinClass, SortBy
@@ -39,7 +40,10 @@ async def search_flights(
     session: AsyncSession = Depends(get_db_session),
     client: dict = Depends(get_current_client),
 ):
-    req = FlightSearchRequest(
+    # Params stay loosely typed so the frontend's "null"/"undefined" strings are tolerated
+    # (sanitized by the model); genuinely invalid values become 422 via build_request_model.
+    req = build_request_model(
+        FlightSearchRequest,
         origin=origin,
         destination=destination,
         departure_date=departure_date,

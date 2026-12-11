@@ -14,6 +14,7 @@ from flight_aggregator.core.logging import logger
 from flight_aggregator.schemas.search import FlightSearchRequest
 from flight_aggregator.schemas.railway import TrainSearchRequest
 from flight_aggregator.schemas.bus import BusSearchRequest
+from flight_aggregator.schemas.request_builder import build_request_model
 from flight_aggregator.schemas.multimodal import (
     TravelModeEnum,
     MultiModalTripOption,
@@ -53,8 +54,9 @@ class MultiModalService:
         orig_resolved = SmartLocationResolver.resolve(origin)
         dest_resolved = SmartLocationResolver.resolve(destination)
 
-        # Build sub-requests
-        flight_req = FlightSearchRequest(
+        # Build sub-requests (unresolvable/invalid user locations -> 422, not 500)
+        flight_req = build_request_model(
+            FlightSearchRequest,
             origin=orig_resolved.airport_code,
             destination=dest_resolved.airport_code,
             departure_date=travel_date,
@@ -62,7 +64,8 @@ class MultiModalService:
             page_size=20,
         )
 
-        train_req = TrainSearchRequest(
+        train_req = build_request_model(
+            TrainSearchRequest,
             origin=orig_resolved.station_code,
             destination=dest_resolved.station_code,
             travel_date=travel_date,
@@ -70,7 +73,8 @@ class MultiModalService:
             page_size=20,
         )
 
-        bus_req = BusSearchRequest(
+        bus_req = build_request_model(
+            BusSearchRequest,
             origin=orig_resolved.city,
             destination=dest_resolved.city,
             travel_date=travel_date,

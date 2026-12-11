@@ -13,6 +13,33 @@ try:
 except ImportError:
     HAS_CELERY = False
 
+
+async def run_collection_job_with_scoped_engine(job_id: str, req, source_name: str = "mock"):
+    """
+    Run one collection job on the CURRENT event loop with an engine owned by this job.
+
+    Celery runs each task via asyncio.run(), i.e. on a brand-new event loop. The
+    module-level pooled engine keeps connections bound to the loop that opened them, so
+    reusing it across tasks breaks later tasks. This creates a pool-less engine for the
+    job and disposes it on the same loop before returning. (Redis clients are already
+    per-loop in RedisCache.)
+    """
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+    from flight_aggregator.workers.async_queue import AsyncIOJobQueue
+
+    engine = create_async_engine(settings.DATABASE_URL, poolclass=NullPool)
+    try:
+        session_factory = async_sessionmaker(
+            bind=engine, class_=AsyncSession, expire_on_commit=False, autoflush=False
+        )
+        queue = AsyncIOJobQueue(concurrency=1, session_factory=session_factory)
+        queue._jobs[job_id] = {"job_id": job_id, "status": "RUNNING"}
+        return await queue._process_job(job_id, req, source_name)
+    finally:
+        await engine.dispose()
+
+
 if HAS_CELERY:
     celery_app = Celery(
         "flight_aggregator",
@@ -35,7 +62,6 @@ if HAS_CELERY:
         import asyncio
         from pydantic import ValidationError
         from flight_aggregator.schemas.search import FlightSearchRequest
-        from flight_aggregator.workers.async_queue import AsyncIOJobQueue
 
         logger.info(f"Celery task {self.request.id} executing for {search_dict.get('origin')} -> {search_dict.get('destination')}")
         try:
@@ -44,11 +70,9 @@ if HAS_CELERY:
             logger.error(f"Celery task {self.request.id} rejected invalid payload: {val_err}")
             raise
 
-        queue = AsyncIOJobQueue(concurrency=1)
         job_id = str(self.request.id or "celery-task")
-        queue._jobs[job_id] = {"job_id": job_id, "status": "RUNNING"}
         try:
-            return asyncio.run(queue._process_job(job_id, req, source_name))
+            return asyncio.run(run_collection_job_with_scoped_engine(job_id, req, source_name))
         except Exception as exc:
             logger.error(f"Celery task {job_id} failed: {exc}")
             raise self.retry(exc=exc, countdown=2 ** self.request.retries)

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from flight_aggregator.core.database import get_db_session
 from flight_aggregator.api.dependencies import get_current_client
 from flight_aggregator.schemas.bus import BusSearchRequest, BusSearchResponse
+from flight_aggregator.schemas.request_builder import build_request_model
 from flight_aggregator.services.bus_service import BusService
 
 router = APIRouter(tags=["Buses"])
@@ -32,7 +33,8 @@ async def search_buses(
     session: AsyncSession = Depends(get_db_session),
     client: dict = Depends(get_current_client),
 ):
-    req = BusSearchRequest(
+    req = build_request_model(
+        BusSearchRequest,
         origin=origin,
         destination=destination,
         travel_date=travel_date,

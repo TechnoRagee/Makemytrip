@@ -71,14 +71,15 @@ def normalize_duration(duration_input: Optional[any]) -> int:
     return 0
 
 
-def normalize_datetime_to_utc(
+def parse_datetime_strict(
     dt_input: Optional[any],
     local_tz_str: str = "Asia/Kolkata",
     ref_date: Optional[datetime] = None,
-) -> datetime:
+) -> Optional[datetime]:
     """
-    Converts various local datetime strings into aware UTC datetimes.
-    Handles ISO strings, 'HH:MM' time strings with ref_date, etc.
+    Parse a datetime into an aware UTC datetime, or return None when it is missing or
+    unparseable. Used by validation so bad timestamps are rejected instead of silently
+    becoming "now".
     """
     if isinstance(dt_input, datetime):
         if dt_input.tzinfo is None:
@@ -87,9 +88,11 @@ def normalize_datetime_to_utc(
         return dt_input.astimezone(timezone.utc)
 
     if not dt_input:
-        return datetime.now(timezone.utc)
+        return None
 
     text = str(dt_input).strip()
+    if not text:
+        return None
 
     # Try ISO formats first
     try:
@@ -126,8 +129,22 @@ def normalize_datetime_to_utc(
         )
         return local_dt.astimezone(timezone.utc)
 
-    # Fallback
-    return datetime.now(timezone.utc)
+    return None
+
+
+def normalize_datetime_to_utc(
+    dt_input: Optional[any],
+    local_tz_str: str = "Asia/Kolkata",
+    ref_date: Optional[datetime] = None,
+) -> datetime:
+    """
+    Converts various local datetime strings into aware UTC datetimes.
+    Handles ISO strings, 'HH:MM' time strings with ref_date, etc.
+    Falls back to now() for missing/unparseable input; validate_raw_flight() rejects such
+    items first, so the fallback is only reached by callers that skip validation.
+    """
+    parsed = parse_datetime_strict(dt_input, local_tz_str=local_tz_str, ref_date=ref_date)
+    return parsed if parsed is not None else datetime.now(timezone.utc)
 
 
 def normalize_currency_to_target(

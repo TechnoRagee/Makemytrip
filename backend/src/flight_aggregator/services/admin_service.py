@@ -1426,6 +1426,12 @@ class AdminService:
                             row_data["stateslug"] = AdminService.slugify(row_data.get("state", "india"))
 
                     if not row_data or (table_key == "hotels" and not row_data.get("name")):
+                        if mode == "replace":
+                            # Replace is all-or-nothing: a row that cannot be imported must block
+                            # the replace instead of being silently dropped from the new table.
+                            errors.append(f"Row {idx+1}: no importable data (missing required fields)")
+                            if len(errors) >= 50:
+                                break
                         continue
 
                     # Auto populate uuid and timestamps
@@ -1527,10 +1533,15 @@ class AdminService:
                     if len(errors) >= 50:
                         break
 
-            if mode == "replace" and inserted_count == 0:
+            if mode == "replace" and (errors or inserted_count == 0):
+                # The DELETE above ran in this same transaction: rolling back restores every
+                # existing row. Replace only commits when ALL rows validated and inserted.
                 conn.rollback()
+                first = "; ".join(errors[:3])
                 raise ValueError(
-                    f"Replace import aborted and rolled back: 0 valid records inserted ({len(errors)} error(s))."
+                    f"Replace import aborted and rolled back; existing data left unchanged: "
+                    f"{len(errors)} invalid row(s), {inserted_count} valid row(s)."
+                    + (f" First errors: {first}" if first else "")
                 )
 
             conn.commit()

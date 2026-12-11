@@ -4,6 +4,7 @@ Data validation module: schema verification, missing field detection, quality sc
 
 import re
 from typing import Dict, List, Optional, Tuple
+from flight_aggregator.pipeline.normalizer import parse_datetime_strict
 from flight_aggregator.schemas.raw import RawFlightItem
 
 IATA_AIRPORT_REGEX = re.compile(r"^[A-Z]{3}$")
@@ -55,11 +56,16 @@ def validate_raw_flight(item: RawFlightItem) -> ValidationResult:
     else:
         errors.append("Missing or non-positive flight fare")
 
-    # 5. Timing validation
-    if item.source_dep_time and item.source_arr_time:
+    # 5. Timing validation: both timestamps must be present AND parseable; otherwise the
+    #    normalizer would silently substitute "now" and store the flight on the wrong day.
+    dep = parse_datetime_strict(item.source_dep_time)
+    arr = parse_datetime_strict(item.source_arr_time)
+    if dep is not None and arr is not None:
         passed_checks += 1
+    elif not item.source_dep_time or not item.source_arr_time:
+        errors.append("Missing departure or arrival timestamp")
     else:
-        errors.append("Missing departure or arrival timestamps")
+        errors.append("Unparseable departure or arrival timestamp")
 
     # 6. Airline validation
     if item.source_airline and len(item.source_airline.strip()) >= 2:
@@ -68,7 +74,9 @@ def validate_raw_flight(item: RawFlightItem) -> ValidationResult:
         errors.append("Missing or invalid airline identification")
 
     quality_score = round(passed_checks / total_checks, 2)
-    # A flight is considered usable if core routing, flight number, and pricing are present
-    is_valid = len([e for e in errors if "airport" in e or "flight number" in e or "fare" in e]) == 0
+    # A flight is usable only if routing, flight number, pricing AND timestamps are valid
+    is_valid = len([
+        e for e in errors if "airport" in e or "flight number" in e or "fare" in e or "timestamp" in e
+    ]) == 0
 
     return ValidationResult(is_valid=is_valid, errors=errors, quality_score=quality_score)
