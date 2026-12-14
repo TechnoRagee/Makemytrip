@@ -30,6 +30,16 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     SITE_BASE_URL: str = ""  # Optional canonical base URL override for XML sitemaps
 
+    # Browser / CDN caching of the public website (Cache-Control + ETag). Seconds.
+    HTTP_CACHE_ENABLED: bool = True
+    HTTP_CACHE_HTML_MAX_AGE: int = 300          # HTML pages, then revalidated with ETag (cheap 304)
+    HTTP_CACHE_SCRIPT_MAX_AGE: int = 300        # JS/CSS requested without ?v=
+    HTTP_CACHE_VERSIONED_MAX_AGE: int = 31536000  # JS/CSS/images requested with ?v= (immutable)
+    HTTP_CACHE_STATIC_MAX_AGE: int = 86400      # images, fonts, data files
+    HTTP_CACHE_FEED_MAX_AGE: int = 3600         # sitemaps, robots.txt
+    HTTP_CACHE_PUBLIC_API_MAX_AGE: int = 300    # public lookup APIs (autocomplete, timetables, hotels)
+    HTTP_CACHE_REDIRECT_MAX_AGE: int = 3600     # permanent redirects (301/308)
+
     # Database (MySQL only)
     DATABASE_URL: str = ""
     DB_ECHO: bool = False

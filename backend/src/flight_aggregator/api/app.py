@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from flight_aggregator.core.config import settings
+from flight_aggregator.core.http_cache import apply_http_cache
 from flight_aggregator.core.logging import logger
 from flight_aggregator.core.database import init_db, close_db
 from flight_aggregator.core.db_helper import dispose_sync_engine
@@ -92,7 +93,7 @@ def create_app() -> FastAPI:
         return await call_next(request)
 
     @app.middleware("http")
-    async def add_no_cache_for_frontend(request: Request, call_next):
+    async def add_security_and_cache_headers(request: Request, call_next):
         response = await call_next(request)
         path = request.url.path
         is_admin_path = path.startswith(("/admin", "/api/v1/admin"))
@@ -124,14 +125,9 @@ def create_app() -> FastAPI:
         else:
             response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
             response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-            if (
-                path.endswith((".html", ".js", ".css", ".jpg", ".jpeg", ".png", ".webp", ".ico"))
-                or path in ["/", "/flight-search", "/city-buses", "/city-buses.html", "/city buses", "/hotels", "/hotels.html"]
-                or path.startswith(("/assets/", "/css/", "/js/", "/hotels/", "/hotels-india/"))
-            ):
-                response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-                response.headers["Pragma"] = "no-cache"
-                response.headers["Expires"] = "0"
+            # Browser/CDN caching policy + ETag revalidation (see core/http_cache.py).
+            # Previously every page and static file was sent no-store, so nothing was ever cached.
+            response = await apply_http_cache(request, response)
         return response
 
     from starlette.middleware.gzip import GZipMiddleware
