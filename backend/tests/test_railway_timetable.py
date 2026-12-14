@@ -41,7 +41,9 @@ def test_railway_timetable_train_halts(client):
     response = client.get("/railway-timetable/mumbai-central-to-new-delhi-route-of-mumbai-rajdhani.html")
     assert response.status_code == 200
     assert "12951" in response.text
-    assert "MUMBAI RAJDHANI" in response.text
+    # train names are shown in title case ("Rajdhani Express"); station names stay in caps
+    assert "<title>12951 Rajdhani Express Timetable: Mumbai to New Delhi Route</title>" in response.text
+    assert "12951 Rajdhani Express: Mumbai Central to New Delhi Route &amp; Timetable" in response.text
     assert "Station Itinerary & Halt Timetable" in response.text
     assert "VADODARA JN" in response.text
     assert "KOTA JN" in response.text
@@ -120,7 +122,7 @@ def test_vande_bharat_timetable(client):
     # Test direct lookup of Vande Bharat 22436 (New Delhi - Varanasi)
     response_train = client.get("/railway-timetable/22436.html")
     assert response_train.status_code == 200
-    assert "VANDE BHARAT" in response_train.text
+    assert "22436 Vande Bharat Express" in response_train.text
     assert "NEW DELHI" in response_train.text
     assert "VARANASI" in response_train.text
 

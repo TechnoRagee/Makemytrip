@@ -1,14 +1,22 @@
 {% extends "flight_schedule/base.html" %}
 
 {% block meta_tags %}
-<title>{{ seo_title|default(('Flights from ' ~ city) if is_outbound else ('Flights to ' ~ city ~ ': Routes, Airlines & Schedule')) }}</title>
-<meta name="description" content="{{ meta_description|default('Detailed flight schedules, timings, and airline routes.') }}">
-<link rel="canonical" href="{{ page_url|default('https://www.mapsofindia.com/flight-schedule/flights-to-' ~ city_slug ~ '.html') }}">
+{#- Departures pages ({city}-flight-schedule.html) must describe and canonicalise to themselves;
+    they used to fall back to the arrivals page (flights-to-{city}.html), marking them as duplicates. -#}
+{%- set _default_url = ('https://www.mapsofindia.com/flight-schedule/' ~ city_slug ~ '-flight-schedule.html') if is_outbound
+    else ('https://www.mapsofindia.com/flight-schedule/flights-to-' ~ city_slug ~ '.html') -%}
+{%- set _default_title = ('Flights from ' ~ city ~ ': Routes, Airlines & Schedule') if is_outbound
+    else ('Flights to ' ~ city ~ ': Routes, Airlines & Schedule') -%}
+{%- set _default_desc = ('Direct flights from ' ~ city ~ ' (' ~ airport.iata_code ~ ') to ' ~ total_connected_cities ~ ' cities. Check airlines, flight numbers and timings, plus ' ~ airport.name ~ ' details.') if is_outbound
+    else 'Detailed flight schedules, timings, and airline routes.' -%}
+<title>{{ seo_title|default(_default_title) }}</title>
+<meta name="description" content="{{ meta_description|default(_default_desc) }}">
+<link rel="canonical" href="{{ page_url|default(_default_url) }}">
 
 <!-- Open Graph / Social SEO -->
-<meta property="og:title" content="{{ seo_title|default(('Flights from ' ~ city) if is_outbound else ('Flights to ' ~ city ~ ': Routes, Airlines & Schedule')) }}">
-<meta property="og:description" content="{{ meta_description|default('Detailed flight schedules, timings, and airline routes.') }}">
-<meta property="og:url" content="{{ page_url|default('https://www.mapsofindia.com/flight-schedule/flights-to-' ~ city_slug ~ '.html') }}">
+<meta property="og:title" content="{{ seo_title|default(_default_title) }}">
+<meta property="og:description" content="{{ meta_description|default(_default_desc) }}">
+<meta property="og:url" content="{{ page_url|default(_default_url) }}">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 
@@ -41,7 +49,7 @@ Scheduled Flights Arriving at {{ city }} ({{ airport.iata_code }})
 <!-- City Hub Overview Card -->
 <div class="flight-card" style="background: linear-gradient(to right, #ffffff, #f0f9ff); border-left: 5px solid #0284c7;">
   <h1 style="font-size: 22px; font-weight: 800; color: #0f172a; margin: 0 0 10px 0; line-height: 1.35;">
-    {{ h1_title|default('Flights to ' ~ city ~ ': Routes and Flight Schedule') }}
+    {{ h1_title|default(('Flights from ' ~ city ~ ': Routes and Flight Schedule') if is_outbound else ('Flights to ' ~ city ~ ': Routes and Flight Schedule')) }}
   </h1>
   {% if intro_text %}
   <div style="font-size: 14.5px; color: #334155; margin: 0 0 16px 0; line-height: 1.6; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px;">

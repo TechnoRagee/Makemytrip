@@ -3,6 +3,8 @@ Test suite for Flight Schedule SSR endpoints and autocomplete APIs.
 Verifies 100% SEO parity, Maps of India layout, route timetables, and airport guides.
 """
 
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 from flight_aggregator.api.app import create_app
@@ -37,10 +39,12 @@ def test_flight_schedule_route_detail():
     response = client.get("/flight-schedule/delhi-mumbai.html")
     assert response.status_code == 200
     html = response.text
-    # Meta & Title
-    assert "<title>Delhi to Mumbai Flight Schedule &amp; Timings</title>" in html
-    assert 'content="Check the Delhi to Mumbai flight schedule, airline details, departure and arrival timings, and airport information on Maps of India."' in html
+    # Meta & Title (title/description are generated from the route's live flight data)
+    assert "<title>Delhi to Mumbai Flights: Schedule, Timings &amp; Airlines</title>" in html
+    assert re.search(r'<meta name="description" content="\d+ flights from Delhi \(DEL\) to Mumbai \(BOM\) by [^"]+">', html)
     assert 'content="Delhi to Mumbai flight schedule, Delhi to Mumbai flights, Delhi to Mumbai flight timings, Flights from Delhi to Mumbai"' in html
+    assert '<link rel="canonical" href="https://www.mapsofindia.com/flight-schedule/delhi-mumbai.html">' in html
+    assert "Delhi to Mumbai Flight Schedule: Timings, Airlines &amp; Flight Numbers" in html
     assert "DEL" in html
     assert "BOM" in html
     # Timetable table
@@ -61,7 +65,14 @@ def test_flight_schedule_from_city():
     response = client.get("/flight-schedule/delhi-flight-schedule.html")
     assert response.status_code == 200
     html = response.text
-    assert "Scheduled Flights Departing from Delhi" in html
+    assert "<title>Flights from Delhi: Routes, Airlines &amp; Schedule</title>" in html
+    assert "Flights from Delhi: Routes and Flight Schedule" in html
+    # a departures page must canonicalise to itself, not to the arrivals page flights-to-delhi.html
+    assert '<link rel="canonical" href="https://www.mapsofindia.com/flight-schedule/delhi-flight-schedule.html">' in html
+    assert '<meta property="og:url" content="https://www.mapsofindia.com/flight-schedule/delhi-flight-schedule.html">' in html
+    assert 'flights-to-delhi.html">' not in html
+    assert "Flights to Delhi: Routes and Flight Schedule" not in html
+    assert re.search(r'<meta name="description" content="Direct flights from Delhi \(DEL\) to \d+ cities', html)
     assert "DEL" in html
     assert "Indira Gandhi International Airport" in html
     assert "Mumbai" in html
@@ -73,7 +84,9 @@ def test_flight_schedule_to_city():
     response = client.get("/flight-schedule/flights-to-mumbai.html")
     assert response.status_code == 200
     html = response.text
-    assert "Scheduled Flights Arriving at Mumbai" in html
+    assert "<title>Flights to Mumbai: Routes, Airlines &amp; Schedule</title>" in html
+    assert "Flights to Mumbai: Routes and Flight Schedule" in html
+    assert '<link rel="canonical" href="https://www.mapsofindia.com/flight-schedule/flights-to-mumbai.html">' in html
     assert "BOM" in html
     assert "Chhatrapati Shivaji Maharaj International Airport" in html
     assert "Delhi" in html
