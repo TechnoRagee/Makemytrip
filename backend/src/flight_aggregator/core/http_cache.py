@@ -5,7 +5,10 @@ Policy (GET/HEAD, successful responses only):
   - versioned static files (?v=...)          public, 1 year, immutable (a new version = a new URL)
   - other static files (images, fonts, data)  public, HTTP_CACHE_STATIC_MAX_AGE (1 day)
   - unversioned JS / CSS                      public, HTTP_CACHE_SCRIPT_MAX_AGE (5 min), must-revalidate
-  - HTML pages                                public, HTTP_CACHE_HTML_MAX_AGE (5 min), must-revalidate
+  - HTML pages                                public, HTTP_CACHE_HTML_MAX_AGE (5 min) fresh, then kept
+                                              HTTP_CACHE_HTML_STALE_SECONDS (1 year) via
+                                              stale-while-revalidate: shown instantly from cache while
+                                              the browser fetches the latest page in the background
   - sitemaps / robots.txt                     public, HTTP_CACHE_FEED_MAX_AGE (1 hour)
   - public reference lookups (autocomplete,
     timetables, hotel directory JSON)         public, HTTP_CACHE_PUBLIC_API_MAX_AGE (5 min)
@@ -84,7 +87,9 @@ def cache_control_for(request: Request, response: Response) -> Optional[str]:
     if _is_static(path, ctype):
         return _static_policy(request, path)
     if ctype == "text/html":
-        return f"public, max-age={settings.HTTP_CACHE_HTML_MAX_AGE}, must-revalidate"
+        # Not must-revalidate: that would forbid serving the stored copy while refreshing.
+        return (f"public, max-age={settings.HTTP_CACHE_HTML_MAX_AGE}, "
+                f"stale-while-revalidate={settings.HTTP_CACHE_HTML_STALE_SECONDS}")
     if path == "/robots.txt" or path.endswith(".xml") or ctype in ("application/xml", "text/xml"):
         return f"public, max-age={settings.HTTP_CACHE_FEED_MAX_AGE}"
     if path.startswith(PUBLIC_API_PREFIXES) and ctype == "application/json":

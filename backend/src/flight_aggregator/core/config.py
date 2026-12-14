@@ -32,7 +32,9 @@ class Settings(BaseSettings):
 
     # Browser / CDN caching of the public website (Cache-Control + ETag). Seconds.
     HTTP_CACHE_ENABLED: bool = True
-    HTTP_CACHE_HTML_MAX_AGE: int = 300          # HTML pages, then revalidated with ETag (cheap 304)
+    HTTP_CACHE_HTML_MAX_AGE: int = 300          # HTML pages: fresh for 5 min ...
+    HTTP_CACHE_HTML_STALE_SECONDS: int = 31536000  # ... then kept for 1 year and served instantly while
+                                                   # the browser refreshes it in the background
     HTTP_CACHE_SCRIPT_MAX_AGE: int = 300        # JS/CSS requested without ?v=
     HTTP_CACHE_VERSIONED_MAX_AGE: int = 31536000  # JS/CSS/images requested with ?v= (immutable)
     HTTP_CACHE_STATIC_MAX_AGE: int = 86400      # images, fonts, data files

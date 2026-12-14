@@ -7,6 +7,7 @@ import pytest
 from flight_aggregator.core.config import settings
 
 ONE_YEAR = f"public, max-age={settings.HTTP_CACHE_VERSIONED_MAX_AGE}, immutable"
+HTML_POLICY = f"public, max-age={settings.HTTP_CACHE_HTML_MAX_AGE}, stale-while-revalidate={settings.HTTP_CACHE_HTML_STALE_SECONDS}"
 
 
 @pytest.fixture(autouse=True)
@@ -26,10 +27,10 @@ async def _get(client, path, **headers):
     ("/js/app.js", f"public, max-age={settings.HTTP_CACHE_SCRIPT_MAX_AGE}, must-revalidate"),
     ("/css/style.css", f"public, max-age={settings.HTTP_CACHE_SCRIPT_MAX_AGE}, must-revalidate"),
     ("/assets/Logo.png", f"public, max-age={settings.HTTP_CACHE_STATIC_MAX_AGE}"),
-    ("/flight-schedule/", f"public, max-age={settings.HTTP_CACHE_HTML_MAX_AGE}, must-revalidate"),
-    ("/flight-schedule/delhi-mumbai.html", f"public, max-age={settings.HTTP_CACHE_HTML_MAX_AGE}, must-revalidate"),
-    ("/hotels.html", f"public, max-age={settings.HTTP_CACHE_HTML_MAX_AGE}, must-revalidate"),
-    ("/dtc-bus-route/", f"public, max-age={settings.HTTP_CACHE_HTML_MAX_AGE}, must-revalidate"),
+    ("/flight-schedule/", HTML_POLICY),
+    ("/flight-schedule/delhi-mumbai.html", HTML_POLICY),
+    ("/hotels.html", HTML_POLICY),
+    ("/dtc-bus-route/", HTML_POLICY),
     ("/sitemap.xml", f"public, max-age={settings.HTTP_CACHE_FEED_MAX_AGE}"),
     ("/robots.txt", f"public, max-age={settings.HTTP_CACHE_FEED_MAX_AGE}"),
     ("/api/city-bus/autocomplete/stops?city=Delhi&q=kash", f"public, max-age={settings.HTTP_CACHE_PUBLIC_API_MAX_AGE}"),
@@ -55,6 +56,15 @@ async def test_revalidation_returns_304_without_body(client, path):
     assert again.headers["etag"] == etag and again.headers.get("cache-control")
     changed = await _get(client, path, **{"If-None-Match": 'W/"something-else"'})
     assert changed.status_code == 200 and changed.content == first.content
+
+
+@pytest.mark.asyncio
+async def test_pages_kept_one_year_and_refreshed_in_background(client):
+    assert settings.HTTP_CACHE_HTML_STALE_SECONDS == 31536000
+    for path in ("/flight-schedule/delhi-mumbai.html", "/railway-timetable/", "/hotels.html", "/dtc-bus-route/"):
+        r = await _get(client, path)
+        cc = r.headers["cache-control"]
+        assert "stale-while-revalidate=31536000" in cc and "must-revalidate" not in cc and "immutable" not in cc, (path, cc)
 
 
 @pytest.mark.asyncio
