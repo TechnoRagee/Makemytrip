@@ -17,8 +17,8 @@ python -m uvicorn flight_aggregator.api.app:app --app-dir src --host 0.0.0.0 --p
 #   REDIS_URL=redis://localhost:6379/0
 #
 # Check Redis Health via API:
-#   http://localhost:8000/api/v1/health
-#   (shows "cache": "connected", "cache_backend": "RedisCache")
+#   http://localhost:8000/health
+#   (shows "cache": "connected", "cache_backend": "RedisCache" under "components")
 
 # ====================================================================
 # HOW TO OPEN IN BROWSER
