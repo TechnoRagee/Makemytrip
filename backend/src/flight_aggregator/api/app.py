@@ -27,10 +27,10 @@ async def lifespan(app: FastAPI):
     # Startup: Initialize Database Tables
     logger.info("Initializing enterprise flight aggregator service...")
     await init_db()
-    # Ensure admin auth & immutable audit_logs schemas
-    AuthService.ensure_admin_users_table()
-    AuthService.bootstrap_initial_admin_from_env()
-    AuditService.ensure_audit_logs_table()
+    # Ensure admin auth & immutable audit_logs schemas (blocking pymysql -> worker thread)
+    await run_in_threadpool(AuthService.ensure_admin_users_table)
+    await run_in_threadpool(AuthService.bootstrap_initial_admin_from_env)
+    await run_in_threadpool(AuditService.ensure_audit_logs_table)
     if settings.is_weak_secret_key:
         logger.warning("Security Notice: Using weak or default SECRET_KEY. Set a strong >=32-char SECRET_KEY in .env.")
     if not settings.DEBUG and not settings.ADMIN_COOKIE_SECURE:
@@ -318,22 +318,28 @@ def create_app() -> FastAPI:
                 is_numeric = clean_id.isdigit()
                 needs_canonical_check = is_numeric or not state_slug or not city_slug or (" " in hotel_id) or (city_slug and (" " in city_slug or "%20" in city_slug))
                 if needs_canonical_check:
-                    try:
+                    def _lookup_canonical_hotel_url():
+                        # Blocking pymysql lookup: runs in a worker thread, not on the event loop.
                         from flight_aggregator.services.admin_service import get_db_connection
                         with get_db_connection("flight_aggregator") as conn:
                             cur = conn.cursor()
                             if is_numeric:
                                 cur.execute("SELECT slug, stateslug, cityslug FROM hotels WHERE id = ? LIMIT 1", (int(clean_id),))
                             else:
-                                cur.execute("SELECT slug, stateslug, cityslug FROM hotels WHERE slug = ? OR id = ? LIMIT 1", (clean_id, int(clean_id) if is_numeric else 0))
+                                cur.execute("SELECT slug, stateslug, cityslug FROM hotels WHERE slug = ? OR id = ? LIMIT 1", (clean_id, 0))
                             row = cur.fetchone()
-                            if row:
-                                h_slug = row.get("slug") if isinstance(row, dict) else row[0]
-                                h_state = row.get("stateslug") if isinstance(row, dict) else row[1]
-                                h_city = row.get("cityslug") if isinstance(row, dict) else row[2]
-                                if h_slug and h_state and h_city:
-                                    canonical_url = f"/hotels/{h_state}/{h_city}/{h_slug}"
-                                    return RedirectResponse(url=canonical_url, status_code=301)
+                        if row:
+                            h_slug = row.get("slug") if isinstance(row, dict) else row[0]
+                            h_state = row.get("stateslug") if isinstance(row, dict) else row[1]
+                            h_city = row.get("cityslug") if isinstance(row, dict) else row[2]
+                            if h_slug and h_state and h_city:
+                                return f"/hotels/{h_state}/{h_city}/{h_slug}"
+                        return None
+
+                    try:
+                        canonical_url = await run_in_threadpool(_lookup_canonical_hotel_url)
+                        if canonical_url:
+                            return RedirectResponse(url=canonical_url, status_code=301)
                     except Exception as err:
                         logger.warning(f"Error checking hotel canonical redirect: {err}")
 

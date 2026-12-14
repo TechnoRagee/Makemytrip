@@ -6,7 +6,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from typing import List, Tuple
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from flight_aggregator.core.logging import logger
@@ -262,18 +262,17 @@ class PipelineStorage:
                 fare_class_cache[fc_key] = fc
             fare_class = fare_class_cache[fc_key]
 
-            # Invalidate older current fares for this flight & fare class
-            fare_update_stmt = select(FlightFare).where(
-                and_(
+            # Retire every older current fare for this flight & fare class in one UPDATE
+            # (also heals any duplicates left by concurrent runs), then add the new one.
+            await session.execute(
+                update(FlightFare)
+                .where(
                     FlightFare.flight_id == flight.id,
                     FlightFare.fare_class_id == fare_class.id,
                     FlightFare.is_current == True,
                 )
+                .values(is_current=False)
             )
-            fare_res = await session.execute(fare_update_stmt)
-            existing_fares = fare_res.scalars().all()
-            for old_fare in existing_fares:
-                old_fare.is_current = False
 
             # Insert new FlightFare record (historical auditing)
             new_fare = FlightFare(

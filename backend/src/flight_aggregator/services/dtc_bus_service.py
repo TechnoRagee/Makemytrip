@@ -45,6 +45,39 @@ class DTCBusService:
         "dwarka": ["dwarka", "dwarka sec"],
     }
 
+    # Stops are ordered by their published sequence; id only breaks ties / covers NULLs.
+    STOP_ORDER_SQL = "bus_no, stop_seq IS NULL, stop_seq, id"
+
+    @staticmethod
+    def _bus_key(bus_no: Optional[str]) -> str:
+        # Mirrors MySQL's utf8mb4_unicode_ci equality (case-insensitive, trailing spaces ignored)
+        # so rows fetched in one batched IN (...) query group exactly like per-bus "bus_no = ?".
+        return (bus_no or "").rstrip().lower()
+
+    @staticmethod
+    def _coord(value) -> Optional[float]:
+        try:
+            return float(value) if value not in (None, "") else None
+        except (TypeError, ValueError):
+            return None
+
+    @classmethod
+    def _stops_by_bus(cls, cursor, bus_numbers: List[str], columns: str, where_city: str = "", city_params: tuple = ()) -> Dict[str, list]:
+        """One query for the stops of many buses (replaces a query per bus), grouped by bus_no."""
+        grouped: Dict[str, list] = {}
+        unique = list(dict.fromkeys(b for b in bus_numbers if b))
+        for start in range(0, len(unique), 500):  # keep the IN list bounded
+            chunk = unique[start:start + 500]
+            placeholders = ",".join(["?"] * len(chunk))
+            rows = cursor.execute(
+                f"SELECT bus_no, {columns} FROM bus_route_info WHERE bus_no IN ({placeholders}){where_city} "
+                f"ORDER BY {cls.STOP_ORDER_SQL}",
+                (*chunk, *city_params),
+            ).fetchall()
+            for r in rows:
+                grouped.setdefault(cls._bus_key(r["bus_no"]), []).append(r)
+        return grouped
+
     @staticmethod
     def get_connection():
         from flight_aggregator.core.db_helper import get_db_connection
@@ -126,18 +159,19 @@ class DTCBusService:
                 ).fetchall()
 
             routes = []
+            stops_by_bus = cls._stops_by_bus(
+                cursor, [v["bus_no"] for v in variants_rows],
+                "id, station_between, lat, `long`, stop_seq",
+                " AND (city = ? OR city IS NULL)", (route_city,),
+            )
             for v in variants_rows:
-                v_bus_no = v["bus_no"]
-                stops_rows = cursor.execute(
-                    "SELECT id, station_between, lat, long FROM bus_route_info WHERE bus_no = ? AND (city = ? OR city IS NULL) ORDER BY id ASC",
-                    (v_bus_no, route_city)
-                ).fetchall()
+                stops_rows = stops_by_bus.get(cls._bus_key(v["bus_no"]), [])
                 stops = [
                     {
                         "sequence": idx + 1,
                         "station": s["station_between"],
-                        "lat": float(s["lat"]) if s["lat"] else None,
-                        "long": float(s["long"]) if s["long"] else None,
+                        "lat": cls._coord(s["lat"]),
+                        "long": cls._coord(s["long"]),
                     }
                     for idx, s in enumerate(stops_rows)
                 ]
@@ -277,34 +311,39 @@ class DTCBusService:
 
             matching_bus_numbers = sorted(list(matching_bus_set))
 
+            # Batched lookups (was 2 queries per matching bus).
+            info_by_bus: Dict[str, Any] = {}
+            for start in range(0, len(matching_bus_numbers), 500):
+                chunk = matching_bus_numbers[start:start + 500]
+                if not chunk:
+                    continue
+                ph = ",".join(["?"] * len(chunk))
+                if city_title:
+                    info_rows = cursor.execute(
+                        f"SELECT id, bus_no, origin_stationname, destination_stationname, slug, city FROM bus_info WHERE city = ? AND bus_no IN ({ph}) ORDER BY id",
+                        (city_title, *chunk),
+                    ).fetchall()
+                else:
+                    info_rows = cursor.execute(
+                        f"SELECT id, bus_no, origin_stationname, destination_stationname, slug, city FROM bus_info WHERE bus_no IN ({ph}) ORDER BY id",
+                        tuple(chunk),
+                    ).fetchall()
+                for r in info_rows:
+                    info_by_bus.setdefault(cls._bus_key(r["bus_no"]), r)  # first row per bus, like LIMIT 1
+            if city_title:
+                stops_by_bus = cls._stops_by_bus(cursor, matching_bus_numbers, "id, station_between, stop_seq", " AND city = ?", (city_title,))
+            else:
+                stops_by_bus = cls._stops_by_bus(cursor, matching_bus_numbers, "id, station_between, stop_seq")
+
             results = []
             for b_no in matching_bus_numbers:
-                if city_title:
-                    info_row = cursor.execute(
-                        "SELECT id, bus_no, origin_stationname, destination_stationname, slug, city FROM bus_info WHERE city = ? AND bus_no = ? LIMIT 1",
-                        (city_title, b_no)
-                    ).fetchone()
-                else:
-                    info_row = cursor.execute(
-                        "SELECT id, bus_no, origin_stationname, destination_stationname, slug, city FROM bus_info WHERE bus_no = ? LIMIT 1",
-                        (b_no,)
-                    ).fetchone()
-
+                info_row = info_by_bus.get(cls._bus_key(b_no))
                 origin_station = info_row["origin_stationname"] if info_row else ""
                 dest_station = info_row["destination_stationname"] if info_row else ""
                 slug = info_row["slug"] if info_row else b_no.lower().replace(" ", "-")
 
-                # Get all stops for this bus
-                if city_title:
-                    stops_rows = cursor.execute(
-                        "SELECT id, station_between FROM bus_route_info WHERE city = ? AND bus_no = ? ORDER BY id ASC",
-                        (city_title, b_no)
-                    ).fetchall()
-                else:
-                    stops_rows = cursor.execute(
-                        "SELECT id, station_between FROM bus_route_info WHERE bus_no = ? ORDER BY id ASC",
-                        (b_no,)
-                    ).fetchall()
+                # All stops for this bus, in published stop order
+                stops_rows = stops_by_bus.get(cls._bus_key(b_no), [])
 
                 formatted_stops = []
                 for s in stops_rows:

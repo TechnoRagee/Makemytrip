@@ -17,6 +17,7 @@ import bcrypt
 import jwt
 from fastapi import Request, Security, HTTPException, status
 from fastapi.security import APIKeyHeader, HTTPBearer, HTTPAuthorizationCredentials
+from starlette.concurrency import run_in_threadpool
 from flight_aggregator.core.config import settings
 from flight_aggregator.core.logging import logger
 
@@ -318,7 +319,8 @@ async def get_api_key_or_token(
             return {"type": "api_key", "identity": masked, "is_admin": False}
         else:
             from flight_aggregator.services.audit_service import AuditService
-            AuditService.safe_log_event(
+            await run_in_threadpool(
+                AuditService.safe_log_event,
                 action="INVALID_API_KEY",
                 module="API_AUTH",
                 event_category="SECURITY",
@@ -333,7 +335,8 @@ async def get_api_key_or_token(
 
     # 2. Check Bearer Token
     if bearer and bearer.credentials:
-        payload = verify_jwt_token(bearer.credentials)
+        # Rejected tokens are audited via blocking pymysql: verify in a worker thread.
+        payload = await run_in_threadpool(verify_jwt_token, bearer.credentials)
         return {
             "type": "jwt",
             "identity": payload.get("sub", "user"),
@@ -343,7 +346,8 @@ async def get_api_key_or_token(
 
     # 3. Neither provided
     from flight_aggregator.services.audit_service import AuditService
-    AuditService.safe_log_event(
+    await run_in_threadpool(
+        AuditService.safe_log_event,
         action="UNAUTHORIZED_ACCESS",
         module="API_AUTH",
         event_category="SECURITY",

@@ -156,7 +156,8 @@ async def require_admin_user(
     Verifies signed JWT session cookie (or Bearer token), DB active status,
     token_version revocation state, and CSRF Origin check on mutations.
     """
-    _validate_same_origin_csrf(request)
+    # CSRF check and JWT verification can write audit rows (blocking pymysql): worker thread.
+    await run_in_threadpool(_validate_same_origin_csrf, request)
     token = _extract_admin_token(request, bearer)
     if not token:
         from flight_aggregator.services.audit_service import AuditService
@@ -177,7 +178,7 @@ async def require_admin_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    payload = verify_admin_jwt_token(token)
+    payload = await run_in_threadpool(verify_admin_jwt_token, token)
     username = payload.get("sub")
     ver = payload.get("ver", 1)
     admin_user = await run_in_threadpool(AuthService.get_active_admin, username, ver)

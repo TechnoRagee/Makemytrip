@@ -6,7 +6,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from typing import Any, Dict, List
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from flight_aggregator.core.logging import logger
@@ -106,16 +106,17 @@ class BusStorage:
 
             # Fares
             for f in rec.get("fares", []):
-                fare_stmt = select(BusFare).where(
-                    and_(
+                # One UPDATE retires all current fares for this key; unlike
+                # scalar_one_or_none() it cannot fail when duplicates already exist.
+                await session.execute(
+                    update(BusFare)
+                    .where(
                         BusFare.service_id == service.id,
                         BusFare.fare_type == f["fare_type"],
                         BusFare.is_current == True,
                     )
+                    .values(is_current=False)
                 )
-                existing = (await session.execute(fare_stmt)).scalar_one_or_none()
-                if existing:
-                    existing.is_current = False
 
                 new_fare = BusFare(
                     service_id=service.id,

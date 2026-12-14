@@ -4,6 +4,7 @@ Administrative endpoints: Fare Refresher management and manual triggers.
 
 from typing import Optional
 from fastapi import APIRouter, Depends, Query, BackgroundTasks
+from starlette.concurrency import run_in_threadpool
 from flight_aggregator.api.dependencies import require_admin_role
 from flight_aggregator.services.audit_service import AuditService
 from flight_aggregator.services.refresher_service import FareRefresherService
@@ -27,7 +28,8 @@ async def trigger_refresh(
     """
     Manually triggers an immediate fare refresh cycle across top routes (admin-only).
     """
-    AuditService.log_event(
+    await run_in_threadpool(
+        AuditService.log_event,
         action="FARE_REFRESH_TRIGGERED",
         module="SCHEDULER",
         event_category="ADMIN_ACTIVITY",

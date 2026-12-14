@@ -10,6 +10,7 @@ import threading
 import time
 from typing import List, Optional, Tuple
 import uuid
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -221,7 +222,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             logger.warning(f"Rate limit exceeded for {bucket_key} ({current_count}/{limit})")
             try:
                 from flight_aggregator.services.audit_service import AuditService
-                AuditService.log_event(
+                await run_in_threadpool(
+                    AuditService.log_event,
                     action="RATE_LIMIT_EXCEEDED",
                     module="RATE_LIMITER",
                     event_category="SECURITY",

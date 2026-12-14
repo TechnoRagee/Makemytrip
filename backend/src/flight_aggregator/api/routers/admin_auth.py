@@ -65,7 +65,7 @@ def _set_admin_cookie(response: Response, token: str) -> None:
 async def admin_login(payload: AdminLoginRequest, request: Request, response: Response):
     """Authenticates admin User ID and password and sets an HttpOnly session cookie."""
     # No session exists yet, so there is no CSRF token to check; Origin/Sec-Fetch-Site still apply
-    _validate_same_origin_csrf(request, require_token=False)
+    await run_in_threadpool(_validate_same_origin_csrf, request, require_token=False)
     client_ip = resolve_client_ip(request)
     auth_result = await run_in_threadpool(
         AuthService.authenticate_admin,
@@ -84,7 +84,7 @@ async def admin_login(payload: AdminLoginRequest, request: Request, response: Re
 @router.post("/logout")
 async def admin_logout(request: Request, response: Response):
     """Logs out the admin user, revokes active tokens server-side, and clears cookie."""
-    _validate_same_origin_csrf(request)
+    await run_in_threadpool(_validate_same_origin_csrf, request)
     admin_user = await run_in_threadpool(try_get_admin_user_from_request, request)
     if admin_user:
         await run_in_threadpool(

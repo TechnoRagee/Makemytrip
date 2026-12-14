@@ -266,7 +266,8 @@ async def upload_and_import_file(
         raw_name = os.path.basename(file.filename or "uploaded_data.xlsx")
         ext = os.path.splitext(raw_name.lower())[1]
         if ext not in ALLOWED_UPLOAD_EXTENSIONS:
-            AuditService.log_event(
+            await run_in_threadpool(
+                AuditService.log_event,
                 action="UNSUPPORTED_UPLOAD_FORMAT",
                 module="ADMIN_UPLOAD",
                 event_category="SECURITY",
@@ -286,7 +287,8 @@ async def upload_and_import_file(
 
         content = await file.read(MAX_UPLOAD_BYTES + 1)
         if len(content) > MAX_UPLOAD_BYTES:
-            AuditService.log_event(
+            await run_in_threadpool(
+                AuditService.log_event,
                 action="OVERSIZED_UPLOAD",
                 module="ADMIN_UPLOAD",
                 event_category="SECURITY",
