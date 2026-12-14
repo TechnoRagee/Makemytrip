@@ -315,13 +315,20 @@ def test_fe05_aircraft_object_rendered_as_text():
     assert all("[object Object]" not in a for a, _ in out)
 
 
-@pytest.mark.parametrize("origin,dest,first", [("BOM", "GOI", "QP-1358"), ("DEL", "GOI", "6E-357"), ("BLR", "GOI", "6E-357")])
-def test_fe05_bom_goi_branch_reachable(origin, dest, first):
+@pytest.mark.parametrize("route", ["?origin=Mumbai&dest=Goa&date=2026-12-20", "?origin=Delhi&dest=Goa&date=2026-12-20"])
+def test_fe05_route_without_flights_shows_empty_state_not_generated_schedule(route):
+    # The BOM->GOI "unreachable branch" lived in generateDynamicRouteFlights, which invented
+    # schedules for routes with no data. It is gone: an empty result now shows "No Flights Found".
     js = f"""
-      const f = generateDynamicRouteFlights({{ code: {json.dumps(origin)}, terminal: 'T1' }}, {{ code: {json.dumps(dest)}, terminal: 'T1' }}, '2026-12-20');
-      console.log(JSON.stringify({{ first: f[0].flightNo }}));
+      window.location.search = {json.dumps(route)};
+      for (const id of ['fs-cards-feed','fs-loading-view','fs-empty-view','fs-error-view']) mk(id);
+      globalThis.fetch = async () => ({{ ok: true, json: async () => ({{ flights: [] }}) }});
+      await initFlightSearchPage();
+      console.log(JSON.stringify({{ view: fsState.activeView, n: fsState.allFlights.length,
+        empty: _els['fs-empty-view'].style.display, gen: typeof generateDynamicRouteFlights }}));
     """
-    assert _node(_with("frontend/js/flight_search.js", js, FS_PRE))["first"] == first
+    out = _node(_with("frontend/js/flight_search.js", js, FS_PRE))
+    assert out == {"view": "empty", "n": 0, "empty": "block", "gen": "undefined"}
 
 
 def test_fe05_page_init_fills_summary_bar_and_hubs():
@@ -336,7 +343,7 @@ def test_fe05_page_init_fills_summary_bar_and_hubs():
     out = _node(_with("frontend/js/flight_search.js", js, FS_PRE))
     assert out["o"] == "Mumbai (BOM)" and out["d"] == "Goa (GOI)"
     assert "20" in out["date"] and "Dec" in out["date"]
-    assert out["hubs"] == ["BOM", "GOI"] and out["view"] == "results"
+    assert out["hubs"] == ["BOM", "GOI"] and out["view"] == "empty"  # API returned no flights
 
 
 def test_fe05_api_failure_shows_error_state_not_generated_flights():
@@ -584,7 +591,12 @@ async def test_fe06_railway_default_date_is_ist_today(client, path, date_input):
 # Cache busting: pages load the updated scripts
 # --------------------------------------------------------------------------- #
 def test_phase4_script_versions_bumped():
+    # every page loads the same (current) version of each changed script
+    seen = {}
     for page in ("buses.html", "city-buses.html", "flight-search.html", "flights.html", "trains.html", "hotels.html"):
         html = _read(f"frontend/{page}")
         for m in re.finditer(r'js/(app|flight_search|hotels)\.js\?v=([^"\']+)', html):
-            assert m.group(2) == "20261211_p4", (page, m.group(0))
+            seen.setdefault(m.group(1), set()).add(m.group(2))
+    assert all(len(v) == 1 for v in seen.values()), seen
+    assert seen["hotels"] == {"20261211_p4"}
+    assert seen["app"] == {"20261214_fares"} and seen["flight_search"] == {"20261214_fares"}

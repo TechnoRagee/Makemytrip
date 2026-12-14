@@ -582,28 +582,8 @@
           faresHtml += '</div>';
           cell.innerHTML = faresHtml;
         } else {
-          const ttype = (row.getAttribute('data-type') || '').toLowerCase();
-          let fallbackHtml = '<div class="fares-pill-row">';
-          if (ttype.includes('vande')) {
-            fallbackHtml += `
-              <div class="fare-chip status-avail"><span class="chip-class">CC</span><span class="chip-price">₹1,803</span><span class="chip-avail">AVL</span></div>
-              <div class="fare-chip status-avail"><span class="chip-class">EC</span><span class="chip-price">₹3,525</span><span class="chip-avail">AVL</span></div>
-            `;
-          } else if (ttype.includes('rajdhani')) {
-            fallbackHtml += `
-              <div class="fare-chip status-avail"><span class="chip-class">3A</span><span class="chip-price">₹2,959</span><span class="chip-avail">AVL</span></div>
-              <div class="fare-chip status-avail"><span class="chip-class">2A</span><span class="chip-price">₹4,445</span><span class="chip-avail">AVL</span></div>
-              <div class="fare-chip status-avail"><span class="chip-class">1A</span><span class="chip-price">₹7,315</span><span class="chip-avail">AVL</span></div>
-            `;
-          } else {
-            fallbackHtml += `
-              <div class="fare-chip status-avail"><span class="chip-class">SL</span><span class="chip-price">₹485</span><span class="chip-avail">AVL</span></div>
-              <div class="fare-chip status-avail"><span class="chip-class">3A</span><span class="chip-price">₹1,250</span><span class="chip-avail">AVL</span></div>
-              <div class="fare-chip status-avail"><span class="chip-class">2A</span><span class="chip-price">₹1,780</span><span class="chip-avail">AVL</span></div>
-            `;
-          }
-          fallbackHtml += '</div>';
-          cell.innerHTML = fallbackHtml;
+          // No live fare for this train: say so instead of showing hardcoded sample fares.
+          cell.innerHTML = '<span class="badge-api-loading" style="color: #64748b;">Fare unavailable</span>';
         }
       });
     } catch (err) {

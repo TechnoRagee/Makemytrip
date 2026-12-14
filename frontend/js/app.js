@@ -608,13 +608,26 @@ function _istHHMM(value, fallback = "--:--") {
   return `${String(ist.getUTCHours()).padStart(2, "0")}:${String(ist.getUTCMinutes()).padStart(2, "0")}`;
 }
 
+// Fares are shown only when the API supplied them. When it did not, the UI says
+// "Fare unavailable" instead of estimating, defaulting or synthesising a price.
+function _hasFare(v) { return typeof v === "number" && Number.isFinite(v) && v > 0; }
+function _minFare(fares) {
+  const vals = (Array.isArray(fares) ? fares : []).map(f => Number(f && f.total_fare)).filter(_hasFare);
+  return vals.length ? Math.min(...vals) : null;
+}
+function _fareText(v) { return _hasFare(v) ? `₹${Math.round(v).toLocaleString()}` : "Fare unavailable"; }
+function _durText(mins) {
+  const m = Number(mins);
+  return Number.isFinite(m) && m > 0 ? `${Math.floor(m / 60)}h ${m % 60}m` : "—";
+}
+
 // Map the page's sort dropdown (price | duration | departure) to each API's vocabulary.
 const _SORT_FOR_FLIGHT_API = { price: "price_asc", duration: "duration_asc", departure: "departure_asc" };
 
 function _sortOptionsLocally(items, sort) {
   const key = sort === "duration" ? (o => Number(o.duration_minutes) || 0)
     : sort === "departure" ? (o => String(o.departure_time || ""))
-    : (o => Number(o.starting_price) || 0);
+    : (o => (_hasFare(o.starting_price) ? o.starting_price : Infinity)); // unpriced results last
   return items.slice().sort((a, b) => { const x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : 0; });
 }
 
@@ -700,12 +713,11 @@ function handleAllResponse(data) {
   searchResults = data.ranked_options || [];
   const s = data.summary || {};
 
-  document.getElementById("hl-cheapest-price").textContent = s.cheapest_price ? `₹${s.cheapest_price.toLocaleString()}` : "₹540";
-  document.getElementById("hl-cheapest-desc").textContent = s.cheapest_mode ? `Via ${s.cheapest_mode}` : "Via Train";
+  document.getElementById("hl-cheapest-price").textContent = _fareText(Number(s.cheapest_price));
+  document.getElementById("hl-cheapest-desc").textContent = s.cheapest_mode ? `Via ${s.cheapest_mode}` : "No live fares";
 
-  const mins = s.fastest_duration_minutes || 135;
-  document.getElementById("hl-fastest-time").textContent = `${Math.floor(mins/60)}h ${mins%60}m`;
-  document.getElementById("hl-fastest-desc").textContent = s.fastest_mode ? `Via ${s.fastest_mode}` : "Via Flight";
+  document.getElementById("hl-fastest-time").textContent = _durText(s.fastest_duration_minutes);
+  document.getElementById("hl-fastest-desc").textContent = s.fastest_mode ? `Via ${s.fastest_mode}` : "—";
 
   document.getElementById("hl-total-count").textContent = s.total_options_found || searchResults.length;
   const bd = s.breakdown_by_mode || {};
@@ -732,9 +744,11 @@ function handleFlightOnly(data) {
     departure_time: f.departure_time,
     arrival_time: f.arrival_time,
     duration_minutes: f.duration_minutes,
-    duration_formatted: `${Math.floor(f.duration_minutes/60)}h ${f.duration_minutes%60}m`,
-    starting_price: f.fares && f.fares.length ? Math.min(...f.fares.map(x => x.total_fare)) : 4500,
-    availability_summary: "Seats Left"
+    duration_formatted: _durText(f.duration_minutes),
+    starting_price: _minFare(f.fares),
+    availability_summary: (f.fares && f.fares[0] && Number.isFinite(Number(f.fares[0].seats_available)))
+      ? `${f.fares[0].seats_available} seats left`
+      : (_minFare(f.fares) ? "Live fare" : "Fare unavailable")
   }));
   searchResults = _sortOptionsLocally(searchResults, window._activeSort || "price");
   updateHighlightsBar(searchResults);
@@ -755,12 +769,12 @@ function handleTrainOnly(data) {
     departure_time: t.departure_time,
     arrival_time: t.arrival_time,
     duration_minutes: t.duration_minutes,
-    duration_formatted: `${Math.floor(t.duration_minutes/60)}h ${t.duration_minutes%60}m`,
-    starting_price: t.fares && t.fares.length ? Math.min(...t.fares.map(x => x.total_fare)) : (selectedTrainQuota === "TATKAL" ? 715 : 540),
-    availability_summary: t.fares && t.fares[0] ? t.fares[0].availability_status : (selectedTrainQuota === "TATKAL" ? "TATKAL AVAILABLE-18" : selectedTrainQuota === "LADIES" ? "LADIES AVAILABLE-14" : "AVAILABLE"),
+    duration_formatted: _durText(t.duration_minutes),
+    starting_price: _minFare(t.fares),
+    availability_summary: (t.fares && t.fares[0] && t.fares[0].availability_status) || "Fare unavailable",
     fares: t.fares || [],
-    distance_km: t.distance_km || 1380,
-    stops_count: t.stops_count || 5,
+    distance_km: t.distance_km ?? null,
+    stops_count: t.stops_count ?? null,
     quota: selectedTrainQuota
   }));
   searchResults = _sortOptionsLocally(searchResults, window._activeSort || "price");
@@ -779,8 +793,8 @@ function handleBusOnly(data) {
     departure_time: b.departure_time,
     arrival_time: b.arrival_time,
     duration_minutes: b.duration_minutes,
-    duration_formatted: `${Math.floor(b.duration_minutes/60)}h ${b.duration_minutes%60}m`,
-    starting_price: b.fares && b.fares.length ? Math.min(...b.fares.map(x => x.total_fare)) : 950,
+    duration_formatted: _durText(b.duration_minutes),
+    starting_price: _minFare(b.fares),
     bus_type: b.bus_type || "",
     availability_summary: String(b.bus_type || "").replace(/_/g, " ")
   }));
@@ -791,16 +805,16 @@ function handleBusOnly(data) {
 
 function updateHighlightsBar(options) {
   if (!options || options.length === 0) return;
-  const minPrice = Math.min(...options.map(o => o.starting_price));
-  const minDur = Math.min(...options.map(o => o.duration_minutes));
-  const cheapest = options.find(o => o.starting_price === minPrice);
-  const fastest = options.find(o => o.duration_minutes === minDur);
+  const priced = options.filter(o => _hasFare(o.starting_price));
+  const timed = options.filter(o => Number(o.duration_minutes) > 0);
+  const cheapest = priced.length ? priced.reduce((a, b) => (b.starting_price < a.starting_price ? b : a)) : null;
+  const fastest = timed.length ? timed.reduce((a, b) => (b.duration_minutes < a.duration_minutes ? b : a)) : null;
 
-  document.getElementById("hl-cheapest-price").textContent = `₹${minPrice.toLocaleString()}`;
-  document.getElementById("hl-cheapest-desc").textContent = `Via ${cheapest.mode}`;
+  document.getElementById("hl-cheapest-price").textContent = cheapest ? _fareText(cheapest.starting_price) : "Fare unavailable";
+  document.getElementById("hl-cheapest-desc").textContent = cheapest ? `Via ${cheapest.mode}` : "No live fares";
 
-  document.getElementById("hl-fastest-time").textContent = `${Math.floor(minDur/60)}h ${minDur%60}m`;
-  document.getElementById("hl-fastest-desc").textContent = `Via ${fastest.mode}`;
+  document.getElementById("hl-fastest-time").textContent = fastest ? _durText(fastest.duration_minutes) : "—";
+  document.getElementById("hl-fastest-desc").textContent = fastest ? `Via ${fastest.mode}` : "—";
 
   document.getElementById("hl-total-count").textContent = options.length;
   document.getElementById("hl-total-breakdown").textContent = "Across verified carriers";
@@ -943,17 +957,13 @@ const RAIL_CLASS_META = {
 };
 
 function getTrainClassFares(item) {
-  const pName = (item.provider_name || "").toLowerCase();
   const currentQuota = item.quota || selectedTrainQuota || "GN";
   const isTatkal = currentQuota === "TATKAL";
   const isLadies = currentQuota === "LADIES";
-  const basePrice = Math.max(350, Math.round(item.starting_price || 650));
-  const isVandeOrShatabdi = pName.includes("vande bharat") || pName.includes("shatabdi") || pName.includes("tejas");
-
-  // If backend provided rich fares list:
+  // Class-wise fares exactly as the API returned them:
   if (item.fares && Array.isArray(item.fares) && item.fares.length > 0) {
     return item.fares.map(f => {
-      const cls = (f.travel_class || "3A").toUpperCase();
+      const cls = String(f.travel_class || "N/A").toUpperCase();
       const meta = RAIL_CLASS_META[cls] || {
         name: `${cls} Class`,
         badgeClass: "badge-ac",
@@ -967,17 +977,14 @@ function getTrainClassFares(item) {
         ]
       };
 
-      let price = Math.round(f.total_fare || (f.base_fare ? f.base_fare * 1.05 : basePrice));
-      let availStatus = f.availability_status || "AVAILABLE";
-
-      // If client-side quota is active but backend fare wasn't already marked with quota
-      if (isTatkal && !availStatus.toUpperCase().includes("TATKAL") && !availStatus.toUpperCase().includes("TQ")) {
-        const surcharge = (cls.includes("3A") || cls.includes("CC")) ? 350 : (cls.includes("2A") || cls.includes("EC")) ? 450 : cls.includes("SL") ? 175 : 50;
-        price += surcharge;
-        availStatus = availStatus.includes("-") ? `TATKAL AVAILABLE-${availStatus.split("-")[1]}` : `TATKAL AVAILABLE 18`;
-      } else if (isLadies && !availStatus.toUpperCase().includes("LADIES") && !availStatus.toUpperCase().includes("LD")) {
-        availStatus = availStatus.includes("-") ? `LADIES AVAILABLE-${availStatus.split("-")[1]}` : `LADIES AVAILABLE 12`;
-      }
+      // Only the fare the API returned for this class and quota; no surcharges or
+      // availability are guessed client-side.
+      const norm = q => { const u = String(q || "").toUpperCase(); return (u === "GENERAL" || u === "") ? "GN" : u; };
+      const quotaMatches = !f.quota || norm(f.quota) === norm(currentQuota);
+      const total = Number(f.total_fare);
+      let price = quotaMatches && _hasFare(total) ? Math.round(total) : null;
+      let availStatus = !quotaMatches ? `Fare unavailable for ${currentQuota} quota`
+        : (f.availability_status || (price ? "Availability not published" : "Fare unavailable"));
 
       return {
         code: cls,
@@ -993,144 +1000,8 @@ function getTrainClassFares(item) {
     });
   }
 
-  // Synthesize realistic options if not in backend payload
-  const tatkalSL = isTatkal ? 175 : 0;
-  const tatkal3A = isTatkal ? 350 : 0;
-  const tatkal2A = isTatkal ? 450 : 0;
-  const tatkal1A = isTatkal ? 500 : 0;
-  const tatkalCC = isTatkal ? 350 : 0;
-  const tatkalEC = isTatkal ? 450 : 0;
-
-  const fmtAvail = (cnt) => {
-    if (isTatkal) return `TATKAL AVAILABLE ${Math.max(4, Math.floor(cnt / 2))}`;
-    if (isLadies) return `LADIES AVAILABLE ${Math.max(6, Math.floor(cnt / 3))}`;
-    return `AVAILABLE ${cnt}`;
-  };
-
-  if (isVandeOrShatabdi) {
-    return [
-      {
-        code: "CC",
-        name: "AC Chair Car (CC)",
-        badgeClass: "badge-chair",
-        desc: isTatkal ? "⚡ Tatkal • Ergonomic 3x2 Reclining Seats" : isLadies ? "🌸 Ladies Reserved • Reclining Seats" : "Ergonomic 3x2 Reclining Seats",
-        featured: false,
-        price: basePrice + tatkalCC,
-        availStatus: fmtAvail(54),
-        features: RAIL_CLASS_META["CC"].features,
-        quota: currentQuota
-      },
-      {
-        code: "EC",
-        name: "Exec Chair Car (EC)",
-        badgeClass: "badge-exec",
-        desc: isTatkal ? "⚡ Tatkal • Luxury 2x2 Rotating Seats" : isLadies ? "🌸 Ladies Reserved • Luxury 2x2 Seats" : "Luxury 2x2 Rotating Seats",
-        featured: true,
-        price: Math.round(basePrice * 1.65) + tatkalEC,
-        availStatus: fmtAvail(18),
-        features: RAIL_CLASS_META["EC"].features,
-        quota: currentQuota
-      },
-      {
-        code: "1A",
-        name: "First Class / Vande Sleeper (1A)",
-        badgeClass: "badge-first",
-        desc: isTatkal ? "⚡ Tatkal • Ultra-Premium Lockable Coupe" : isLadies ? "🌸 Ladies Reserved • Lockable Coupe" : "Ultra-Premium Lockable Coupe",
-        featured: false,
-        price: Math.round(basePrice * 2.25) + tatkal1A,
-        availStatus: fmtAvail(6),
-        features: RAIL_CLASS_META["1A"].features,
-        quota: currentQuota
-      }
-    ];
-  }
-
-  const isRajdhani = pName.includes("rajdhani") || pName.includes("duronto");
-  if (isRajdhani) {
-    return [
-      {
-        code: "3A",
-        name: "AC 3-Tier (3A)",
-        badgeClass: "badge-ac",
-        desc: isTatkal ? "⚡ Tatkal • Air-Conditioned 3-Tier Berths" : isLadies ? "🌸 Ladies Reserved • AC 3-Tier Berths" : "Air-Conditioned 3-Tier Berths",
-        featured: true,
-        price: basePrice + tatkal3A,
-        availStatus: fmtAvail(42),
-        features: RAIL_CLASS_META["3A"].features,
-        quota: currentQuota
-      },
-      {
-        code: "2A",
-        name: "AC 2-Tier (2A)",
-        badgeClass: "badge-exec",
-        desc: isTatkal ? "⚡ Tatkal • Spacious 2-Tier Berths" : isLadies ? "🌸 Ladies Reserved • Spacious 2-Tier" : "Spacious 2-Tier with Curtains",
-        featured: false,
-        price: Math.round(basePrice * 1.48) + tatkal2A,
-        availStatus: fmtAvail(14),
-        features: RAIL_CLASS_META["2A"].features,
-        quota: currentQuota
-      },
-      {
-        code: "1A",
-        name: "AC First Class (1A)",
-        badgeClass: "badge-first",
-        desc: isTatkal ? "⚡ Tatkal • Exclusive Lockable Coupe" : isLadies ? "🌸 Ladies Reserved • Exclusive Coupe" : "Exclusive Lockable Coupe",
-        featured: false,
-        price: Math.round(basePrice * 2.40) + tatkal1A,
-        availStatus: fmtAvail(6),
-        features: RAIL_CLASS_META["1A"].features,
-        quota: currentQuota
-      }
-    ];
-  }
-
-  // General Express / Superfast (SL, 3A, 2A, 1A)
-  return [
-    {
-      code: "SL",
-      name: "Sleeper (SL)",
-      badgeClass: "badge-chair",
-      desc: isTatkal ? "⚡ Tatkal • Budget Reserved Sleeper" : isLadies ? "🌸 Ladies Reserved • Budget Sleeper" : "Budget Reserved Sleeper",
-      featured: false,
-      price: basePrice + tatkalSL,
-      availStatus: fmtAvail(88),
-      features: RAIL_CLASS_META["SL"].features,
-      quota: currentQuota
-    },
-    {
-      code: "3A",
-      name: "AC 3-Tier (3A)",
-      badgeClass: "badge-ac",
-      desc: isTatkal ? "⚡ Tatkal • AC 3-Tier Comfort" : isLadies ? "🌸 Ladies Reserved • AC 3-Tier Comfort" : "Air-Conditioned 3-Tier Comfort",
-      featured: true,
-      price: Math.round(basePrice + 850) + tatkal3A,
-      availStatus: fmtAvail(45),
-      features: RAIL_CLASS_META["3A"].features,
-      quota: currentQuota
-    },
-    {
-      code: "2A",
-      name: "AC 2-Tier (2A)",
-      badgeClass: "badge-exec",
-      desc: isTatkal ? "⚡ Tatkal • Spacious 2-Tier Berths" : isLadies ? "🌸 Ladies Reserved • Spacious 2-Tier" : "Spacious 2-Tier Berths",
-      featured: false,
-      price: Math.round(basePrice + 1550) + tatkal2A,
-      availStatus: fmtAvail(16),
-      features: RAIL_CLASS_META["2A"].features,
-      quota: currentQuota
-    },
-    {
-      code: "1A",
-      name: "AC First Class (1A)",
-      badgeClass: "badge-first",
-      desc: isTatkal ? "⚡ Tatkal • Exclusive Lockable Coupe" : isLadies ? "🌸 Ladies Reserved • Exclusive Coupe" : "Exclusive Lockable Coupe",
-      featured: false,
-      price: Math.round(basePrice + 2800) + tatkal1A,
-      availStatus: fmtAvail(4),
-      features: RAIL_CLASS_META["1A"].features,
-      quota: currentQuota
-    }
-  ];
+  // No class-wise fares from the API: show none rather than synthesising estimates.
+  return [];
 }
 
 function renderTrainFareDrawer(item, trainId) {
@@ -1153,6 +1024,7 @@ function renderTrainFareDrawer(item, trainId) {
       </div>
 
       <div class="train-fare-grid">
+        ${classFares.length === 0 ? `<div style="padding: 18px; color: #64748b; font-size: 13px;">Fare unavailable: class-wise fares have not been published for this train and date.</div>` : ""}
         ${classFares.map(cf => {
           let availClass = "avail-green";
           let availIcon = "✔";
@@ -1170,7 +1042,7 @@ function renderTrainFareDrawer(item, trainId) {
               ${cf.featured ? '<div class="train-featured-ribbon">⭐ MOST POPULAR</div>' : ''}
               <div class="train-fare-head">
                 <span class="train-tier-badge ${cf.badgeClass}">${cf.name.toUpperCase()}</span>
-                <div class="train-tier-price">₹${cf.price.toLocaleString()}</div>
+                <div class="train-tier-price">${_fareText(cf.price)}</div>
                 <div class="train-tier-sub">${cf.desc}</div>
                 <div>
                   <span class="train-avail-badge ${availClass}">
@@ -1188,7 +1060,7 @@ function renderTrainFareDrawer(item, trainId) {
                 `).join('')}
               </ul>
 
-              <button class="train-tier-select-btn ${cf.featured ? 'btn-featured' : ''}" 
+              <button class="train-tier-select-btn ${cf.featured ? 'btn-featured' : ''}" ${_hasFare(cf.price) ? "" : "disabled"}
                 onclick="openTrainBookingModalWithClass(${item._trainIdx !== undefined ? item._trainIdx : 0}, '${_escJsArg(cf.name)}', ${Number(cf.price) || 0}, '${_escJsArg(cf.availStatus)}', '${_escJsArg(currentQuota)}')">
                 <span>Book ${_escHtml(cf.name)}</span>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
@@ -1302,16 +1174,14 @@ function openTrainBookingModalWithClass(itemRef, className, price, availStatus, 
   const depStr = _istHHMM(item.departure_time);
   const arrStr = _istHHMM(item.arrival_time);
 
-  let tatkalSurcharge = 0;
-  if (isTatkal) {
-    const cUpper = className.toUpperCase();
-    tatkalSurcharge = (cUpper.includes("3A") || cUpper.includes("CC")) ? 350 : (cUpper.includes("2A") || cUpper.includes("EC")) ? 450 : cUpper.includes("SL") ? 175 : 50;
-  }
-  const baseFare = Math.max(100, Math.round((price - tatkalSurcharge) * 0.90));
-  const resFee = 40;
-  const sfCharge = 45;
-  const gst = Math.round(price - (baseFare + tatkalSurcharge + resFee + sfCharge));
-  const gstVal = gst > 0 ? gst : Math.round(price * 0.05);
+  // Breakdown comes from the API's own fare record for this class (base fare + taxes);
+  // nothing is estimated. Without a published fare the dialog says "Fare unavailable".
+  price = Number(price);
+  const classCode = (String(className).match(/\(([^)]+)\)\s*$/) || [])[1] || String(className);
+  const fareRec = (item.fares || []).find(f => String(f.travel_class || "").toUpperCase() === classCode.toUpperCase());
+  const recBase = fareRec ? Number(fareRec.base_fare) : NaN;
+  const recTax = fareRec ? Number(fareRec.taxes) : NaN;
+  const hasBreakdown = _hasFare(price) && _hasFare(recBase) && Number.isFinite(recTax);
 
   const mmtUrl = getMakeMyTripBookingUrl("TRAIN", item);
 
@@ -1358,27 +1228,21 @@ function openTrainBookingModalWithClass(itemRef, className, price, availStatus, 
     <!-- IRCTC Fare Breakdown -->
     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; font-size: 12.5px;">
       <div style="font-weight: 700; color: #0f172a; margin-bottom: 8px; font-size: 13px;">IRCTC Fare Breakdown</div>
+      ${hasBreakdown ? `
       <div style="display: flex; justify-content: space-between; color: #64748b; margin-bottom: 4px;">
         <span>Base Railway Fare</span>
-        <span>₹${baseFare.toLocaleString()}</span>
-      </div>
-      ${isTatkal ? `
-      <div style="display: flex; justify-content: space-between; color: #dc2626; margin-bottom: 4px; font-weight: 600;">
-        <span>⚡ Tatkal Premium Surcharge</span>
-        <span>₹${tatkalSurcharge.toLocaleString()}</span>
-      </div>
-      ` : ''}
-      <div style="display: flex; justify-content: space-between; color: #64748b; margin-bottom: 4px;">
-        <span>Reservation & Superfast Surcharge</span>
-        <span>₹${(resFee + sfCharge).toLocaleString()}</span>
+        <span>${_fareText(recBase)}</span>
       </div>
       <div style="display: flex; justify-content: space-between; color: #64748b; margin-bottom: 6px;">
-        <span>GST (5% Rail AC/Catering)</span>
-        <span>₹${gstVal.toLocaleString()}</span>
+        <span>Taxes & Charges</span>
+        <span>₹${Math.round(recTax).toLocaleString()}</span>
       </div>
+      ` : `
+      <div style="color: #64748b; margin-bottom: 6px;">${_hasFare(price) ? "Itemised breakdown not published for this class." : "No published fare for this class."}</div>
+      `}
       <div style="display: flex; justify-content: space-between; font-size: 15px; font-weight: 800; border-top: 1px dashed #cbd5e1; padding-top: 8px; color: #0f172a;">
         <span>Total Payable:</span>
-        <span style="color: #15803d; font-size: 19px;">₹${price.toLocaleString()}</span>
+        <span style="color: #15803d; font-size: 19px;">${_fareText(price)}</span>
       </div>
     </div>
 
@@ -1491,7 +1355,7 @@ function filterAndRender() {
     if (o.mode === "TRAIN" && !allowTrain) return false;
     if (o.mode === "BUS" && !allowBus) return false;
     if (o.mode === "BUS" && !_busTypeMatches(o.bus_type)) return false;
-    if (o.starting_price > maxPrice) return false;
+    if (_hasFare(o.starting_price) && o.starting_price > maxPrice) return false; // unpriced results stay visible
     return true;
   });
 
@@ -1504,14 +1368,15 @@ function filterAndRender() {
     return;
   }
 
-  const minPrice = Math.min(...filtered.map(o => o.starting_price));
+  const pricedVals = filtered.map(o => o.starting_price).filter(_hasFare);
+  const minPrice = pricedVals.length ? Math.min(...pricedVals) : null;
   const minDur = Math.min(...filtered.map(o => o.duration_minutes));
 
   window.currentTrainItems = filtered;
 
   filtered.forEach((item, idx) => {
     item._trainIdx = idx;
-    const isCheapest = item.starting_price === minPrice;
+    const isCheapest = _hasFare(item.starting_price) && item.starting_price === minPrice;
     const isFastest = item.duration_minutes === minDur;
 
     const dep = new Date(item.departure_time);
@@ -1573,7 +1438,7 @@ function filterAndRender() {
         </div>
 
         <div class="live-price-col">
-          <div class="live-price-tag">₹${(Number(item.starting_price) || 0).toLocaleString()}</div>
+          <div class="live-price-tag">${_escHtml(_fareText(item.starting_price))}</div>
           <div style="font-size: 10.5px; color: #64748b;">${_escHtml(item.availability_summary)}</div>
           <button class="live-select-btn" onclick="openBookingTicket('${_escJsArg(encodeURIComponent(JSON.stringify(item)))}')">
             SELECT
@@ -1649,10 +1514,13 @@ function closeResultsPanel() {
 function openBookingTicket(jsonStr) {
   const item = JSON.parse(decodeURIComponent(jsonStr));
   if (item.mode === "TRAIN") {
-    const fares = getTrainClassFares(item);
-    const chosen = fares.find(f => f.featured) || fares[0] || { name: "AC 3-Tier (3A)", price: item.starting_price, availStatus: "AVAILABLE" };
-    openTrainBookingModalWithClass(jsonStr, chosen.name, chosen.price, chosen.availStatus, item.quota || selectedTrainQuota);
-    return;
+    const priced = getTrainClassFares(item).filter(f => _hasFare(f.price));
+    const chosen = priced.find(f => f.featured) || priced[0];
+    if (chosen) {
+      openTrainBookingModalWithClass(jsonStr, chosen.name, chosen.price, chosen.availStatus, item.quota || selectedTrainQuota);
+      return;
+    }
+    // no published class fare: fall through to the generic dialog, which says "Fare unavailable"
   }
 
   const modal = document.getElementById("booking-modal");
@@ -1681,7 +1549,7 @@ function openBookingTicket(jsonStr) {
     </div>
     <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: bold; margin-bottom: 14px;">
       <span>Total Transit Fare:</span>
-      <span style="color: #15803d; font-size: 18px;">₹${(Number(item.starting_price) || 0).toLocaleString()}</span>
+      <span style="color: #15803d; font-size: 18px;">${_escHtml(_fareText(item.starting_price))}</span>
     </div>
 
     <!-- Booking Actions: MakeMyTrip Redirect + Internal Ticket -->
@@ -2657,7 +2525,7 @@ function openTransitMapModal(itemJson) {
   const arrStr = _istHHMM(item.arrival_time);
 
   if (times) times.textContent = `${depStr} ➔ ${arrStr}`;
-  if (price) price.textContent = `₹${(item.starting_price || 950).toLocaleString()}`;
+  if (price) price.textContent = _fareText(item.starting_price);
 
   modal.style.display = "flex";
   lockPageScroll();

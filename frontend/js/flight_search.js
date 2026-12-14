@@ -287,19 +287,24 @@ function parseDateToIso(dateStr) {
 
 // Helper: format ISO time "2026-10-22T08:40:00" -> "08:40"
 function formatTimeFromIso(isoStr) {
-  if (!isoStr) return "08:00";
+  if (!isoStr) return "--:--";
   if (isoStr.includes("T")) {
     return isoStr.split("T")[1].substring(0, 5);
   }
   if (isoStr.includes(":")) {
     return isoStr.substring(0, 5);
   }
-  return "08:00";
+  return "--:--";
 }
 
-// Helper: format duration in minutes -> "2h 15m"
+// Fares come only from the API; a flight without one shows "Fare unavailable".
+function _fsHasFare(v) { return typeof v === "number" && Number.isFinite(v) && v > 0; }
+function _fsFareText(v) { return _fsHasFare(v) ? `₹${Math.round(v).toLocaleString()}` : "Fare unavailable"; }
+
+// Helper: format duration in minutes -> "2h 15m" ("—" when unknown, never a default)
 function formatDuration(mins) {
-  const m = Number(mins) || 135;
+  const m = Number(mins);
+  if (!Number.isFinite(m) || m <= 0) return "—";
   const h = Math.floor(m / 60);
   const rem = m % 60;
   return `${h}h ${rem}m`;
@@ -307,7 +312,8 @@ function formatDuration(mins) {
 
 // Helper: classify departure time into 4 visual slots
 function getTimeSlot(depTimeStr) {
-  const hour = parseInt((depTimeStr || "08:00").split(":")[0], 10) || 0;
+  const hour = parseInt(String(depTimeStr || "").split(":")[0], 10);
+  if (!Number.isFinite(hour)) return "unknown";
   if (hour < 6) return "early";
   if (hour < 12) return "morning";
   if (hour < 18) return "afternoon";
@@ -442,12 +448,13 @@ async function initFlightSearchPage() {
       switchSimulationState("error");
       return;
     }
-    if (rawFlights.length > 0) {
-      fsState.allFlights = transformApiFlights(rawFlights, fromHub, toHub);
-    } else {
-      // Route has 0 scheduled database flights, generate realistic dynamic schedule
-      fsState.allFlights = generateDynamicRouteFlights(fromHub, toHub, isoDate);
+    if (rawFlights.length === 0) {
+      // No flights on record for this route/date: say so; never invent a schedule.
+      fsState.allFlights = [];
+      switchSimulationState("empty");
+      return;
     }
+    fsState.allFlights = transformApiFlights(rawFlights, fromHub, toHub);
   } catch (err) {
     console.error("Flight fetch error:", err);
     fsState.allFlights = [];
@@ -506,32 +513,32 @@ function transformApiFlights(apiFlights, fromHub, toHub) {
   let minMins = Infinity;
 
   apiFlights.forEach(f => {
-    const fare = f.fares?.[0]?.total_fare || f.fares?.[0]?.base_fare || 4500;
-    if (fare < minFare) minFare = fare;
-    const dur = f.duration_minutes || 135;
-    if (dur < minMins) minMins = dur;
+    const fare = Number(f.fares?.[0]?.total_fare);
+    if (_fsHasFare(fare) && fare < minFare) minFare = fare;
+    const dur = Number(f.duration_minutes);
+    if (dur > 0 && dur < minMins) minMins = dur;
   });
 
   return apiFlights.map((f, idx) => {
     const airlineMeta = getAirlineMeta(f.airline?.name, f.airline?.iata_code);
     const depTime = formatTimeFromIso(f.departure_time);
     const arrTime = formatTimeFromIso(f.arrival_time);
-    const durMins = f.duration_minutes || 135;
+    const durMins = Number(f.duration_minutes) > 0 ? Number(f.duration_minutes) : null;
     const fareObj = f.fares?.[0] || {};
-    const price = Math.round(fareObj.total_fare || fareObj.base_fare || 4500);
+    const price = _fsHasFare(Number(fareObj.total_fare)) ? Math.round(Number(fareObj.total_fare)) : null;
     const stopsCode = f.stops === 0 ? "nonstop" : (f.stops === 1 ? "onestop" : "twostop");
     const stopoverStr = f.stopover_airports && f.stopover_airports.length > 0 ? f.stopover_airports.join(", ") : "";
-    const routeLabel = f.stops === 0 ? "Non-stop" : (f.stops === 1 ? `1 Stop via ${stopoverStr || "HYD"}` : `${f.stops} Stops`);
+    const routeLabel = f.stops === 0 ? "Non-stop" : (f.stops === 1 ? (stopoverStr ? `1 Stop via ${stopoverStr}` : "1 Stop") : `${f.stops} Stops`);
 
     // Dynamic ribbon logic
     let ribbonType = "standard";
     let ribbonText = "";
     let ribbonRight = `${f.flight_number} · ${routeLabel}`;
 
-    if (price <= minFare) {
+    if (price !== null && price <= minFare) {
       ribbonType = "lowest";
       ribbonText = "🌿 LOWEST FARE · BEST VALUE GUARANTEE";
-    } else if (durMins <= minMins && f.stops === 0) {
+    } else if (durMins !== null && durMins <= minMins && f.stops === 0) {
       ribbonType = "fastest";
       ribbonText = "⚡ FASTEST FLIGHT · 98% ON-TIME RELIABILITY";
     } else if (airlineMeta.name.includes("Air India") || airlineMeta.name.includes("Vistara")) {
@@ -585,160 +592,12 @@ function transformApiFlights(apiFlights, fromHub, toHub) {
   });
 }
 
-// Generate realistic dynamic flights matching MakeMyTrip live schedules
-function generateDynamicRouteFlights(fromHub, toHub, isoDate) {
-  let templates = [];
-
-  // BOM -> GOI has its own schedule below; every other origin into Goa uses the DEL -> GOI one.
-  if (toHub.code === "GOI" && fromHub.code !== "BOM") {
-    // Exact MakeMyTrip DEL -> GOI live flight schedule & prices
-    templates = [
-      { code: "6E", flightNo: "6E-357", name: "IndiGo", dep: "19:30", dur: 150, stops: "nonstop", price: 9261, aircraft: "Airbus A321neo · Neo Engine" },
-      { code: "6E", flightNo: "6E-5096", name: "IndiGo", dep: "15:05", dur: 380, stops: "onestop", stopover: "NMI", price: 9596, aircraft: "Airbus A320neo" },
-      { code: "6E", flightNo: "6E-2150", name: "IndiGo", dep: "16:55", dur: 155, stops: "nonstop", price: 9681, aircraft: "Airbus A321neo" },
-      { code: "IX", flightNo: "IX-1817", name: "Air India Express", dep: "19:30", dur: 160, stops: "nonstop", price: 9684, aircraft: "Boeing 737 MAX 8" },
-      { code: "IX", flightNo: "IX-1108", name: "Air India Express", dep: "05:00", dur: 145, stops: "nonstop", price: 9800, aircraft: "Boeing 737-800" },
-      { code: "6E", flightNo: "6E-6443", name: "IndiGo", dep: "09:00", dur: 570, stops: "onestop", stopover: "NAG", price: 9803, aircraft: "Airbus A320neo" },
-      { code: "SG", flightNo: "SG-8169", name: "SpiceJet", dep: "11:20", dur: 165, stops: "nonstop", price: 9950, aircraft: "Boeing 737-800" },
-      { code: "QP", flightNo: "QP-1314", name: "Akasa Air", dep: "13:45", dur: 150, stops: "nonstop", price: 10190, aircraft: "Boeing 737 MAX" },
-      { code: "AI", flightNo: "AI-849", name: "Air India", dep: "09:20", dur: 160, stops: "nonstop", price: 10450, aircraft: "Airbus A320neo" }
-    ];
-  } else if ((fromHub.code === "DEL" && toHub.code === "BOM") || toHub.code === "BOM") {
-    // Exact MakeMyTrip DEL -> BOM live flight schedule & prices
-    templates = [
-      { code: "QP", flightNo: "QP-1102", name: "Akasa Air", dep: "07:15", dur: 140, stops: "nonstop", price: 4690, aircraft: "Boeing 737 MAX" },
-      { code: "IX", flightNo: "IX-172", name: "Air India Express", dep: "20:30", dur: 135, stops: "nonstop", price: 4750, aircraft: "Boeing 737-800" },
-      { code: "6E", flightNo: "6E-204", name: "IndiGo", dep: "06:00", dur: 135, stops: "nonstop", price: 4850, aircraft: "Airbus A321neo" },
-      { code: "SG", flightNo: "SG-8169", name: "SpiceJet", dep: "14:15", dur: 135, stops: "nonstop", price: 4920, aircraft: "Boeing 737-800" },
-      { code: "6E", flightNo: "6E-5318", name: "IndiGo", dep: "18:00", dur: 135, stops: "nonstop", price: 5200, aircraft: "Airbus A320neo" },
-      { code: "AI", flightNo: "AI-805", name: "Air India", dep: "09:45", dur: 135, stops: "nonstop", price: 5420, aircraft: "Boeing 787-8 Dreamliner" }
-    ];
-  } else if (toHub.code === "BLR") {
-    // Exact MakeMyTrip DEL -> BLR live flight schedule & prices
-    templates = [
-      { code: "QP", flightNo: "QP-1422", name: "Akasa Air", dep: "12:20", dur: 165, stops: "nonstop", price: 5290, aircraft: "Boeing 737 MAX 8" },
-      { code: "IX", flightNo: "IX-1345", name: "Air India Express", dep: "19:50", dur: 165, stops: "nonstop", price: 5380, aircraft: "Boeing 737 MAX 8" },
-      { code: "6E", flightNo: "6E-5031", name: "IndiGo", dep: "06:30", dur: 165, stops: "nonstop", price: 5480, aircraft: "Airbus A321neo" },
-      { code: "AI", flightNo: "AI-506", name: "Air India", dep: "09:45", dur: 165, stops: "nonstop", price: 6150, aircraft: "Airbus A320neo" }
-    ];
-  } else if (fromHub.code === "BOM" && toHub.code === "GOI") {
-    // Exact MakeMyTrip BOM -> GOI live flight schedule & prices
-    templates = [
-      { code: "QP", flightNo: "QP-1358", name: "Akasa Air", dep: "08:20", dur: 75, stops: "nonstop", price: 3190, aircraft: "Boeing 737 MAX 8" },
-      { code: "6E", flightNo: "6E-5104", name: "IndiGo", dep: "12:10", dur: 75, stops: "nonstop", price: 3340, aircraft: "Airbus A320neo" },
-      { code: "IX", flightNo: "IX-732", name: "Air India Express", dep: "16:45", dur: 75, stops: "nonstop", price: 3480, aircraft: "Boeing 737-800" },
-      { code: "AI", flightNo: "AI-661", name: "Air India", dep: "19:15", dur: 75, stops: "nonstop", price: 4120, aircraft: "Airbus A320neo" }
-    ];
-  } else if (toHub.code === "CCU") {
-    // Exact MakeMyTrip DEL -> CCU live flight schedule & prices
-    templates = [
-      { code: "6E", flightNo: "6E-205", name: "IndiGo", dep: "06:45", dur: 135, stops: "nonstop", price: 4850, aircraft: "Airbus A321neo" },
-      { code: "SG", flightNo: "SG-8263", name: "SpiceJet", dep: "10:30", dur: 135, stops: "nonstop", price: 4920, aircraft: "Boeing 737-800" },
-      { code: "IX", flightNo: "IX-918", name: "Air India Express", dep: "14:15", dur: 135, stops: "nonstop", price: 5100, aircraft: "Boeing 737 MAX 8" },
-      { code: "AI", flightNo: "AI-701", name: "Air India", dep: "18:00", dur: 135, stops: "nonstop", price: 5750, aircraft: "Airbus A320neo" }
-    ];
-  } else if (toHub.code === "HYD") {
-    // Exact MakeMyTrip DEL -> HYD live flight schedule & prices
-    templates = [
-      { code: "6E", flightNo: "6E-512", name: "IndiGo", dep: "07:00", dur: 135, stops: "nonstop", price: 4950, aircraft: "Airbus A321neo" },
-      { code: "QP", flightNo: "QP-1402", name: "Akasa Air", dep: "11:45", dur: 135, stops: "nonstop", price: 5050, aircraft: "Boeing 737 MAX 8" },
-      { code: "IX", flightNo: "IX-852", name: "Air India Express", dep: "16:20", dur: 135, stops: "nonstop", price: 5200, aircraft: "Boeing 737-800" },
-      { code: "AI", flightNo: "AI-544", name: "Air India", dep: "19:50", dur: 135, stops: "nonstop", price: 5850, aircraft: "Airbus A320neo" }
-    ];
-  } else if (toHub.code === "MAA") {
-    // Exact MakeMyTrip DEL -> MAA live flight schedule & prices
-    templates = [
-      { code: "6E", flightNo: "6E-2005", name: "IndiGo", dep: "06:15", dur: 165, stops: "nonstop", price: 5480, aircraft: "Airbus A321neo" },
-      { code: "IX", flightNo: "IX-614", name: "Air India Express", dep: "13:10", dur: 165, stops: "nonstop", price: 5600, aircraft: "Boeing 737 MAX 8" },
-      { code: "QP", flightNo: "QP-1512", name: "Akasa Air", dep: "17:30", dur: 165, stops: "nonstop", price: 5750, aircraft: "Boeing 737 MAX 8" },
-      { code: "AI", flightNo: "AI-540", name: "Air India", dep: "20:20", dur: 165, stops: "nonstop", price: 6350, aircraft: "Airbus A320neo" }
-    ];
-  } else if (toHub.code === "JAI") {
-    // Exact MakeMyTrip DEL -> JAI live flight schedule & prices
-    templates = [
-      { code: "6E", flightNo: "6E-2051", name: "IndiGo", dep: "08:10", dur: 55, stops: "nonstop", price: 2350, aircraft: "ATR-72 / A320neo" },
-      { code: "SG", flightNo: "SG-2931", name: "SpiceJet", dep: "13:20", dur: 55, stops: "nonstop", price: 2490, aircraft: "De Havilland Q400" },
-      { code: "AI", flightNo: "AI-491", name: "Air India", dep: "17:45", dur: 55, stops: "nonstop", price: 3150, aircraft: "Airbus A320neo" }
-    ];
-  } else if (toHub.code === "VNS") {
-    // Exact MakeMyTrip DEL -> VNS live flight schedule & prices
-    templates = [
-      { code: "6E", flightNo: "6E-2214", name: "IndiGo", dep: "07:30", dur: 85, stops: "nonstop", price: 3850, aircraft: "Airbus A320neo" },
-      { code: "SG", flightNo: "SG-2986", name: "SpiceJet", dep: "12:15", dur: 85, stops: "nonstop", price: 3990, aircraft: "Boeing 737-800" },
-      { code: "AI", flightNo: "AI-406", name: "Air India", dep: "16:50", dur: 85, stops: "nonstop", price: 4650, aircraft: "Airbus A320neo" }
-    ];
-  } else {
-    // Dynamically calculate flight time & pricing based on actual airport coordinates
-    const c1 = AIRPORT_COORDINATES[fromHub.code]?.coords || [28.5562, 77.1000];
-    const c2 = AIRPORT_COORDINATES[toHub.code]?.coords || [19.0896, 72.8656];
-    const lat1 = c1[0] * Math.PI / 180, lon1 = c1[1] * Math.PI / 180;
-    const lat2 = c2[0] * Math.PI / 180, lon2 = c2[1] * Math.PI / 180;
-    const dlat = lat2 - lat1, dlon = lon2 - lon1;
-    const a = Math.sin(dlat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dlon / 2) ** 2;
-    const distKm = Math.round(6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-    const baseDur = Math.max(50, Math.round(35 + (distKm / 720) * 60));
-    const baseFare = Math.round(2350 + (distKm * 2.85));
-
-    templates = [
-      { code: "6E", flightNo: "6E-2101", name: "IndiGo", dep: "06:15", dur: baseDur, stops: "nonstop", price: baseFare, aircraft: "Airbus A321neo" },
-      { code: "QP", flightNo: "QP-1202", name: "Akasa Air", dep: "08:45", dur: baseDur + 5, stops: "nonstop", price: Math.round(baseFare * 0.96), aircraft: "Boeing 737 MAX" },
-      { code: "AI", flightNo: "AI-403", name: "Air India", dep: "11:20", dur: baseDur + 5, stops: "nonstop", price: Math.round(baseFare * 1.15), aircraft: "Airbus A320neo" },
-      { code: "IX", flightNo: "IX-604", name: "Air India Express", dep: "14:10", dur: Math.max(45, baseDur - 5), stops: "nonstop", price: Math.round(baseFare * 1.02), aircraft: "Boeing 737 MAX 8" },
-      { code: "SG", flightNo: "SG-8205", name: "SpiceJet", dep: "17:40", dur: baseDur + 95, stops: "onestop", stopover: "DEL", price: Math.round(baseFare * 1.08), aircraft: "Boeing 737-800" },
-      { code: "6E", flightNo: "6E-5306", name: "IndiGo", dep: "20:15", dur: baseDur, stops: "nonstop", price: Math.round(baseFare * 1.05), aircraft: "Airbus A320neo" }
-    ];
-  }
-
-  return templates.map((t, i) => {
-    const meta = getAirlineMeta(t.name, t.code);
-    const [h, m] = t.dep.split(":").map(Number);
-    const arrTotal = h * 60 + m + t.dur;
-    const arrH = Math.floor((arrTotal / 60) % 24);
-    const arrM = arrTotal % 60;
-    const arrTime = `${String(arrH).padStart(2, "0")}:${String(arrM).padStart(2, "0")}`;
-
-    return {
-      id: t.flightNo || `${t.code}-${100 + i * 42}`,
-      airline: meta.name,
-      badgeClass: meta.badgeClass,
-      logoText: meta.logoText,
-      logoUrl: meta.logoUrl,
-      flightNo: t.flightNo || `${t.code}-${100 + i * 42}`,
-      aircraft: t.aircraft,
-      ribbonType: i === 0 ? "lowest" : (t.name.includes("Air India") ? "fullservice" : "standard"),
-      ribbonText: i === 0 ? "🌿 LOWEST FARE · BEST VALUE" : (t.name.includes("Air India") ? "🍴 FULL SERVICE · COMPLIMENTARY MEAL" : ""),
-      depTime: t.dep,
-      depCode: fromHub.code,
-      depTerminal: fromHub.terminal,
-      arrTime: arrTime,
-      arrCode: toHub.code,
-      arrTerminal: toHub.terminal,
-      duration: formatDuration(t.dur),
-      durationMinutes: t.dur,
-      routeLabel: t.stops === "nonstop" ? "Non-stop" : `1 Stop via ${t.stopover || "Layover"}`,
-      stops: t.stops,
-      timeSlot: getTimeSlot(t.dep),
-      price: t.price,
-      benefitHtml: "",
-      btnText: "Select Flight ▾",
-      btnClass: "fs-select-btn",
-      amenities: [
-        "🧳 7 kg Cabin + 15 kg Check-in",
-        "🥪 Refreshments Available",
-        "💺 Standard Reclining Seat"
-      ],
-      footerRight: '<span class="fs-footer-right-link" onclick="toggleFareOptions(this)">View Fare Options ↓</span>'
-    };
-  });
-}
-
-// Synchronize sidebar prices, stop counts, and time slot counts with real flight data
 function syncSidebarWithFlights() {
   if (!fsState.allFlights || fsState.allFlights.length === 0) return;
 
-  const prices = fsState.allFlights.map(f => f.price);
-  const minPrice = Math.min(...prices);
-  const maxPrice = Math.max(...prices);
+  const prices = fsState.allFlights.map(f => f.price).filter(_fsHasFare);
+  const minPrice = prices.length ? Math.min(...prices) : null;
+  const maxPrice = prices.length ? Math.max(...prices) : 0;
 
   // Update slider bounds & default max
   const slider = document.getElementById("fs-price-slider");
@@ -757,7 +616,7 @@ function syncSidebarWithFlights() {
   // Update min prices per airline
   const airlineMap = {};
   fsState.allFlights.forEach(f => {
-    if (!airlineMap[f.airline] || f.price < airlineMap[f.airline]) {
+    if (_fsHasFare(f.price) && (!airlineMap[f.airline] || f.price < airlineMap[f.airline])) {
       airlineMap[f.airline] = f.price;
     }
   });
@@ -813,9 +672,10 @@ function syncSidebarWithFlights() {
 
   // Update sort dropdown option labels
   const optCheapest = document.getElementById("fs-opt-cheapest");
-  if (optCheapest) optCheapest.textContent = `Cheapest First (₹${minPrice.toLocaleString()})`;
+  if (optCheapest) optCheapest.textContent = minPrice !== null ? `Cheapest First (₹${minPrice.toLocaleString()})` : "Cheapest First";
 
-  const fastestDur = Math.min(...fsState.allFlights.map(f => f.durationMinutes));
+  const durs = fsState.allFlights.map(f => f.durationMinutes).filter(d => d > 0);
+  const fastestDur = durs.length ? Math.min(...durs) : null;
   const optFastest = document.getElementById("fs-opt-fastest");
   if (optFastest) optFastest.textContent = `Fastest Flight (${formatDuration(fastestDur)})`;
 
@@ -871,7 +731,7 @@ function renderFlightCards() {
 
   let list = fsState.allFlights.filter(f => {
     // Max price
-    if (f.price > fsState.maxPrice) return false;
+    if (_fsHasFare(f.price) && f.price > fsState.maxPrice) return false;
     // Stops
     if (fsState.stops.length > 0 && !fsState.stops.includes(f.stops)) return false;
     // Airlines
@@ -888,9 +748,9 @@ function renderFlightCards() {
 
   // Sorting
   if (fsState.sortBy === "cheapest") {
-    list.sort((a, b) => a.price - b.price);
+    list.sort((a, b) => (_fsHasFare(a.price) ? a.price : Infinity) - (_fsHasFare(b.price) ? b.price : Infinity));
   } else if (fsState.sortBy === "fastest") {
-    list.sort((a, b) => a.durationMinutes - b.durationMinutes);
+    list.sort((a, b) => (a.durationMinutes || Infinity) - (b.durationMinutes || Infinity));
   } else if (fsState.sortBy === "earliest") {
     list.sort((a, b) => a.depTime.localeCompare(b.depTime));
   } else if (fsState.sortBy === "latest") {
@@ -971,12 +831,12 @@ function renderFlightCards() {
         <!-- Pricing & Action -->
         <div class="fs-price-cta-col">
           <span class="fs-fare-from">Fare from</span>
-          <div class="fs-price-amount ${f.ribbonType === 'lowest' ? 'green-price' : ''}">₹${(Number(f.price) || 0).toLocaleString()}</div>
+          <div class="fs-price-amount ${f.ribbonType === 'lowest' ? 'green-price' : ''}">${_fsEscHtml(_fsFareText(f.price))}</div>
           ${f.benefitHtml || ''}
           <button class="${_fsEscHtml(f.btnClass)}" onclick="openFlightBookingModal('${_fsEscJsArg(f.id)}')">
             ${_fsEscHtml(f.btnText)}
           </button>
-          <button class="fs-view-map-btn" onclick="openFlightMapModal('${_fsEscJsArg(f.flightNo)}', '${_fsEscJsArg(f.depCode)}', '${_fsEscJsArg(f.arrCode)}', '${_fsEscJsArg(f.airline)}', '${_fsEscJsArg(f.depTime)}', '${_fsEscJsArg(f.arrTime)}', '₹${_fsEscJsArg((Number(f.price) || 0).toLocaleString())}')">
+          <button class="fs-view-map-btn" onclick="openFlightMapModal('${_fsEscJsArg(f.flightNo)}', '${_fsEscJsArg(f.depCode)}', '${_fsEscJsArg(f.arrCode)}', '${_fsEscJsArg(f.airline)}', '${_fsEscJsArg(f.depTime)}', '${_fsEscJsArg(f.arrTime)}', '${_fsEscJsArg(_fsFareText(f.price))}')">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
             <span>View on Map</span>
           </button>
@@ -1008,7 +868,7 @@ function renderFlightCards() {
           <div class="fs-fare-col">
             <div class="fs-fare-head">
               <span class="fs-tier-badge">SAVER</span>
-              <div class="fs-tier-price">₹${f.price.toLocaleString()}</div>
+              <div class="fs-tier-price">${_fsEscHtml(_fsFareText(f.price))}</div>
               <div class="fs-tier-sub">Standard Economy Fare</div>
             </div>
             <ul class="fs-tier-features">
@@ -1018,7 +878,7 @@ function renderFlightCards() {
               <li><span class="chk">✔</span> Date Change: Standard airline fees apply</li>
               <li><span class="chk">✔</span> Cancellation: Standard airline cancellation fee</li>
             </ul>
-            <button class="fs-tier-select-btn" onclick="openFlightBookingModalWithTier('${_fsEscJsArg(f.id)}', 'Saver', ${Number(f.price) || 0})">
+            <button class="fs-tier-select-btn" ${_fsHasFare(f.price) ? "" : "disabled"} onclick="openFlightBookingModalWithTier('${_fsEscJsArg(f.id)}', 'Saver', ${Number(f.price) || 0})">
               Book Saver
             </button>
           </div>
@@ -1028,8 +888,8 @@ function renderFlightCards() {
             <div class="fs-featured-ribbon">⭐ MOST POPULAR</div>
             <div class="fs-fare-head">
               <span class="fs-tier-badge badge-flexi">FLEXI PLUS</span>
-              <div class="fs-tier-price">₹${(f.price + 750).toLocaleString()}</div>
-              <div class="fs-tier-sub">+₹750 per passenger</div>
+              <div class="fs-tier-price">Fare unavailable</div>
+              <div class="fs-tier-sub">Not published for this flight</div>
             </div>
             <ul class="fs-tier-features">
               <li><span class="chk">✔</span> <strong>7 kg</strong> Cabin + <strong>15 kg</strong> Check-in</li>
@@ -1038,7 +898,7 @@ function renderFlightCards() {
               <li><span class="chk">✔</span> <strong>₹0 Unlimited Date Change Fee</strong> (up to 2h)</li>
               <li><span class="chk">✔</span> <strong>Priority Boarding</strong> with front group</li>
             </ul>
-            <button class="fs-tier-select-btn btn-featured" onclick="openFlightBookingModalWithTier('${_fsEscJsArg(f.id)}', 'Flexi Plus', ${(Number(f.price) || 0) + 750})">
+            <button class="fs-tier-select-btn btn-featured" disabled>
               Book Flexi Plus
             </button>
           </div>
@@ -1047,8 +907,8 @@ function renderFlightCards() {
           <div class="fs-fare-col">
             <div class="fs-fare-head">
               <span class="fs-tier-badge badge-premium">SUPER 6E / PREMIUM</span>
-              <div class="fs-tier-price">₹${(f.price + 1950).toLocaleString()}</div>
-              <div class="fs-tier-sub">+₹1,950 per passenger</div>
+              <div class="fs-tier-price">Fare unavailable</div>
+              <div class="fs-tier-sub">Not published for this flight</div>
             </div>
             <ul class="fs-tier-features">
               <li><span class="chk">✔</span> <strong>7 kg</strong> Cabin + <strong>25 kg Check-in</strong> (+10kg extra!)</li>
@@ -1057,7 +917,7 @@ function renderFlightCards() {
               <li><span class="chk">✔</span> <strong>Free Changes + Low ₹499 Cancellation fee</strong></li>
               <li><span class="chk">✔</span> <strong>Priority Check-in + Priority Baggage Delivery</strong></li>
             </ul>
-            <button class="fs-tier-select-btn" onclick="openFlightBookingModalWithTier('${_fsEscJsArg(f.id)}', 'Super 6E', ${(Number(f.price) || 0) + 1950})">
+            <button class="fs-tier-select-btn" disabled>
               Book Super 6E
             </button>
           </div>
@@ -1271,7 +1131,7 @@ function openFlightBookingModal(flightId, tierName = "Saver", tierPrice = null) 
   if (!modal) return;
   if (title) title.textContent = `Confirm Booking · ${flight.airline} (${flight.flightNo})`;
 
-  const effectivePrice = tierPrice ? Number(tierPrice) : flight.price;
+  const effectivePrice = _fsHasFare(Number(tierPrice)) ? Number(tierPrice) : flight.price;
   
   let tierDesc = "Includes 7kg cabin + 15kg check-in baggage & standard seating";
   if (tierName === "Flexi Plus") {
@@ -1307,7 +1167,7 @@ function openFlightBookingModal(flightId, tierName = "Saver", tierPrice = null) 
           <span>Total Airfare:</span>
           <span class="fs-tier-badge ${tierName === 'Flexi Plus' ? 'badge-flexi' : tierName === 'Super 6E' ? 'badge-premium' : ''}" style="margin-left: 6px;">${_fsEscHtml(tierName)} Tier</span>
         </div>
-        <span style="font-size: 22px; font-weight: 800; color: #15803d;">₹${(Number(effectivePrice) || 0).toLocaleString()}</span>
+        <span style="font-size: 22px; font-weight: 800; color: #15803d;">${_fsEscHtml(_fsFareText(Number(effectivePrice)))}</span>
       </div>
 
       <div style="background: #f0fdf4; border: 1px solid #86efac; border-radius: 6px; padding: 10px; margin-bottom: 16px; font-size: 12px; color: #166534;">
