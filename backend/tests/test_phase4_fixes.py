@@ -550,9 +550,9 @@ async def test_fe06_train_schedule_live_fares_never_stay_loading(client):
         results[scenario] = _node(js)["html"]
     for scenario, html in results.items():
         assert "Querying" not in html, scenario
-    assert "could not be loaded" in results["network"] and "Retry" in results["network"]
-    assert "HTTP 500" in results["http500"]
-    assert "No live fares" in results["nomatch"]
+    assert "Fare unavailable" in results["network"] and "Retry" in results["network"]
+    assert "HTTP 500" in results["http500"] and "Fare unavailable" in results["http500"]
+    assert "Fare unavailable" in results["nomatch"]
 
 
 @pytest.mark.asyncio
@@ -572,7 +572,7 @@ async def test_fe06_route_trains_live_fares_never_stay_loading(client):
       })();
     """
     out = _node(js)
-    assert all("Querying" not in h and "Live fares unavailable" in h and "Retry" in h for h in out)
+    assert all("Loading" not in h and "Fare unavailable" in h and "Retry" in h for h in out)
 
 
 @pytest.mark.asyncio
@@ -599,4 +599,4 @@ def test_phase4_script_versions_bumped():
             seen.setdefault(m.group(1), set()).add(m.group(2))
     assert all(len(v) == 1 for v in seen.values()), seen
     assert seen["hotels"] == {"20261211_p4"}
-    assert seen["app"] == {"20261214_fares"} and seen["flight_search"] == {"20261214_fares"}
+    assert seen["app"] == {"20261214_nofake"} and seen["flight_search"] == {"20261214_fares"}

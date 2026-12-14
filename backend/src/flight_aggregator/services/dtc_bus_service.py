@@ -194,18 +194,9 @@ class DTCBusService:
             if not telemetry and route_city == "Delhi":
                 telemetry = cache.get(f"Delhi::{actual_bus_no.upper()}")
 
-            primary_bus["telemetry"] = telemetry or {
-                "first_bus_time": "05:30",
-                "last_bus_time": "23:00",
-                "frequency_minutes": 8,
-                "fare_min": 5.0,
-                "fare_max": 25.0,
-                "ac_fare_min": 10.0,
-                "ac_fare_max": 25.0,
-                "bus_type": "CITY_COMMUTER",
-                "departure_slots": "Every 8-12 mins from 05:30 to 23:00",
-                "depot_name": f"{route_city} Central Depot",
-            }
+            # Only real operator data; routes without it show "not published" / "Fare unavailable"
+            # instead of invented timings, frequency, fares and depot.
+            primary_bus["telemetry"] = telemetry or None
             return primary_bus
         finally:
             conn.close()

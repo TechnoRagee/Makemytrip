@@ -93,6 +93,10 @@ class Settings(BaseSettings):
     PLAYWRIGHT_HEADLESS: bool = True
     PLAYWRIGHT_TIMEOUT_MS: int = 30000
     DEFAULT_SOURCE: str = "mock"  # 'mock', 'playwright', 'ndc', 'airlabs'
+    # Every registered collection source (mock, playwright fallback, ndc) generates synthetic
+    # flights/trains/buses and fares. Off by default: searches then return only stored real data
+    # and no generated rows are written. Enable only for local demos and the test suite.
+    MOCK_DATA_ENABLED: bool = False
     ENABLE_LIVE_SCRAPING: bool = False  # Set to True only when authorized credentials/URLs configured
     MMT_BASE_URL: str = "https://www.makemytrip.com/flight/search"
     AIRLABS_API_KEY: str = ""
@@ -145,6 +149,8 @@ class Settings(BaseSettings):
             problems.append("DEBUG must be false (it exposes internal error details)")
         if (self.MYSQL_PASSWORD or "").strip().lower() in INSECURE_DEFAULT_DB_PASSWORDS:
             problems.append("MYSQL_PASSWORD is empty or a default value")
+        if self.MOCK_DATA_ENABLED:
+            problems.append("MOCK_DATA_ENABLED must be false (it writes generated flights, trains, buses and fares)")
         return problems
 
     @model_validator(mode="after")

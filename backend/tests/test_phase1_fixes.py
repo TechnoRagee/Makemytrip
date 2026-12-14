@@ -322,66 +322,74 @@ def _render_snippet(path: Path, marker_start: str, marker_end: str, **ctx) -> st
     return env.from_string(text[start:end]).render(**ctx)
 
 
+MARK = "{#- Operator data only"
+NOT_PUBLISHED = ("Timings not published", "Frequency not published", "Fare unavailable")
+INVENTED = ("₹5 to ₹25", "Every 8", "05:30", "11:00 PM", "Electric Ac Fleet", "Transit Terminal", "None")
+
+
 def test_fe02_buses_info_grid_renders_with_none_telemetry():
+    # Missing operator data must neither crash nor be replaced by invented values.
     tpl = SRC / "templates" / "dtc_bus" / "buses.html"
     none_telemetry = {
         "first_bus_time": None, "last_bus_time": None, "frequency_minutes": None,
         "bus_type": None, "fare_min": None, "fare_max": None, "depot_name": None,
     }
-    html = _render_snippet(
-        tpl, "{#- Numeric telemetry", "<!-- Departure Slots -->",
-        bus_data={"telemetry": none_telemetry},
-    )
-    assert "Every 8 – 12 Minutes" in html
-    assert "₹5 to ₹25" in html
-    assert "05:30 AM – 11:00 PM" in html
-    assert "Electric Ac Fleet" in html
-    assert "None" not in html
+    html = _render_snippet(tpl, MARK, "<!-- Departure Slots -->", bus_data={"telemetry": none_telemetry})
+    assert all(t in html for t in NOT_PUBLISHED), html
+    assert not any(t in html for t in INVENTED)
 
 
 @pytest.mark.parametrize("telemetry", [None, {}, "missing"])
 def test_fe02_buses_info_grid_renders_without_any_telemetry(telemetry):
     tpl = SRC / "templates" / "dtc_bus" / "buses.html"
     bus_data = {} if telemetry == "missing" else {"telemetry": telemetry}
-    html = _render_snippet(tpl, "{#- Numeric telemetry", "<!-- Departure Slots -->", bus_data=bus_data)
-    assert "Every 8 – 12 Minutes" in html and "₹5 to ₹25" in html and "None" not in html
-    assert "05:30 AM – 11:00 PM" in html and "Electric Ac Fleet" in html
-    # helpline block (further down, same scope) must also render
-    full = _render_snippet(tpl, "{#- Numeric telemetry", "passenger helpline.", bus_data=bus_data, operator_name="DTC")
-    assert "Depot: <strong>Transit Terminal</strong>" in full
+    html = _render_snippet(tpl, MARK, "<!-- Departure Slots -->", bus_data=bus_data)
+    assert all(t in html for t in NOT_PUBLISHED) and not any(t in html for t in INVENTED)
+    # helpline block (further down, same scope) must also render, without an invented depot
+    full = _render_snippet(tpl, MARK, "passenger helpline.", bus_data=bus_data, operator_name="DTC")
+    assert "Commuter Support" in full and "Depot:" not in full
+
+
+def test_fe02_real_telemetry_is_shown():
+    tpl = SRC / "templates" / "dtc_bus" / "buses.html"
+    t = {"first_bus_time": "06:10", "last_bus_time": "22:40", "frequency_minutes": 12, "bus_type": "ELECTRIC_AC",
+         "fare_min": 10.0, "fare_max": 25.0, "depot_name": "Rajghat Depot"}
+    full = _render_snippet(tpl, MARK, "passenger helpline.", bus_data={"telemetry": t}, operator_name="DTC")
+    for s in ("06:10 – 22:40", "About every 12 minutes", "Electric Ac Fleet", "₹10 to ₹25", "Depot: <strong>Rajghat Depot</strong>"):
+        assert s in full, s
+    assert "AM" not in full.split("Operational Service Hours")[1].split("</p>")[0]  # no "22:40 PM"
 
 
 def test_fe02_zero_fare_is_shown_not_replaced_by_default():
     # Regression: default(5.0, true) treats 0 as missing and would show ₹5 for a free route.
     tpl = SRC / "templates" / "dtc_bus" / "buses.html"
     html = _render_snippet(
-        tpl, "{#- Numeric telemetry", "<!-- Departure Slots -->",
+        tpl, MARK, "<!-- Departure Slots -->",
         bus_data={"telemetry": {"fare_min": 0.0, "fare_max": 0.0, "frequency_minutes": 10}},
     )
     assert "₹0 to ₹0" in html
-    assert "Every 10 – 15 Minutes" in html
+    assert "About every 10 minutes" in html
 
 
-def test_fe02_non_numeric_telemetry_falls_back_instead_of_crashing():
+def test_fe02_non_numeric_telemetry_is_not_published_instead_of_crashing():
     tpl = SRC / "templates" / "dtc_bus" / "buses.html"
     html = _render_snippet(
-        tpl, "{#- Numeric telemetry", "<!-- Departure Slots -->",
+        tpl, MARK, "<!-- Departure Slots -->",
         bus_data={"telemetry": {"fare_min": "n/a", "fare_max": "", "frequency_minutes": "often"}},
     )
-    assert "Every 8 – 12 Minutes" in html and "₹5 to ₹25" in html
+    assert "Frequency not published" in html and "Fare unavailable" in html
+    assert not any(t in html for t in INVENTED)
 
 
-def test_fe02_buses_templates_have_no_default_without_boolean_on_telemetry():
+def test_fe02_buses_templates_have_no_defaults_on_telemetry():
     import re
 
     text = (SRC / "templates" / "dtc_bus" / "buses.html").read_text(encoding="utf-8")
-    # text telemetry fields go through the safe `_t` dict and default(x, true)
-    found = re.findall(r"_t\.\w+\|default\([^)]*\)", text)
-    assert len(found) >= 4 and all(b.rstrip(")").endswith("true") for b in found), found
+    # no default() on operator fields at all: missing values are shown as not published
+    assert not re.findall(r"_t\.\w+\|default\(", text)
     # no direct `bus_data.telemetry.<field>` reads in the info/helpline area (crash if key missing)
     assert not re.search(r"bus_data\.telemetry\.(first_bus_time|last_bus_time|bus_type|depot_name|frequency_minutes|fare_min|fare_max)", text)
-    # numeric fields must not use default() at all (it would replace a valid 0)
-    assert not re.search(r"(frequency_minutes|fare_min|fare_max)\|default", text)
+
 
 
 def test_fe02_busdetails_has_no_hardcoded_dtc_link():

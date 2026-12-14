@@ -435,29 +435,45 @@
       Departure times from {{ bus_data.routes[0].origin }} to {{ bus_data.routes[0].destination }}.
     </p>
 
-    {#- Numeric telemetry: use the value whenever it is a real number (0 is valid, e.g. a free fare);
-        fall back only when missing/None/non-numeric. `default(x, true)` would wrongly replace 0. -#}
+    {#- Operator data only. Numbers are used whenever they are real numbers (0 is valid, e.g. a
+        free fare); anything missing is shown as not published / "Fare unavailable", never a default. -#}
     {%- set _t = bus_data.telemetry if bus_data.telemetry else {} -%}
-    {%- set _freq = _t.frequency_minutes if _t.frequency_minutes is number else 8 -%}
-    {%- set _fare_min = _t.fare_min if _t.fare_min is number else 5.0 -%}
-    {%- set _fare_max = _t.fare_max if _t.fare_max is number else 25.0 %}
+    {%- set _freq = _t.frequency_minutes if (_t.frequency_minutes is number and _t.frequency_minutes > 0) else none -%}
+    {%- set _fare_min = _t.fare_min if _t.fare_min is number else none -%}
+    {%- set _fare_max = _t.fare_max if _t.fare_max is number else none %}
     <div class="dtc-info-grid">
       <div class="dtc-info-tile">
         <h4>Operational Service Hours</h4>
-        <p>{{ _t.first_bus_time|default('05:30', true) }} AM – {{ _t.last_bus_time|default('11:00', true) }} PM</p>
-        <span style="font-size: 12px; color: #64748b; margin-top: 4px; display: block;">Daily Service (Mon-Sun)</span>
+        {% if _t.first_bus_time and _t.last_bus_time %}
+        <p>{{ _t.first_bus_time }} – {{ _t.last_bus_time }}</p>
+        <span style="font-size: 12px; color: #64748b; margin-top: 4px; display: block;">First and last bus</span>
+        {% else %}
+        <p>Timings not published</p>
+        {% endif %}
       </div>
 
       <div class="dtc-info-tile">
         <h4>Peak Departure Frequency</h4>
-        <p>Every {{ _freq }} – {{ (_freq * 1.5)|int }} Minutes</p>
-        <span style="font-size: 12px; color: #64748b; margin-top: 4px; display: block;">{{ _t.bus_type|default('Electric AC', true)|replace('_', ' ')|title }} Fleet</span>
+        {% if _freq is not none %}
+        <p>About every {{ _freq }} minutes</p>
+        {% else %}
+        <p>Frequency not published</p>
+        {% endif %}
+        {% if _t.bus_type %}
+        <span style="font-size: 12px; color: #64748b; margin-top: 4px; display: block;">{{ _t.bus_type|replace('_', ' ')|title }} Fleet</span>
+        {% endif %}
       </div>
 
       <div class="dtc-info-tile">
         <h4>Fare Structure</h4>
+        {% if _fare_min is not none and _fare_max is not none %}
         <p>₹{{ _fare_min|round(0)|int }} to ₹{{ _fare_max|round(0)|int }}</p>
-        <span style="font-size: 12px; color: #059669; font-weight: 700; margin-top: 4px; display: block;">Standard Distance-Based Fare</span>
+        <span style="font-size: 12px; color: #059669; font-weight: 700; margin-top: 4px; display: block;">Distance-Based Fare</span>
+        {% elif _fare_min is not none or _fare_max is not none %}
+        <p>₹{{ (_fare_min if _fare_min is not none else _fare_max)|round(0)|int }}</p>
+        {% else %}
+        <p>Fare unavailable</p>
+        {% endif %}
       </div>
     </div>
 
@@ -475,7 +491,7 @@
 
     <!-- Helpline Banner -->
     <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; font-size: 13.5px; color: #334155;">
-      <strong>{{ operator_name|default('DTC') }} Commuter Support:</strong> Depot: <strong>{{ _t.depot_name|default('Transit Terminal', true) }}</strong>. For live arrival telemetry and transit queries, consult official {{ operator_full_name|default('Municipal Transit') }} passenger helpline.
+      <strong>{{ operator_name|default('DTC') }} Commuter Support:</strong> {% if _t.depot_name %}Depot: <strong>{{ _t.depot_name }}</strong>. {% endif %}For live arrival telemetry and transit queries, consult official {{ operator_full_name|default('Municipal Transit') }} passenger helpline.
     </div>
   </div>
 

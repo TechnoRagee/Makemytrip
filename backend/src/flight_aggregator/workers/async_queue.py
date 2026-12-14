@@ -128,6 +128,9 @@ class AsyncIOJobQueue(BaseJobQueue):
 
     async def _process_job(self, job_id: str, request: FlightSearchRequest, source_name: Optional[str]):
         start_time = time.time()
+        if not settings.MOCK_DATA_ENABLED:
+            # Defence in depth: never write generated rows when synthetic data is disabled.
+            raise RuntimeError("Collection refused: MOCK_DATA_ENABLED is false (all sources are mock-backed)")
         source = get_source(source_name or "mock")
         logger.info(f"Processing job {job_id} using source {source.name} for {request.origin}->{request.destination}")
 

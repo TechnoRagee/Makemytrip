@@ -278,7 +278,7 @@ def _settings(**kw):
 
 SECURE = dict(
     SECRET_KEY="k" * 48, API_KEYS="a" * 40, ADMIN_COOKIE_SECURE=True, DEBUG=False,
-    MYSQL_PASSWORD="S3cure-DB-Pass!",
+    MYSQL_PASSWORD="S3cure-DB-Pass!", MOCK_DATA_ENABLED=False,
 )
 
 
@@ -298,6 +298,7 @@ def test_sec05_production_with_defaults_refuses_to_start():
     ({"ADMIN_COOKIE_SECURE": False}, "ADMIN_COOKIE_SECURE"),
     ({"DEBUG": True}, "DEBUG"),
     ({"MYSQL_PASSWORD": "root"}, "MYSQL_PASSWORD"),
+    ({"MOCK_DATA_ENABLED": True}, "MOCK_DATA_ENABLED"),
 ])
 def test_sec05_each_insecure_setting_blocks_production(override, fragment):
     from pydantic import ValidationError

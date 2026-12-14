@@ -9,6 +9,7 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from flight_aggregator.core.database import AsyncSessionFactory
+from flight_aggregator.core.config import settings
 from flight_aggregator.core.logging import logger
 from flight_aggregator.core.security import escape_like_wildcards
 from flight_aggregator.cache import get_cache
@@ -158,8 +159,8 @@ class BusService:
             request.operator,
         )
 
-        # 2. If empty, collect via source
-        if not buses:
+        # 2. If empty, collect via the mock source - only when synthetic data is enabled.
+        if not buses and settings.MOCK_DATA_ENABLED:
             logger.info(f"No bus records found for {origin_city}->{destination_city}. Dispatching MockBusSource...")
             mock_source = MockBusSource()
             collect_req = BusSearchRequest(

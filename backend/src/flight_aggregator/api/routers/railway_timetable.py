@@ -21,15 +21,10 @@ from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Request, Query, HTTPException, Response, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from flight_aggregator.core.database import get_db_session
 from flight_aggregator.core.logging import logger
-from flight_aggregator.schemas.railway import TrainSearchRequest
-from flight_aggregator.services.train_service import TrainService
 from flight_aggregator.services.railway_timetable_service import RailwayTimetableService
-from flight_aggregator.services.railway_fare_engine import RailwayFareEngine
 
 
 TEMPLATES_DIR = Path(__file__).resolve().parents[2] / "templates"
@@ -240,128 +235,66 @@ async def api_live_train_fares(
     travel_date: Optional[date] = Query(None, description="Travel date YYYY-MM-DD"),
     travel_class: Optional[str] = Query(None, description="Optional class filter (1A, 2A, 3A, SL, CC)"),
     quota: Optional[str] = Query("GN", description="Railway quota (GN, TATKAL, LADIES)"),
-    session: AsyncSession = Depends(get_db_session)
 ):
     """
-    Hydrates authentic, real-time class fares and berth telemetry across all trains
-    using the dynamic IRCTC RailwayFareEngine and live Train API integration.
-    Accounts for distance telescoping, train class configurations, and date seasonality
-    (October standard, November Diwali/Chhath surge, December holiday surge, Tatkal quota).
+    Train list for the fare columns of the railway pages.
+
+    No real fare/availability source (IRCTC) is integrated, so every train is returned with
+    ``fares: []`` and the pages show "Fare unavailable". Fares used to be computed by a formula
+    (distance x rate x calendar "season" surge) with fixed availability strings and presented
+    as live IRCTC data; that engine has been removed. Mock train collection is no longer
+    triggered from here either (it wrote generated schedules into the database on page views).
     """
     target_date = travel_date or date.today()
     q = (quota or "GN").upper()
 
-    trains_by_number: Dict[str, Any] = {}
-    total_trains = 0
+    def _entry(train_number, name, train_type, origin_name, dest_name, dep, arr, duration, distance):
+        return {
+            "train_number": train_number,
+            "name": name,
+            "train_type": train_type,
+            "origin": {"name": origin_name, "station_code": ""},
+            "destination": {"name": dest_name, "station_code": ""},
+            "departure_time": dep,
+            "arrival_time": arr,
+            "duration_minutes": duration,
+            "distance_km": distance,
+            "season_tag": None,
+            "fares": [],
+            "starting_fare": None,
+            "primary_availability": None,
+            "fare_status": "unavailable",
+        }
 
-    # 1. Single train schedule mode (if trainno is provided)
+    trains_by_number: Dict[str, Any] = {}
+
     if trainno:
         clean_no = str(int(trainno)) if trainno.isdigit() else trainno
         sched = await run_in_threadpool(RailwayTimetableService.get_train_schedule, trainno=clean_no)
         if sched:
-            t_num = int(clean_no) if clean_no.isdigit() else 0
-            t_type = sched.get("traintype") or "Express"
-            dist = sched.get("total_distance_km") or 600
-            fares_calc = RailwayFareEngine.calculate_train_fares(t_num, t_type, dist, target_date, q)
+            trains_by_number[clean_no] = _entry(
+                clean_no, sched.get("trainname", ""), sched.get("traintype") or "", sched.get("origin", ""),
+                sched.get("destination", ""), sched.get("dept_time", ""), sched.get("arrv_time", ""),
+                sched.get("duration", ""), sched.get("total_distance_km"),
+            )
 
-            classes = fares_calc["classes"]
-            if travel_class:
-                classes = [c for c in classes if c["travel_class"] == travel_class.upper()]
-
-            trains_by_number[clean_no] = {
-                "train_number": clean_no,
-                "name": sched.get("trainname", ""),
-                "train_type": t_type,
-                "origin": {"name": sched.get("origin", ""), "station_code": ""},
-                "destination": {"name": sched.get("destination", ""), "station_code": ""},
-                "departure_time": sched.get("dept_time", ""),
-                "arrival_time": sched.get("arrv_time", ""),
-                "duration_minutes": sched.get("duration", ""),
-                "distance_km": dist,
-                "season_tag": fares_calc["season_tag"],
-                "surge_multiplier": fares_calc["surge_multiplier"],
-                "fares": classes,
-                "starting_fare": fares_calc["starting_fare"],
-                "primary_availability": fares_calc["primary_availability"],
-            }
-            total_trains = 1
-
-    # 2. Route trains mode (origin & destination)
     if origin and destination:
         route_data = await run_in_threadpool(RailwayTimetableService.get_trains_between_stations, origin, destination)
-        timetable_trains = route_data.get("trains", [])
-
-        for t in timetable_trains:
+        for t in route_data.get("trains", []):
             raw_no = str(t.get("trainno", ""))
             clean_num = str(int(raw_no)) if raw_no.isdigit() else raw_no
-            t_num = int(clean_num) if clean_num.isdigit() else 0
-            t_type = t.get("traintype") or "Express"
-            dist = t.get("distance_km") or 500
-
-            fares_calc = RailwayFareEngine.calculate_train_fares(t_num, t_type, dist, target_date, q)
-            classes = fares_calc["classes"]
-            if travel_class:
-                classes = [c for c in classes if c["travel_class"] == travel_class.upper()]
-
-            trains_by_number[clean_num] = {
-                "train_number": raw_no,
-                "name": t.get("trainname", ""),
-                "train_type": t_type,
-                "origin": {"name": origin, "station_code": ""},
-                "destination": {"name": destination, "station_code": ""},
-                "departure_time": t.get("dept_time", ""),
-                "arrival_time": t.get("arrv_time", ""),
-                "duration_minutes": t.get("duration", ""),
-                "distance_km": dist,
-                "season_tag": fares_calc["season_tag"],
-                "surge_multiplier": fares_calc["surge_multiplier"],
-                "fares": classes,
-                "starting_fare": fares_calc["starting_fare"],
-                "primary_availability": fares_calc["primary_availability"],
-            }
-
-        total_trains = len(trains_by_number)
-
-    # 3. If live booking backend has additional trains/inventory, merge them
-    try:
-        if origin and destination:
-            req = TrainSearchRequest(
-                origin=origin,
-                destination=destination,
-                travel_date=target_date,
-                travel_class=travel_class,
-                quota=q,
-                page=1,
-                page_size=50,
+            trains_by_number[clean_num] = _entry(
+                raw_no, t.get("trainname", ""), t.get("traintype") or "", origin, destination,
+                t.get("dept_time", ""), t.get("arrv_time", ""), t.get("duration", ""), t.get("distance_km"),
             )
-            res = await TrainService.search(session, req)
-            for t in res.trains:
-                clean_num = str(int(t.train_number)) if t.train_number.isdigit() else t.train_number
-                if clean_num not in trains_by_number or not trains_by_number[clean_num].get("fares"):
-                    trains_by_number[clean_num] = {
-                        "train_number": t.train_number,
-                        "name": t.name,
-                        "train_type": t.train_type,
-                        "origin": t.origin.model_dump(),
-                        "destination": t.destination.model_dump(),
-                        "departure_time": t.departure_time.strftime("%H:%M") if t.departure_time else "",
-                        "arrival_time": t.arrival_time.strftime("%H:%M") if t.arrival_time else "",
-                        "duration_minutes": t.duration_minutes,
-                        "fares": [f.model_dump() for f in t.fares],
-                        "starting_fare": min([f.total_fare for f in t.fares]) if t.fares else None,
-                        "primary_availability": t.fares[0].availability_status if t.fares else "AVAILABLE",
-                    }
-            if total_trains == 0:
-                total_trains = res.total_trains
-    except Exception as e:
-        logger.warning(f"Train fare lookup failed for {origin}->{destination}: {e}")
 
     return {
         "origin": origin or "",
         "destination": destination or "",
         "travel_date": target_date.isoformat(),
         "quota": q,
-        "total_trains": total_trains,
+        "fare_source": None,
+        "total_trains": len(trains_by_number),
         "trains": trains_by_number,
     }
 

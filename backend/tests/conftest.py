@@ -86,6 +86,9 @@ os.environ["REDIS_URL"] = TEST_REDIS_URL
 # Never let tests bootstrap admins from env into any DB
 os.environ["ADMIN_INITIAL_USER"] = ""
 os.environ["ADMIN_INITIAL_PASSWORD"] = ""
+# The pipeline tests exercise the mock collection sources; they write only to the isolated
+# *_test schema. Production keeps MOCK_DATA_ENABLED off (its default).
+os.environ["MOCK_DATA_ENABLED"] = "true"
 
 # --------------------------------------------------------------------------- #
 # 2. Connect-time tripwire: no MySQL connection to a production schema, ever.

@@ -223,8 +223,11 @@ class FlightService:
         # 2. Check Database
         db_flights = await cls._query_database_flights(session, request)
 
-        # 3. If missing/empty, trigger worker collection job
-        if not db_flights:
+        # 3. If missing/empty, trigger worker collection job. All collection sources are
+        #    mock-backed, so this only runs when synthetic data is explicitly enabled.
+        if not db_flights and not settings.MOCK_DATA_ENABLED:
+            logger.info(f"No stored flights for {request.origin}->{request.destination}; mock collection disabled.")
+        if not db_flights and settings.MOCK_DATA_ENABLED:
             logger.info(f"No records found in DB for {request.origin}->{request.destination}. Dispatching collection worker...")
             queue = get_job_queue()
             job_id = await queue.enqueue_search(request, source_name=settings.DEFAULT_SOURCE)

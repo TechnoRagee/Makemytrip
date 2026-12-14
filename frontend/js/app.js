@@ -2728,6 +2728,12 @@ async function triggerAdminRefresh() {
       showStatus(false, `✗ Fare refresh not started: ${reason} (HTTP ${res.status})`);
       return;
     }
+    if (d.status === "skipped") {
+      // Server has no real fare source configured, so nothing was refreshed.
+      const a = document.getElementById("admin-status-alert");
+      if (a) { a.style.display = "block"; a.style.color = "#b45309"; a.textContent = `Fare refresh skipped: ${d.message || "no real fare source is configured"}`; }
+      return;
+    }
     showStatus(true, `✓ Fare refresh cycle started in background. Status: ${d.status || "triggered"}`);
   } catch (err) {
     showStatus(false, `✗ Fare refresh not started: could not reach the server (${err && err.message ? err.message : err})`);

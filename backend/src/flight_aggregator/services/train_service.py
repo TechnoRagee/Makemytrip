@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload, aliased
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from flight_aggregator.core.database import AsyncSessionFactory
+from flight_aggregator.core.config import settings
 from flight_aggregator.core.logging import logger
 from flight_aggregator.core.security import escape_like_wildcards
 from flight_aggregator.cache import get_cache
@@ -155,8 +156,8 @@ class TrainService:
         # 1. Check DB
         trains = await cls._query_database(session, orig_code, dest_code, request.travel_date, request.travel_class, request.quota)
 
-        # 2. If empty, collect via source
-        if not trains:
+        # 2. If empty, collect via the mock source - only when synthetic data is enabled.
+        if not trains and settings.MOCK_DATA_ENABLED:
             logger.info(f"No train records found for {orig_code}->{dest_code}. Dispatching MockRailwaySource...")
             mock_source = MockRailwaySource()
             # Ensure request uses resolved codes

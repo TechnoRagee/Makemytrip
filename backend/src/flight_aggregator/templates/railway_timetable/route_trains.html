@@ -55,7 +55,7 @@
 {% endblock %}
 
 {% block hero_title %}{{ source }} to {{ destination }} Trains{% endblock %}
-{% block hero_subtitle %}Explore {{ train_count }} scheduled trains running between {{ source }} and {{ destination }} with real-time IRCTC availability & fares{% endblock %}
+{% block hero_subtitle %}Explore {{ train_count }} scheduled trains running between {{ source }} and {{ destination }} with timings, stops and running days{% endblock %}
 
 {% block content %}
 <style>
@@ -378,10 +378,10 @@
   <div class="api-telemetry-left">
     <div class="pulse-indicator">
       <span class="pulse-dot"></span>
-      <span style="font-size: 11.5px; font-weight: 800; color: #0284c7; text-transform: uppercase;">LIVE API SYNC</span>
+      <span style="font-size: 11.5px; font-weight: 800; color: #0284c7; text-transform: uppercase;">CLASS FARES</span>
     </div>
     <div style="font-size: 13px; color: #334155;">
-      Real-time berth telemetry, class availability, and live IRCTC fares powered by <strong>Maps of India Rail API</strong>
+      Fares and seat availability are shown only when published by a verified source; otherwise "Fare unavailable".
     </div>
   </div>
   <div class="api-telemetry-controls">
@@ -398,7 +398,7 @@
       </select>
     </div>
     <button type="button" class="telemetry-btn" onclick="fetchLiveApiFares()">
-      ⚡ Check Live Fares
+      Check Fares
     </button>
   </div>
 </div>
@@ -427,7 +427,7 @@
         <th>Duration</th>
         <th>Distance</th>
         <th>Running Days</th>
-        <th>Live Fares & Availability (API)</th>
+        <th>Fares &amp; Availability</th>
         <th>Halts & Booking</th>
       </tr>
     </thead>
@@ -480,7 +480,7 @@
           <span class="day-pill {% if t.days.sun %}active{% else %}inactive{% endif %}" title="Sunday">S</span>
         </td>
         <td class="api-fares-cell" id="api-cell-{{ t.trainno }}">
-          <span class="badge-api-loading">⚡ Loading live fares...</span>
+          <span class="badge-api-loading">Loading fares...</span>
         </td>
         <td>
           <a href="{{ t.schedule_url }}" class="action-link-btn" style="text-align: center; justify-content: center; display: block;">
@@ -550,7 +550,7 @@
     const quota = quotaSelect ? quotaSelect.value : 'GN';
 
     document.querySelectorAll('.api-fares-cell').forEach(cell => {
-      cell.innerHTML = '<span class="badge-api-loading">⚡ Querying Live API...</span>';
+      cell.innerHTML = '<span class="badge-api-loading">Loading fares...</span>';
     });
 
     try {
@@ -590,7 +590,7 @@
       console.warn("Could not fetch live fares:", err);
       // Replace every "Querying Live API..." badge so the table never stays stuck loading.
       document.querySelectorAll('.api-fares-cell').forEach(cell => {
-        cell.innerHTML = '<span class="badge-api-loading" style="color: #b91c1c; background: #fef2f2; border-color: #fecaca;">Live fares unavailable</span>'
+        cell.innerHTML = '<span class="badge-api-loading" style="color: #b91c1c; background: #fef2f2; border-color: #fecaca;">Fare unavailable</span>'
           + ' <button type="button" onclick="fetchLiveApiFares()" style="border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700; cursor: pointer;">Retry</button>';
       });
     }

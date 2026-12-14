@@ -185,17 +185,17 @@
   </div>
 </div>
 
-<!-- Live IRCTC Telemetry & Booking Strip -->
+<!-- Class fares strip (fares appear only when a verified fare source publishes them) -->
 <div class="api-telemetry-strip" style="background: linear-gradient(135deg, #f0fdf4 0%, #e0f2fe 100%); border: 1px solid #bae6fd; border-radius: 12px; padding: 16px 20px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.05);">
   <div style="display: flex; align-items: center; gap: 14px;">
     <div style="background: white; border: 1px solid #bfdbfe; border-radius: 20px; padding: 4px 10px; display: flex; align-items: center; gap: 6px;">
       <span style="width: 8px; height: 8px; border-radius: 50%; background: #16a34a; display: inline-block;"></span>
-      <span style="font-size: 11px; font-weight: 800; color: #0284c7; text-transform: uppercase;">MAPS OF INDIA LIVE RAIL API</span>
+      <span style="font-size: 11px; font-weight: 800; color: #0284c7; text-transform: uppercase;">CLASS FARES</span>
     </div>
     <div>
-      <div style="font-size: 13.5px; font-weight: 700; color: #0f172a;">Live Class Availability & Instant IRCTC Booking</div>
+      <div style="font-size: 13.5px; font-weight: 700; color: #0f172a;">Class Fares &amp; Availability</div>
       <div style="font-size: 12px; color: #64748b;">
-        Real-time berth telemetry and tickets for train #{{ train.trainno }}
+        Fares for train #{{ train.trainno }} are shown only when published by a verified source
         <span id="train-season-badge" style="display: none; margin-left: 8px; background: #fef3c7; color: #b45309; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 700; border: 1px solid #fde68a;"></span>
       </div>
     </div>
@@ -215,7 +215,7 @@
       </select>
     </div>
     <div id="train-detail-fares-row" style="display: flex; gap: 6px; flex-wrap: wrap;">
-      <span style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 9px; font-size: 11px; font-weight: 600; color: #64748b;">⚡ Querying live fares...</span>
+      <span style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 9px; font-size: 11px; font-weight: 600; color: #64748b;">Loading fares...</span>
     </div>
   </div>
 </div>
@@ -347,7 +347,7 @@
 
     const row = document.getElementById('train-detail-fares-row');
     if (row) {
-      row.innerHTML = '<span style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 9px; font-size: 11px; font-weight: 600; color: #64748b;">⚡ Querying live API...</span>';
+      row.innerHTML = '<span style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 9px; font-size: 11px; font-weight: 600; color: #64748b;">Loading fares...</span>';
     }
     // Replace the loading badge whenever live fares cannot be shown, so it never stays stuck.
     const showFareState = (message, isError) => {
@@ -360,7 +360,7 @@
       const url = `/api/railway-timetable/live-fares?trainno=${encodeURIComponent(trainno)}&origin=${encodeURIComponent({{ train.origin | tojson }})}&destination=${encodeURIComponent({{ train.destination | tojson }})}&travel_date=${encodeURIComponent(selectedDate)}&quota=${encodeURIComponent(quota)}`;
       const res = await fetch(url);
       if (!res.ok) {
-        showFareState(`Live fares unavailable right now (HTTP ${res.status}).`, true);
+        showFareState(`Fare unavailable (HTTP ${res.status}).`, true);
         return;
       }
       const data = await res.json();
@@ -385,11 +385,11 @@
           row.innerHTML = html;
         }
       } else {
-        showFareState('No live fares published for this train on the selected date and quota.', false);
+        showFareState('Fare unavailable', false);
       }
     } catch (e) {
       console.warn("Could not hydrate train schedule live fares:", e);
-      showFareState('Live fares could not be loaded. Check your connection and retry.', true);
+      showFareState('Fare unavailable: could not reach the server. Retry.', true);
     }
   }
 

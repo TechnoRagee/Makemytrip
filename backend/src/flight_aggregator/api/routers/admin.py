@@ -6,6 +6,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, BackgroundTasks
 from starlette.concurrency import run_in_threadpool
 from flight_aggregator.api.dependencies import require_admin_role
+from flight_aggregator.core.config import settings
 from flight_aggregator.services.audit_service import AuditService
 from flight_aggregator.services.refresher_service import FareRefresherService
 
@@ -42,6 +43,9 @@ async def trigger_refresh(
         resource_id="refresh_all_routes",
         metadata={"days_ahead": days_ahead, "run_in_background": run_in_background},
     )
+    if not settings.MOCK_DATA_ENABLED:
+        # No real fare source is configured; refreshing would only write generated fares.
+        return {"status": "skipped", "message": "No real fare source is configured; generated fares are disabled."}
     if run_in_background:
         background_tasks.add_task(FareRefresherService.refresh_all_routes, days_ahead)
         return {

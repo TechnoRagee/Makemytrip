@@ -46,6 +46,11 @@ class FareRefresherService:
         Executes a complete refresh cycle across all configured top routes.
         Returns execution statistics.
         """
+        if not settings.MOCK_DATA_ENABLED:
+            # The refresher re-collects fares through the (mock-backed) sources; with synthetic
+            # data disabled it would only write generated fares, so it does nothing.
+            logger.info("Fare refresh skipped: MOCK_DATA_ENABLED is false (no real fare source configured).")
+            return {"status": "skipped", "message": "No real fare source is configured; generated fares are disabled."}
         lock = cls._get_cycle_lock()
         if lock.locked() or cls._is_running_cycle:
             return {"status": "already_running", "message": "A refresh cycle is currently in progress."}
@@ -144,6 +149,9 @@ class FareRefresherService:
         """Launches the periodic background loop task."""
         if not settings.SCHEDULER_ENABLED:
             logger.info("Fare refresher scheduler is disabled via settings.")
+            return
+        if not settings.MOCK_DATA_ENABLED:
+            logger.info("Fare refresher scheduler not started: MOCK_DATA_ENABLED is false.")
             return
 
         if cls._background_task is None or cls._background_task.done():
