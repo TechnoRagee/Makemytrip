@@ -20,11 +20,15 @@ Env knobs:
   TEST_FLIGHT_DAYS      days of upcoming flights to mirror, default 7
 """
 
+import atexit
 import importlib.util
+import logging
 import os
 import secrets
+import shutil
 import string
 import sys
+import tempfile
 import time
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -154,6 +158,22 @@ import flight_aggregator.models  # noqa: E402,F401  (register all ORM tables)
 from flight_aggregator.models.aviation import Airline, Airport  # noqa: E402
 from flight_aggregator.models.bus import BusOperator  # noqa: E402
 from flight_aggregator.models.railway import RailwayStation  # noqa: E402
+import flight_aggregator.services.audit_service as audit_mod  # noqa: E402
+
+# The audit file logger opens its file on first use: point it at a temp folder before the app
+# is imported, so tests never write to the real logs/audit.log or logs/archive.
+PROD_AUDIT_LOG_FILE = audit_mod.AUDIT_LOG_FILE
+audit_mod.LOG_DIR = Path(tempfile.mkdtemp(prefix="flight_aggregator_test_logs_"))
+audit_mod.AUDIT_LOG_FILE = audit_mod.LOG_DIR / "audit.log"
+
+
+@atexit.register
+def _remove_test_logs(folder=audit_mod.LOG_DIR) -> None:
+    for handler in list(logging.getLogger("flight_aggregator.audit_stream").handlers):
+        handler.close()  # Windows cannot delete a file that is still open
+    shutil.rmtree(folder, ignore_errors=True)
+
+
 from flight_aggregator.api.app import app  # noqa: E402
 from flight_aggregator.workers import get_job_queue  # noqa: E402
 import flight_aggregator.workers.async_queue as async_queue_mod  # noqa: E402
@@ -170,6 +190,7 @@ def assert_test_isolation() -> None:
     assert core_db.engine.url.database == TEST_DB_NAME, "async engine not isolated"
     assert _redis_db_index(settings.REDIS_URL) == TEST_REDIS_DB, settings.REDIS_URL
     assert _redis_db_index(settings.REDIS_URL) != PROD_REDIS_DB
+    assert audit_mod.AUDIT_LOG_FILE != PROD_AUDIT_LOG_FILE, "audit log file not isolated"
 
 
 assert_test_isolation()

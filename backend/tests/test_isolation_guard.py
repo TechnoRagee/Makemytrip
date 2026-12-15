@@ -4,6 +4,7 @@ and loop-bound resources (Redis clients, job-queue workers) must not cross event
 """
 
 import asyncio
+from pathlib import Path
 
 import pymysql
 import pytest
@@ -151,3 +152,18 @@ def test_job_queue_shutdown_from_foreign_loop_is_safe():
         assert not q._worker_tasks and q._loop is None
     finally:
         loop_a.close()
+
+
+def test_audit_log_writes_to_temp_file_not_real_log():
+    import json
+    import logging
+    from logging.handlers import RotatingFileHandler
+    from flight_aggregator.services import audit_service
+
+    audit_service._get_audit_file_logger().info(json.dumps({"probe": "pytest-isolation"}))
+    # pytest adds its own capture handlers to the logger; only the app's own file handler matters
+    handlers = logging.getLogger("flight_aggregator.audit_stream").handlers
+    files = [Path(h.baseFilename) for h in handlers if isinstance(h, RotatingFileHandler)]
+    assert files == [audit_service.AUDIT_LOG_FILE.resolve()]
+    assert audit_service.AUDIT_LOG_FILE.resolve() != harness.PROD_AUDIT_LOG_FILE.resolve()
+    assert "pytest-isolation" in audit_service.AUDIT_LOG_FILE.read_text(encoding="utf-8")
