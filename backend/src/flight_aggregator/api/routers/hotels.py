@@ -5,7 +5,7 @@ Hotels Router: APIs for State and City Hotel Directories, Leaflet Geo-Points, an
 from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, HTTPException, Query
 from starlette.concurrency import run_in_threadpool
-from flight_aggregator.cache import get_cache
+from flight_aggregator.cache import get_or_load
 from flight_aggregator.core.logging import logger
 from flight_aggregator.core.security import escape_like_wildcards, sanitize_external_url
 from flight_aggregator.services.admin_service import get_db_connection
@@ -149,13 +149,7 @@ def _query_hotel_states_sync() -> Dict[str, Any]:
 @router.get("/states")
 async def get_all_hotel_states():
     """Returns all states with hotel counts and top cities."""
-    cache = await get_cache()
-    cached = await cache.get("hotels:states")
-    if cached:
-        return cached
-    res = await run_in_threadpool(_query_hotel_states_sync)
-    await cache.set("hotels:states", res, ttl_seconds=300)
-    return res
+    return await get_or_load("hotels:states", 300, lambda: run_in_threadpool(_query_hotel_states_sync))
 
 
 def _query_hotel_autocomplete_sync(term: str) -> Dict[str, Any]:
@@ -220,16 +214,10 @@ def _query_hotel_autocomplete_sync(term: str) -> Dict[str, Any]:
 async def autocomplete_hotel_destinations(q: str = Query(..., min_length=2, max_length=80)):
     """Provides autocomplete search for city destinations and hotel names."""
     term = q.strip()
-    cache = await get_cache()
-    cache_key = f"hotels:ac:{term.lower()}"
-    cached = await cache.get(cache_key)
-    if cached:
-        cached["query"] = q
-        return cached
-    res = await run_in_threadpool(_query_hotel_autocomplete_sync, term)
-    await cache.set(cache_key, res, ttl_seconds=180)
-    res["query"] = q
-    return res
+    res = await get_or_load(
+        f"hotels:ac:{term.lower()}", 180, lambda: run_in_threadpool(_query_hotel_autocomplete_sync, term)
+    )
+    return {**res, "query": q}
 
 
 def _query_hotel_item_detail_sync(hotel_identifier: str) -> Dict[str, Any]:
@@ -416,14 +404,9 @@ async def get_state_hotels_hub(state_slug: str):
     if slug_raw in ("null", "undefined", "") or len(slug_raw) > 120:
         raise HTTPException(status_code=400, detail="Invalid state slug")
 
-    cache = await get_cache()
-    cache_key = f"hotels:hub:{slug_raw}"
-    cached = await cache.get(cache_key)
-    if cached:
-        return cached
-    res = await run_in_threadpool(_query_state_hotels_hub_sync, state_slug, slug_raw)
-    await cache.set(cache_key, res, ttl_seconds=300)
-    return res
+    return await get_or_load(
+        f"hotels:hub:{slug_raw}", 300, lambda: run_in_threadpool(_query_state_hotels_hub_sync, state_slug, slug_raw)
+    )
 
 
 def _query_city_hotels_detail_sync(state_slug: str, city_slug: str, category: Optional[str]) -> Dict[str, Any]:
@@ -640,13 +623,12 @@ async def get_city_hotels_detail(state_slug: str, city_slug: str, category: Opti
     c_slug_raw = city_slug.lower().strip().replace(".html", "")
     c_slug = CITY_SLUG_ALIASES.get(c_slug_raw, c_slug_raw)
     cat_key = (category or "all").strip().lower()
-    cache = await get_cache()
-    cache_key = f"hotels:city:{s_slug}:{c_slug}:{cat_key}"
-    cached = await cache.get(cache_key)
-    if cached:
-        return cached
-    res = await run_in_threadpool(_query_city_hotels_detail_sync, state_slug, city_slug, category)
-    await cache.set(cache_key, res, ttl_seconds=300)
-    return res
+    res = await get_or_load(
+        f"hotels:city:{s_slug}:{c_slug}:{cat_key}",
+        300,
+        lambda: run_in_threadpool(_query_city_hotels_detail_sync, state_slug, city_slug, category),
+    )
+    # The key ignores the category's letter case, so echo back what this request asked for
+    return {**res, "category_filter": category or "all"}
 
 

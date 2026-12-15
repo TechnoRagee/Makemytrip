@@ -3,10 +3,11 @@ Redis cache implementation using redis.asyncio.
 """
 
 import asyncio
-import json
 import weakref
 from typing import Any, Optional
+from flight_aggregator.cache import serialization
 from flight_aggregator.cache.base import BaseCache
+from flight_aggregator.cache.sections import CACHE_SECTIONS
 from flight_aggregator.core.logging import logger
 
 try:
@@ -14,6 +15,16 @@ try:
     HAS_REDIS = True
 except ImportError:
     HAS_REDIS = False
+
+# Counter shared by all processes, increased by every invalidation (see BaseCache.generation)
+GENERATION_KEY = "cache:generation"
+
+# Compare and store in one step, so an invalidation cannot slip in between
+_SET_IF_GENERATION = """
+if (redis.call('GET', KEYS[1]) or '0') ~= ARGV[1] then return 0 end
+redis.call('SETEX', KEYS[2], ARGV[2], ARGV[3])
+return 1
+"""
 
 
 class RedisCache(BaseCache):
@@ -48,7 +59,7 @@ class RedisCache(BaseCache):
             if val is None:
                 return None
             try:
-                return json.loads(val)
+                return serialization.loads(val)
             except Exception:
                 return val
         except Exception as e:
@@ -58,9 +69,9 @@ class RedisCache(BaseCache):
     async def set(self, key: str, value: Any, ttl_seconds: Optional[int] = None) -> None:
         try:
             client = await self._get_client()
-            # Always JSON-encode so get()'s json.loads round-trips types exactly
+            # Always JSON-encode so get()'s JSON decoding round-trips types exactly
             # (a raw "123" string would otherwise come back as int 123).
-            serialized = json.dumps(value)
+            serialized = serialization.dumps(value)
             if ttl_seconds:
                 await client.setex(key, ttl_seconds, serialized)
             else:
@@ -68,26 +79,51 @@ class RedisCache(BaseCache):
         except Exception as e:
             logger.warning(f"Redis set failed for key {key}: {e}")
 
+    async def generation(self) -> Optional[str]:
+        try:
+            client = await self._get_client()
+            return await client.get(GENERATION_KEY) or "0"
+        except Exception as e:
+            logger.warning(f"Redis generation lookup failed: {e}")
+            return None
+
+    async def set_if_generation(self, key: str, value: Any, ttl_seconds: int, generation: str) -> bool:
+        try:
+            client = await self._get_client()
+            stored = await client.eval(
+                _SET_IF_GENERATION, 2, GENERATION_KEY, key, generation, ttl_seconds, serialization.dumps(value)
+            )
+            return bool(stored)
+        except Exception as e:
+            logger.warning(f"Redis set failed for key {key}: {e}")
+            return False
+
     async def delete(self, key: str) -> None:
         try:
             client = await self._get_client()
+            await client.incr(GENERATION_KEY)
             await client.delete(key)
         except Exception as e:
             logger.warning(f"Redis delete failed for key {key}: {e}")
 
+    async def delete_pattern_or_raise(self, pattern: str) -> int:
+        """Like delete_pattern, but a Redis error is raised instead of logged."""
+        client = await self._get_client()
+        await client.incr(GENERATION_KEY)  # before the scan: loads already running will not be stored
+        deleted = 0
+        batch = []
+        async for key in client.scan_iter(match=pattern, count=200):
+            batch.append(key)
+            if len(batch) >= 200:
+                deleted += int(await client.delete(*batch))
+                batch.clear()
+        if batch:
+            deleted += int(await client.delete(*batch))
+        return deleted
+
     async def delete_pattern(self, pattern: str) -> int:
         try:
-            client = await self._get_client()
-            deleted = 0
-            batch = []
-            async for key in client.scan_iter(match=pattern, count=200):
-                batch.append(key)
-                if len(batch) >= 200:
-                    deleted += int(await client.delete(*batch))
-                    batch.clear()
-            if batch:
-                deleted += int(await client.delete(*batch))
-            return deleted
+            return await self.delete_pattern_or_raise(pattern)
         except Exception as e:
             logger.warning(f"Redis delete_pattern failed for pattern {pattern}: {e}")
             return 0
@@ -102,8 +138,9 @@ class RedisCache(BaseCache):
 
     async def clear(self) -> None:
         # Clear application namespaces via SCAN+DEL rather than global FLUSHDB
-        for prefix in ("hotels:*", "flights:*", "trains:*", "buses:*", "trips:*", "fares:*", "status:*"):
-            await self.delete_pattern(prefix)
+        for patterns in CACHE_SECTIONS.values():
+            for pattern in patterns:
+                await self.delete_pattern(pattern)
 
     async def health_check(self) -> bool:
         try:

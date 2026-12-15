@@ -2,10 +2,11 @@
 Unified Cache factory and singleton provider.
 """
 
-from typing import Optional
+from typing import Any, Optional
 from flight_aggregator.core.config import settings
 from flight_aggregator.core.logging import logger
 from flight_aggregator.cache.base import BaseCache
+from flight_aggregator.cache.loader import Loader, load_through
 from flight_aggregator.cache.memory_cache import MemoryCache
 from flight_aggregator.cache.redis_cache import RedisCache
 
@@ -43,4 +44,16 @@ async def get_cache() -> BaseCache:
     return _cache_instance
 
 
-__all__ = ["BaseCache", "MemoryCache", "RedisCache", "get_cache"]
+async def get_or_load(key: str, ttl_seconds: int, loader: Loader) -> Any:
+    """
+    Return the cached value for `key`, or run `loader` once, cache its result and return it.
+
+    Concurrent callers of the same key share one loader run, so treat the result as read-only.
+    `loader` takes no arguments and is awaited, e.g. lambda: run_in_threadpool(query, arg).
+    It must not use request-scoped resources (a DB session), because it can outlive the request.
+    A None result and exceptions are passed on but not cached.
+    """
+    return await load_through(await get_cache(), key, ttl_seconds, loader)
+
+
+__all__ = ["BaseCache", "MemoryCache", "RedisCache", "get_cache", "get_or_load"]

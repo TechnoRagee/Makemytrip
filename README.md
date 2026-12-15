@@ -238,6 +238,16 @@ curl -X GET "http://127.0.0.1:8000/fares?flight_number=6E-100" \
 
 ---
 
+## Clearing the Cache After a Direct SQL Import
+
+Hotel edits made in the admin panel clear the hotel cache automatically. After importing straight into MySQL, run:
+```bash
+python backend/scripts/clear_cache.py --all            # or only some: hotels flights trains buses
+```
+Use the same `REDIS_URL` as the server. If the server is using the in-memory cache, restart it instead.
+
+---
+
 ## Docker Compose Deployment
 
 To run the complete production stack (PostgreSQL, Redis, FastAPI, Celery Worker):

@@ -7,7 +7,6 @@ and instant autocomplete search.
 import json
 import re
 import math
-import uuid
 from datetime import datetime
 from typing import List, Dict, Any, Optional
 from flight_aggregator.core.security import dumps_safe_json_ld, escape_like_wildcards
@@ -303,7 +302,8 @@ class FlightScheduleService:
         conn = cls.get_connection()
         try:
             cursor = conn.cursor()
-            # Fetch Route or dynamically create if valid commercial airports
+            # A pair with no stored route still gets a page (distance only, no flights). Viewing a page
+            # never writes: routes are created in the admin panel or by the collection pipeline.
             route_row = cursor.execute("""
                 SELECT id, distance_km FROM routes
                 WHERE origin_airport_id = ? AND destination_airport_id = ?
@@ -314,13 +314,7 @@ class FlightScheduleService:
                     orig_airport.get("latitude"), orig_airport.get("longitude"),
                     dest_airport.get("latitude"), dest_airport.get("longitude")
                 )
-                now_str = datetime.now().isoformat()
-                cursor.execute("""
-                    INSERT INTO routes (origin_airport_id, destination_airport_id, distance_km, uuid, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                """, (orig_airport["id"], dest_airport["id"], float(dist_km), str(uuid.uuid4()), now_str, now_str))
-                conn.commit()
-                route_id = cursor.lastrowid
+                route_id = None  # matches no flights below
                 distance_km = float(dist_km)
             else:
                 route_id = route_row["id"]

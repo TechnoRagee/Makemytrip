@@ -6,7 +6,7 @@ Supports environment variables and .env file loading.
 from typing import List, Optional
 from urllib.parse import quote_plus
 
-from pydantic import model_validator, field_validator
+from pydantic import Field, model_validator, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Placeholder credentials that ship with the code / .env examples. Acceptable for local
@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
     CACHE_BACKEND: str = "auto"  # 'auto', 'redis', 'memory'
     CACHE_TTL_SECONDS: int = 900  # 15 minutes default for flight search cache
+    CACHE_MEMORY_MAX_MB: int = Field(default=64, ge=1)  # in-memory fallback: oldest-used entries go first
 
     # Queue & Worker Configuration
     QUEUE_BACKEND: str = "auto"  # 'auto', 'celery', 'asyncio'

@@ -18,6 +18,16 @@ class BaseCache(ABC):
         pass
 
     @abstractmethod
+    async def generation(self) -> Optional[str]:
+        """Marker that changes whenever cached data is invalidated. None if the cache is unreachable."""
+        pass
+
+    @abstractmethod
+    async def set_if_generation(self, key: str, value: Any, ttl_seconds: int, generation: str) -> bool:
+        """Store the value only if nothing was invalidated since `generation` was read."""
+        pass
+
+    @abstractmethod
     async def delete(self, key: str) -> None:
         """Remove key from cache."""
         pass
