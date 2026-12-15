@@ -35,8 +35,11 @@ RUN pip install --no-cache-dir -r /app/requirements.txt
 # Copy only required runtime application, frontend, and migration artifacts
 COPY backend/src/ /app/backend/src/
 COPY backend/scripts/ /app/backend/scripts/
+COPY backend/data/ /app/backend/data/
 COPY frontend/ /app/frontend/
 COPY database/ /app/database/
+COPY left-panels/ /app/left-panels/
+COPY railway-timetable/ /app/railway-timetable/
 
 # Create unprivileged user and ensure log & Playwright paths exist with strict ownership
 RUN addgroup --system appgroup && \

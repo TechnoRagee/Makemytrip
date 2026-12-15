@@ -982,6 +982,10 @@ class SecurityAuditVerificationTests(unittest.TestCase):
         self.assertIn("HEALTHCHECK", dockerfile)
         self.assertIn("COPY frontend/ /app/frontend/", dockerfile)
         self.assertIn("COPY database/ /app/database/", dockerfile)
+        # Runtime folders outside backend/src: side panels, railway images, city-bus downloads
+        for folder in ("left-panels", "railway-timetable", "backend/data"):
+            self.assertIn(f"COPY {folder}/ /app/{folder}/", dockerfile)
+            self.assertTrue((root_dir / folder).is_dir())
         self.assertNotIn("libpq-dev", dockerfile)
         self.assertNotIn("build-essential", dockerfile)
         self.assertNotIn("--reload", dockerfile)
