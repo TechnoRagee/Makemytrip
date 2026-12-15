@@ -100,7 +100,7 @@ Makemytrip/
 │   └── README.md               # Database schema & setup documentation
 │
 ├── frontend/                   # Modern Web Application (MakeMyTrip UI)
-│   ├── index.html              # Multi-modal search hub, cards & modals
+│   ├── hotels.html, buses.html # Pages served by the backend (with the other *.html files)
 │   ├── css/style.css           # Design system tokens, responsive grid
 │   ├── js/app.js               # Client API integration, autocomplete, filters
 │   └── README.md               # Frontend run guide
@@ -143,12 +143,8 @@ uvicorn flight_aggregator.api.app:app --host 127.0.0.1 --port 8000 --reload
 * **Interactive Swagger UI**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 * **ReDoc Documentation**: [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
 
-### 5. Launch Frontend Web App
-Simply open [`frontend/index.html`](file:///c:/Users/User/OneDrive/Desktop/Makemytrip/frontend/index.html) in your web browser, or serve it locally:
-```powershell
-python -m http.server 3000 --directory frontend
-```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+### 5. Open the Website
+The backend serves the frontend, so no separate web server is needed. With the server from step 4 running, open [http://localhost:8000](http://localhost:8000) in your browser.
 
 ---
 
