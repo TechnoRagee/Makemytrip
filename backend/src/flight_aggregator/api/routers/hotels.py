@@ -490,7 +490,8 @@ def _query_city_hotels_detail_sync(state_slug: str, city_slug: str, category: Op
         cat_str = category if isinstance(category, str) else None
         if cat_str and cat_str.strip() and cat_str.lower() != "all":
             esc_cat = escape_like_wildcards(cat_str)
-            sql += " AND (category LIKE ? ESCAPE '!' OR ? LIKE CONCAT('%', category, '%'))"
+            # %% is a literal % here: PyMySQL treats a single % as a parameter marker
+            sql += " AND (category LIKE ? ESCAPE '!' OR ? LIKE CONCAT('%%', category, '%%'))"
             params.extend([f"%{esc_cat}%", cat_str.strip()])
 
         sql += " ORDER BY rating DESC, name ASC"
