@@ -3,6 +3,7 @@ Redis cache implementation using redis.asyncio.
 """
 
 import asyncio
+import time
 import weakref
 from typing import Any, Optional
 from flight_aggregator.cache import serialization
@@ -12,9 +13,11 @@ from flight_aggregator.core.logging import logger
 
 try:
     import redis.asyncio as aioredis
+    from redis.exceptions import ConnectionError as RedisConnectionError, TimeoutError as RedisTimeoutError
     HAS_REDIS = True
 except ImportError:
     HAS_REDIS = False
+    RedisConnectionError = RedisTimeoutError = ConnectionError
 
 # Counter shared by all processes, increased by every invalidation (see BaseCache.generation)
 GENERATION_KEY = "cache:generation"
@@ -27,6 +30,15 @@ return 1
 """
 
 
+# After a connection failure Redis is skipped for this long, so an outage costs one slow request
+# now and then instead of several timeouts on every page.
+RETRY_AFTER_SECONDS = 10.0
+
+
+class RedisPausedError(Exception):
+    """Redis failed moments ago and is not being contacted yet."""
+
+
 class RedisCache(BaseCache):
     def __init__(self, redis_url: str):
         self.redis_url = redis_url
@@ -36,8 +48,19 @@ class RedisCache(BaseCache):
         # causes "attached to a different loop" errors and can hang loop shutdown.
         # Weak keys let a client be dropped once its loop is garbage-collected.
         self._clients: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, Any]" = weakref.WeakKeyDictionary()
+        self._paused_until = 0.0
 
-    async def _get_client(self):
+    def note_failure(self, exc: Exception, action: str) -> None:
+        """Log a failed operation; a connection problem also pauses further use of Redis."""
+        if isinstance(exc, RedisPausedError):
+            return
+        logger.warning(f"Redis {action} failed: {exc}")
+        if isinstance(exc, (RedisConnectionError, RedisTimeoutError, OSError, asyncio.TimeoutError)):
+            self._paused_until = time.monotonic() + RETRY_AFTER_SECONDS
+
+    async def _get_client(self, even_if_paused: bool = False):
+        if not even_if_paused and time.monotonic() < self._paused_until:
+            raise RedisPausedError("Redis is paused after a connection failure")
         if not HAS_REDIS:
             raise RuntimeError("redis package is not installed.")
         loop = asyncio.get_running_loop()
@@ -48,6 +71,7 @@ class RedisCache(BaseCache):
                 encoding="utf-8",
                 decode_responses=True,
                 socket_connect_timeout=2.0,
+                socket_timeout=5.0,
             )
             self._clients[loop] = client
         return client
@@ -63,7 +87,7 @@ class RedisCache(BaseCache):
             except Exception:
                 return val
         except Exception as e:
-            logger.warning(f"Redis get failed for key {key}: {e}")
+            self.note_failure(e, f"get for key {key}")
             return None
 
     async def set(self, key: str, value: Any, ttl_seconds: Optional[int] = None) -> None:
@@ -77,14 +101,14 @@ class RedisCache(BaseCache):
             else:
                 await client.set(key, serialized)
         except Exception as e:
-            logger.warning(f"Redis set failed for key {key}: {e}")
+            self.note_failure(e, f"set for key {key}")
 
     async def generation(self) -> Optional[str]:
         try:
             client = await self._get_client()
             return await client.get(GENERATION_KEY) or "0"
         except Exception as e:
-            logger.warning(f"Redis generation lookup failed: {e}")
+            self.note_failure(e, "generation lookup")
             return None
 
     async def set_if_generation(self, key: str, value: Any, ttl_seconds: int, generation: str) -> bool:
@@ -95,20 +119,20 @@ class RedisCache(BaseCache):
             )
             return bool(stored)
         except Exception as e:
-            logger.warning(f"Redis set failed for key {key}: {e}")
+            self.note_failure(e, f"set for key {key}")
             return False
 
     async def delete(self, key: str) -> None:
         try:
-            client = await self._get_client()
+            client = await self._get_client(even_if_paused=True)  # never skip an invalidation
             await client.incr(GENERATION_KEY)
             await client.delete(key)
         except Exception as e:
-            logger.warning(f"Redis delete failed for key {key}: {e}")
+            self.note_failure(e, f"delete for key {key}")
 
     async def delete_pattern_or_raise(self, pattern: str) -> int:
         """Like delete_pattern, but a Redis error is raised instead of logged."""
-        client = await self._get_client()
+        client = await self._get_client(even_if_paused=True)  # never skip an invalidation
         await client.incr(GENERATION_KEY)  # before the scan: loads already running will not be stored
         deleted = 0
         batch = []
@@ -125,7 +149,7 @@ class RedisCache(BaseCache):
         try:
             return await self.delete_pattern_or_raise(pattern)
         except Exception as e:
-            logger.warning(f"Redis delete_pattern failed for pattern {pattern}: {e}")
+            self.note_failure(e, f"delete_pattern for pattern {pattern}")
             return 0
 
     async def exists(self, key: str) -> bool:
@@ -144,8 +168,9 @@ class RedisCache(BaseCache):
 
     async def health_check(self) -> bool:
         try:
-            client = await self._get_client()
+            client = await self._get_client(even_if_paused=True)
             res = await client.ping()
+            self._paused_until = 0.0
             return bool(res)
         except Exception:
             return False

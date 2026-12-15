@@ -240,7 +240,7 @@ curl -X GET "http://127.0.0.1:8000/fares?flight_number=6E-100" \
 
 ## Clearing the Cache After a Direct SQL Import
 
-Hotel edits made in the admin panel clear the hotel cache automatically. After importing straight into MySQL, run:
+Public pages keep their data in the cache: schedules, timetables and routes for 30 minutes, autocomplete for 5 minutes, sitemaps for 6 hours. Admin panel edits and uploads, and the AirLabs import script, clear the affected section themselves. After importing straight into MySQL, run:
 ```bash
 python backend/scripts/clear_cache.py --all            # or only some: hotels flights trains buses
 ```

@@ -19,6 +19,8 @@ from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
 from flight_aggregator.api.dependencies import require_admin_role
+from flight_aggregator.cache import cached_query
+from flight_aggregator.cache.sections import TTL_AUTOCOMPLETE, TTL_SCHEDULES, TTL_SITEMAP
 from flight_aggregator.services.audit_service import AuditService
 from flight_aggregator.services.flight_schedule_service import FlightScheduleService
 
@@ -36,8 +38,8 @@ router = APIRouter(tags=["Flight Schedule SSR & SEO"])
 @router.get("/flight-schedule/index.html", response_class=HTMLResponse)
 async def flight_schedule_index(request: Request):
     """Master Flight Schedule directory listing popular routes and all airports."""
-    popular = await run_in_threadpool(FlightScheduleService.get_popular_routes, limit=40)
-    airports = await run_in_threadpool(FlightScheduleService.get_all_airports)
+    popular = await cached_query("flight_schedule:popular", TTL_SCHEDULES, FlightScheduleService.get_popular_routes, limit=40)
+    airports = await cached_query("flight_schedule:airports", TTL_SCHEDULES, FlightScheduleService.get_all_airports)
 
     return templates.TemplateResponse(
         request=request,
@@ -52,9 +54,9 @@ async def flight_schedule_index(request: Request):
 @router.get("/flight-schedule/{source}-flight-schedule.html", response_class=HTMLResponse)
 async def flights_from_city_page(request: Request, source: str):
     """SSR page for all direct flight departures from a source city."""
-    data = await run_in_threadpool(FlightScheduleService.get_flights_from_city, source)
+    data = await cached_query("flight_schedule:from", TTL_SCHEDULES, FlightScheduleService.get_flights_from_city, source)
     if not data:
-        popular = await run_in_threadpool(FlightScheduleService.get_popular_routes, limit=10)
+        popular = await cached_query("flight_schedule:popular", TTL_SCHEDULES, FlightScheduleService.get_popular_routes, limit=10)
         return templates.TemplateResponse(
             request=request,
             name="flight_schedule/404.html",
@@ -87,9 +89,9 @@ async def flights_from_city_page(request: Request, source: str):
 @router.get("/flight-schedule/flights-to-{destination}.html", response_class=HTMLResponse)
 async def flights_to_city_page(request: Request, destination: str):
     """SSR page for all direct flight arrivals landing at a destination city (Template B)."""
-    data = await run_in_threadpool(FlightScheduleService.get_flights_to_city, destination)
+    data = await cached_query("flight_schedule:to", TTL_SCHEDULES, FlightScheduleService.get_flights_to_city, destination)
     if not data:
-        popular = await run_in_threadpool(FlightScheduleService.get_popular_routes, limit=10)
+        popular = await cached_query("flight_schedule:popular", TTL_SCHEDULES, FlightScheduleService.get_popular_routes, limit=10)
         return templates.TemplateResponse(
             request=request,
             name="flight_schedule/404.html",
@@ -133,6 +135,16 @@ async def flights_to_city_page(request: Request, destination: str):
     )
 
 
+def _resolve_route_sync(slug: str) -> Optional[Dict[str, Any]]:
+    """Try every split of 'new-delhi-mumbai' into origin and destination until one is a real pair."""
+    parts = slug.split("-")
+    for i in range(1, len(parts)):
+        res = FlightScheduleService.get_route_schedule("-".join(parts[:i]), "-".join(parts[i:]))
+        if res:
+            return res
+    return None
+
+
 @router.get("/flight-schedule/{route_slug}.html", response_class=HTMLResponse)
 async def city_pair_flight_schedule_page(
     request: Request,
@@ -156,7 +168,7 @@ async def city_pair_flight_schedule_page(
     # Split slug by '-'
     parts = normalized_slug.split("-")
     if len(parts) < 2:
-        popular = await run_in_threadpool(FlightScheduleService.get_popular_routes, limit=10)
+        popular = await cached_query("flight_schedule:popular", TTL_SCHEDULES, FlightScheduleService.get_popular_routes, limit=10)
         return templates.TemplateResponse(
             request=request,
             name="flight_schedule/404.html",
@@ -167,19 +179,10 @@ async def city_pair_flight_schedule_page(
             status_code=404
         )
 
-    def _resolve_route_sync():
-        for i in range(1, len(parts)):
-            src = "-".join(parts[:i])
-            dest = "-".join(parts[i:])
-            res = FlightScheduleService.get_route_schedule(src, dest)
-            if res:
-                return res
-        return None
-
-    schedule_data = await run_in_threadpool(_resolve_route_sync)
+    schedule_data = await cached_query("flight_schedule:page", TTL_SCHEDULES, _resolve_route_sync, normalized_slug)
 
     if not schedule_data:
-        popular = await run_in_threadpool(FlightScheduleService.get_popular_routes, limit=10)
+        popular = await cached_query("flight_schedule:popular", TTL_SCHEDULES, FlightScheduleService.get_popular_routes, limit=10)
         return templates.TemplateResponse(
             request=request,
             name="flight_schedule/404.html",
@@ -252,7 +255,7 @@ async def flight_schedule_sitemap_xml(request: Request):
     from flight_aggregator.services.sitemap_service import SitemapService, build_urlset_xml, resolve_sitemap_base_url
 
     base_url = resolve_sitemap_base_url(request)
-    entries = await run_in_threadpool(SitemapService.get_flight_schedule_urls)
+    entries = await cached_query("flight_schedule:sitemap", TTL_SITEMAP, SitemapService.get_flight_schedule_urls)
     return Response(content=build_urlset_xml(base_url, entries), media_type="application/xml")
 
 
@@ -263,7 +266,7 @@ async def flight_schedule_sitemap_xml(request: Request):
 @router.get("/api/flight-schedule/autocomplete/airports")
 async def autocomplete_airports_api(q: str = Query(..., min_length=1, max_length=80)):
     """Search airports and cities by name or IATA code."""
-    return await run_in_threadpool(FlightScheduleService.autocomplete_airports, q)
+    return await cached_query("flight_schedule:ac", TTL_AUTOCOMPLETE, FlightScheduleService.autocomplete_airports, q.strip().lower())
 
 
 @router.get("/api/flight-schedule/schedule")
@@ -272,7 +275,7 @@ async def get_flight_schedule_api(
     destination: str = Query(..., max_length=80, description="Destination city or airport code")
 ):
     """JSON API to fetch flight schedule between two cities."""
-    data = await run_in_threadpool(FlightScheduleService.get_route_schedule, source, destination)
+    data = await cached_query("flight_schedule:route", TTL_SCHEDULES, FlightScheduleService.get_route_schedule, source, destination)
     if not data:
         raise HTTPException(status_code=404, detail=f"No flight schedule found between '{source}' and '{destination}'")
     return data

@@ -126,10 +126,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self, bucket_key: str, now: float, window_start: float, limit: int
     ) -> Optional[Tuple[int, float]]:
         """Check sliding window via Redis sorted set when RedisCache is active; returns (count, oldest_ts) or None."""
+        cache = await get_cache()
+        if not isinstance(cache, RedisCache):
+            return None
         try:
-            cache = await get_cache()
-            if not isinstance(cache, RedisCache):
-                return None
             client = await cache._get_client()
             redis_key = f"rl:{bucket_key}"
             member = f"{now:.6f}:{uuid.uuid4().hex[:8]}"
@@ -148,7 +148,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             await pipe2.execute()
             return count_int, now
         except Exception as redis_err:
-            logger.warning(f"Redis rate-limit fallback to bounded memory: {redis_err}")
+            cache.note_failure(redis_err, "rate-limit check (using bounded memory instead)")
             return None
 
     def _check_memory_limit(

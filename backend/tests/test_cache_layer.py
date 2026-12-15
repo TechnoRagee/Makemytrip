@@ -51,6 +51,9 @@ async def backend(request, monkeypatch):
         await (await cache._get_client()).flushdb()
     monkeypatch.setattr(cache_mod, "_cache_instance", cache)
     yield cache
+    if isinstance(cache, RedisCache):
+        # An unclosed socket collected later in a worker thread can break the Windows event loop
+        await (await cache._get_client(even_if_paused=True)).aclose()
 
 
 @pytest.fixture

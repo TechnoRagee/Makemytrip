@@ -2,7 +2,12 @@
 Unified Cache factory and singleton provider.
 """
 
-from typing import Any, Optional
+import hashlib
+import json
+from typing import Any, Callable, Optional
+
+from starlette.concurrency import run_in_threadpool
+
 from flight_aggregator.core.config import settings
 from flight_aggregator.core.logging import logger
 from flight_aggregator.cache.base import BaseCache
@@ -56,4 +61,20 @@ async def get_or_load(key: str, ttl_seconds: int, loader: Loader) -> Any:
     return await load_through(await get_cache(), key, ttl_seconds, loader)
 
 
-__all__ = ["BaseCache", "MemoryCache", "RedisCache", "get_cache", "get_or_load"]
+def make_key(prefix: str, *args: Any, **kwargs: Any) -> str:
+    """Unambiguous key for a call: JSON keeps arguments that contain separators apart."""
+    if not args and not kwargs:
+        return prefix
+    params = json.dumps([args, kwargs], sort_keys=True, separators=(",", ":"))
+    if len(params) > 200:
+        params = hashlib.sha256(params.encode()).hexdigest()
+    return f"{prefix}:{params}"
+
+
+async def cached_query(prefix: str, ttl_seconds: int, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    """Run a blocking query function in the thread pool through get_or_load, keyed by its arguments."""
+    key = make_key(prefix, *args, **kwargs)
+    return await get_or_load(key, ttl_seconds, lambda: run_in_threadpool(func, *args, **kwargs))
+
+
+__all__ = ["BaseCache", "MemoryCache", "RedisCache", "cached_query", "get_cache", "get_or_load", "make_key"]

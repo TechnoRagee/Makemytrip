@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from flight_aggregator.cache import get_cache
+from flight_aggregator.cache.sections import CACHE_SECTIONS, TABLE_SECTIONS
 from flight_aggregator.core.config import settings
 from flight_aggregator.core.logging import logger
 from flight_aggregator.core.security import (
@@ -24,13 +25,15 @@ from flight_aggregator.services.audit_service import AuditService
 
 async def _invalidate_table_caches(table_key: str) -> None:
     """Clear relevant cached read responses after Admin writes."""
-    if table_key != "hotels":
+    section = TABLE_SECTIONS.get(table_key)
+    if not section:
         return
     try:
         cache = await get_cache()
-        await cache.delete_pattern("hotels:*")
+        for pattern in CACHE_SECTIONS[section]:
+            await cache.delete_pattern(pattern)
     except Exception as exc:
-        logger.warning(f"Failed to invalidate hotels cache after admin write: {exc}")
+        logger.warning(f"Failed to invalidate {section} cache after admin write: {exc}")
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB upload limit
 ALLOWED_UPLOAD_EXTENSIONS = {".xlsx", ".xls", ".csv", ".tsv", ".docx", ".json", ".txt"}

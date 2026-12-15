@@ -4,7 +4,30 @@ from typing import Dict, Tuple
 
 CACHE_SECTIONS: Dict[str, Tuple[str, ...]] = {
     "hotels": ("hotels:*",),
-    "flights": ("flight_search:*",),
-    "trains": ("train_search:*",),
-    "buses": ("bus_search:*",),
+    "flights": ("flight_search:*", "flight_schedule:*"),
+    "trains": ("train_search:*", "rail:*"),
+    "buses": ("bus_search:*", "city_bus:*"),
 }
+
+# Admin table -> section to clear after an edit or import
+TABLE_SECTIONS: Dict[str, str] = {
+    "flights": "flights",
+    "flight_schedules": "flights",
+    "airports": "flights",
+    "airlines": "flights",
+    "routes": "flights",
+    "rail_time": "trains",
+    "rail_route": "trains",
+    "rail_stations": "trains",
+    "bus_info": "buses",
+    "bus_route_info": "buses",
+    "intracity_bus_routes": "buses",
+    "bus_services": "buses",
+    "bus_operators": "buses",
+    "hotels": "hotels",
+}
+
+# How long public page data stays cached, in seconds
+TTL_SCHEDULES = 30 * 60
+TTL_AUTOCOMPLETE = 5 * 60
+TTL_SITEMAP = 6 * 60 * 60

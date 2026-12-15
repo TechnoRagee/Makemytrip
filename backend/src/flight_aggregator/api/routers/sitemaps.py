@@ -10,6 +10,8 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import PlainTextResponse
 from starlette.concurrency import run_in_threadpool
 
+from flight_aggregator.cache import cached_query
+from flight_aggregator.cache.sections import TTL_SITEMAP
 from flight_aggregator.services.sitemap_service import (
     SitemapService,
     build_sitemap_index_xml,
@@ -57,7 +59,7 @@ async def main_pages_sitemap(request: Request):
 async def flight_schedule_sitemap_alias(request: Request):
     """Dedicated XML sitemap for Flight Schedules section (/flight-schedule/sitemap.xml)."""
     base_url = resolve_sitemap_base_url(request)
-    entries = await run_in_threadpool(SitemapService.get_flight_schedule_urls)
+    entries = await cached_query("flight_schedule:sitemap", TTL_SITEMAP, SitemapService.get_flight_schedule_urls)
     return Response(content=build_urlset_xml(base_url, entries), media_type="application/xml")
 
 
@@ -65,7 +67,7 @@ async def flight_schedule_sitemap_alias(request: Request):
 async def railway_timetable_sitemap_alt(request: Request):
     """Named XML sitemap alias for Railway Timetable section."""
     base_url = resolve_sitemap_base_url(request)
-    entries = await run_in_threadpool(SitemapService.get_railway_timetable_urls)
+    entries = await cached_query("rail:sitemap", TTL_SITEMAP, SitemapService.get_railway_timetable_urls)
     return Response(content=build_urlset_xml(base_url, entries), media_type="application/xml")
 
 
@@ -74,7 +76,7 @@ async def railway_timetable_sitemap_alt(request: Request):
 async def hotels_sitemap(request: Request):
     """Dedicated XML sitemap containing all state, city, and individual hotel URLs."""
     base_url = resolve_sitemap_base_url(request)
-    entries = await run_in_threadpool(SitemapService.get_hotels_urls)
+    entries = await cached_query("hotels:sitemap", TTL_SITEMAP, SitemapService.get_hotels_urls)
     return Response(content=build_urlset_xml(base_url, entries), media_type="application/xml")
 
 
@@ -90,7 +92,7 @@ async def buses_sitemap(request: Request):
 async def dtc_bus_sitemap_alias(request: Request):
     """Dedicated XML sitemap for all Delhi DTC bus routes."""
     base_url = resolve_sitemap_base_url(request)
-    entries = await run_in_threadpool(SitemapService.get_city_bus_urls, "Delhi", "dtc-bus-route")
+    entries = await cached_query("city_bus:sitemap", TTL_SITEMAP, SitemapService.get_city_bus_urls, "Delhi", "dtc-bus-route")
     return Response(content=build_urlset_xml(base_url, entries), media_type="application/xml")
 
 
@@ -98,7 +100,7 @@ async def dtc_bus_sitemap_alias(request: Request):
 async def best_bus_sitemap_alias(request: Request):
     """Dedicated XML sitemap for all Mumbai BEST bus routes."""
     base_url = resolve_sitemap_base_url(request)
-    entries = await run_in_threadpool(SitemapService.get_city_bus_urls, "Mumbai", "best-bus-route")
+    entries = await cached_query("city_bus:sitemap", TTL_SITEMAP, SitemapService.get_city_bus_urls, "Mumbai", "best-bus-route")
     return Response(content=build_urlset_xml(base_url, entries), media_type="application/xml")
 
 
@@ -106,7 +108,7 @@ async def best_bus_sitemap_alias(request: Request):
 async def bmtc_bus_sitemap_alias(request: Request):
     """Dedicated XML sitemap for all Bengaluru BMTC bus routes."""
     base_url = resolve_sitemap_base_url(request)
-    entries = await run_in_threadpool(SitemapService.get_city_bus_urls, "Bengaluru", "bmtc-bus-route")
+    entries = await cached_query("city_bus:sitemap", TTL_SITEMAP, SitemapService.get_city_bus_urls, "Bengaluru", "bmtc-bus-route")
     return Response(content=build_urlset_xml(base_url, entries), media_type="application/xml")
 
 
@@ -114,5 +116,5 @@ async def bmtc_bus_sitemap_alias(request: Request):
 async def mtc_bus_sitemap_alias(request: Request):
     """Dedicated XML sitemap for all Chennai MTC bus routes."""
     base_url = resolve_sitemap_base_url(request)
-    entries = await run_in_threadpool(SitemapService.get_city_bus_urls, "Chennai", "mtc-bus-route")
+    entries = await cached_query("city_bus:sitemap", TTL_SITEMAP, SitemapService.get_city_bus_urls, "Chennai", "mtc-bus-route")
     return Response(content=build_urlset_xml(base_url, entries), media_type="application/xml")

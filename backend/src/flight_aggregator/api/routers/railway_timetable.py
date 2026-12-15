@@ -21,8 +21,9 @@ from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Request, Query, HTTPException, Response, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from starlette.concurrency import run_in_threadpool
 
+from flight_aggregator.cache import cached_query
+from flight_aggregator.cache.sections import TTL_AUTOCOMPLETE, TTL_SCHEDULES, TTL_SITEMAP
 from flight_aggregator.core.logging import logger
 from flight_aggregator.services.railway_timetable_service import RailwayTimetableService
 
@@ -41,9 +42,9 @@ router = APIRouter(tags=["Railway Timetable SSR & SEO"])
 @router.get("/railway-timetable/index.html", response_class=HTMLResponse)
 async def railway_timetable_index(request: Request):
     """Master Railway Timetable directory with premier train tabs, search, and hubs."""
-    categories = await run_in_threadpool(RailwayTimetableService.get_premier_trains_by_category)
-    corridors = await run_in_threadpool(RailwayTimetableService.get_popular_corridors)
-    stations = await run_in_threadpool(RailwayTimetableService.get_top_stations, limit=36)
+    categories = await cached_query("rail:premier", TTL_SCHEDULES, RailwayTimetableService.get_premier_trains_by_category)
+    corridors = await cached_query("rail:corridors", TTL_SCHEDULES, RailwayTimetableService.get_popular_corridors)
+    stations = await cached_query("rail:top_stations", TTL_SCHEDULES, RailwayTimetableService.get_top_stations, limit=36)
 
     return templates.TemplateResponse(
         request=request,
@@ -59,7 +60,7 @@ async def railway_timetable_index(request: Request):
 @router.get("/railway-timetable/trains-to-{destination}.html", response_class=HTMLResponse)
 async def trains_to_destination_page(request: Request, destination: str):
     """SSR page listing trains and origins connecting to a specific destination station/city."""
-    data = await run_in_threadpool(RailwayTimetableService.get_trains_to_destination, destination)
+    data = await cached_query("rail:to", TTL_SCHEDULES, RailwayTimetableService.get_trains_to_destination, destination)
     if not data or not data.get("trains"):
         return templates.TemplateResponse(
             request=request,
@@ -88,7 +89,7 @@ async def trains_to_destination_page(request: Request, destination: str):
 @router.get("/railway-timetable/trains-from-{source}-to-{destination}.html", response_class=HTMLResponse)
 async def trains_between_stations_page(request: Request, source: str, destination: str):
     """SSR page for all scheduled trains running between source and destination stations."""
-    data = await run_in_threadpool(RailwayTimetableService.get_trains_between_stations, source, destination)
+    data = await cached_query("rail:between", TTL_SCHEDULES, RailwayTimetableService.get_trains_between_stations, source, destination)
 
     # If neither station could be identified in the database, return 404 HTML
     if not data or not (data.get("source_found") or data.get("dest_found")):
@@ -125,8 +126,8 @@ async def trains_between_stations_page(request: Request, source: str, destinatio
 async def train_full_route_page(request: Request, source: str, destination: str, train: str):
     """SSR page displaying the complete halt itinerary and schedule for a specific train."""
     full_slug = f"{source}-to-{destination}-route-of-{train}"
-    data = await run_in_threadpool(
-        RailwayTimetableService.get_train_schedule,
+    data = await cached_query(
+        "rail:schedule", TTL_SCHEDULES, RailwayTimetableService.get_train_schedule,
         slug=full_slug,
         source=source,
         destination=destination,
@@ -165,7 +166,7 @@ async def train_shortcut_lookup(request: Request, identifier: str):
     num_match = re.match(r"^(\d+)", clean_id)
     trainno = num_match.group(1) if num_match else None
 
-    data = await run_in_threadpool(RailwayTimetableService.get_train_schedule, slug=clean_id, trainno=trainno)
+    data = await cached_query("rail:schedule", TTL_SCHEDULES, RailwayTimetableService.get_train_schedule, slug=clean_id, trainno=trainno)
     if not data:
         return templates.TemplateResponse(
             request=request,
@@ -196,7 +197,7 @@ async def railway_sitemap(request: Request):
     from flight_aggregator.services.sitemap_service import SitemapService, build_urlset_xml, resolve_sitemap_base_url
 
     base_url = resolve_sitemap_base_url(request)
-    entries = await run_in_threadpool(SitemapService.get_railway_timetable_urls)
+    entries = await cached_query("rail:sitemap", TTL_SITEMAP, SitemapService.get_railway_timetable_urls)
     return Response(content=build_urlset_xml(base_url, entries), media_type="application/xml")
 
 
@@ -207,13 +208,13 @@ async def railway_sitemap(request: Request):
 @router.get("/api/railway-timetable/stations")
 async def api_search_stations(term: str = Query("", min_length=1, max_length=80), limit: int = Query(12, ge=1, le=30)):
     """Live JSON autocomplete endpoint for railway station codes and names."""
-    return await run_in_threadpool(RailwayTimetableService.search_stations, term, limit=limit)
+    return await cached_query("rail:ac_stations", TTL_AUTOCOMPLETE, RailwayTimetableService.search_stations, term.strip().lower(), limit=limit)
 
 
 @router.get("/api/railway-timetable/trains")
 async def api_search_trains(term: str = Query("", min_length=1, max_length=80), limit: int = Query(12, ge=1, le=30)):
     """Live JSON autocomplete endpoint for train numbers and names."""
-    return await run_in_threadpool(RailwayTimetableService.search_trains, term, limit=limit)
+    return await cached_query("rail:ac_trains", TTL_AUTOCOMPLETE, RailwayTimetableService.search_trains, term.strip().lower(), limit=limit)
 
 
 @router.get("/api/railway-timetable/check")
@@ -221,7 +222,7 @@ async def api_check_train(train: str = Query("", max_length=120)):
     """Exact parity with legacy train/check.php: returns the canonical SEO slug for a selected train."""
     num_match = re.search(r"\b(\d{4,5})\b", train)
     tno = num_match.group(1) if num_match else None
-    data = await run_in_threadpool(RailwayTimetableService.get_train_schedule, trainno=tno)
+    data = await cached_query("rail:schedule", TTL_SCHEDULES, RailwayTimetableService.get_train_schedule, trainno=tno)
     if data and data.get("slug"):
         return {"slug": data["slug"], "url": f"/railway-timetable/{data['slug']}.html"}
     return {"slug": "", "url": ""}
@@ -270,7 +271,7 @@ async def api_live_train_fares(
 
     if trainno:
         clean_no = str(int(trainno)) if trainno.isdigit() else trainno
-        sched = await run_in_threadpool(RailwayTimetableService.get_train_schedule, trainno=clean_no)
+        sched = await cached_query("rail:schedule", TTL_SCHEDULES, RailwayTimetableService.get_train_schedule, trainno=clean_no)
         if sched:
             trains_by_number[clean_no] = _entry(
                 clean_no, sched.get("trainname", ""), sched.get("traintype") or "", sched.get("origin", ""),
@@ -279,7 +280,7 @@ async def api_live_train_fares(
             )
 
     if origin and destination:
-        route_data = await run_in_threadpool(RailwayTimetableService.get_trains_between_stations, origin, destination)
+        route_data = await cached_query("rail:between", TTL_SCHEDULES, RailwayTimetableService.get_trains_between_stations, origin, destination)
         for t in route_data.get("trains", []):
             raw_no = str(t.get("trainno", ""))
             clean_num = str(int(raw_no)) if raw_no.isdigit() else raw_no

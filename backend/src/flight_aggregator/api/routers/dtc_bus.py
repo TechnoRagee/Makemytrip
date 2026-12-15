@@ -14,8 +14,9 @@ from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Request, Query, HTTPException, Response
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-from starlette.concurrency import run_in_threadpool
 
+from flight_aggregator.cache import cached_query
+from flight_aggregator.cache.sections import TTL_AUTOCOMPLETE, TTL_SCHEDULES, TTL_SITEMAP
 from flight_aggregator.services.dtc_bus_service import DTCBusService, CityBusService
 
 # Setup Jinja2 Templates directory
@@ -54,7 +55,7 @@ CITY_METADATA: Dict[str, Dict[str, str]] = {
 
 async def _render_city_index(request: Request, city_key: str):
     meta = CITY_METADATA[city_key]
-    routes = await run_in_threadpool(CityBusService.get_all_routes, city=meta["city_name"])
+    routes = await cached_query("city_bus:routes", TTL_SCHEDULES, CityBusService.get_all_routes, city=meta["city_name"])
     return templates.TemplateResponse(
         request=request,
         name="dtc_bus/index.html",
@@ -71,7 +72,7 @@ async def _render_city_index(request: Request, city_key: str):
 async def _render_city_route(request: Request, city_key: str, busno: str):
     meta = CITY_METADATA[city_key]
     cleaned_bus_no = busno.replace("-", " ").strip()
-    bus_data = await run_in_threadpool(CityBusService.get_route_details, busno, city=meta["city_name"])
+    bus_data = await cached_query("city_bus:route", TTL_SCHEDULES, CityBusService.get_route_details, busno, city=meta["city_name"])
 
     if not bus_data:
         raise HTTPException(status_code=404, detail=f"{meta['operator_name']} Bus Route '{cleaned_bus_no}' not found")
@@ -96,7 +97,7 @@ async def _render_city_route(request: Request, city_key: str, busno: str):
 
 async def _render_city_from_to(request: Request, city_key: str, source: str, destination: str):
     meta = CITY_METADATA[city_key]
-    results = await run_in_threadpool(CityBusService.find_buses_between, source, destination, city=meta["city_name"])
+    results = await cached_query("city_bus:between", TTL_SCHEDULES, CityBusService.find_buses_between, source, destination, city=meta["city_name"])
 
     return templates.TemplateResponse(
         request=request,
@@ -119,7 +120,7 @@ async def _render_city_sitemap(request: Request, city_key: str):
 
     meta = CITY_METADATA[city_key]
     base_url = resolve_sitemap_base_url(request)
-    entries = await run_in_threadpool(SitemapService.get_city_bus_urls, meta["city_name"], meta["route_prefix"])
+    entries = await cached_query("city_bus:sitemap", TTL_SITEMAP, SitemapService.get_city_bus_urls, meta["city_name"], meta["route_prefix"])
     return Response(content=build_urlset_xml(base_url, entries), media_type="application/xml")
 
 
@@ -233,7 +234,7 @@ async def api_city_autocomplete_stops(
     city: Optional[str] = Query(None, max_length=50, description="City: Delhi, Mumbai, Bengaluru, Chennai")
 ):
     """Multi-city autocomplete for transit stops."""
-    return await run_in_threadpool(CityBusService.autocomplete_stops, q, city=city)
+    return await cached_query("city_bus:ac_stops", TTL_AUTOCOMPLETE, CityBusService.autocomplete_stops, q.strip().lower(), city=city)
 
 
 @router.get("/api/city-bus/autocomplete/buses")
@@ -242,28 +243,28 @@ async def api_city_autocomplete_buses(
     city: Optional[str] = Query(None, max_length=50, description="City: Delhi, Mumbai, Bengaluru, Chennai")
 ):
     """Multi-city autocomplete for bus numbers."""
-    return await run_in_threadpool(CityBusService.autocomplete_buses, q, city=city)
+    return await cached_query("city_bus:ac_buses", TTL_AUTOCOMPLETE, CityBusService.autocomplete_buses, q.strip().lower(), city=city)
 
 
 # Backwards compatibility endpoints for Delhi
 @router.get("/api/dtc-bus/autocomplete/stops")
 async def api_dtc_autocomplete_stops(q: str = Query("", min_length=1, max_length=80)):
-    return await run_in_threadpool(CityBusService.autocomplete_stops, q, city="Delhi")
+    return await cached_query("city_bus:ac_stops", TTL_AUTOCOMPLETE, CityBusService.autocomplete_stops, q.strip().lower(), city="Delhi")
 
 
 @router.get("/api/dtc-bus/autocomplete/buses")
 async def api_dtc_autocomplete_buses(q: str = Query("", min_length=1, max_length=80)):
-    return await run_in_threadpool(CityBusService.autocomplete_buses, q, city="Delhi")
+    return await cached_query("city_bus:ac_buses", TTL_AUTOCOMPLETE, CityBusService.autocomplete_buses, q.strip().lower(), city="Delhi")
 
 
 @router.get("/api/dtc-bus/routes")
 async def api_dtc_get_all_routes(limit: Optional[int] = Query(100, ge=1, le=500), offset: int = Query(0, ge=0)):
-    return await run_in_threadpool(CityBusService.get_all_routes, city="Delhi", limit=limit, offset=offset)
+    return await cached_query("city_bus:routes", TTL_SCHEDULES, CityBusService.get_all_routes, city="Delhi", limit=limit, offset=offset)
 
 
 @router.get("/api/dtc-bus/routes/{bus_no}")
 async def api_dtc_get_route(bus_no: str):
-    data = await run_in_threadpool(CityBusService.get_route_details, bus_no, city="Delhi")
+    data = await cached_query("city_bus:route", TTL_SCHEDULES, CityBusService.get_route_details, bus_no, city="Delhi")
     if not data:
         raise HTTPException(status_code=404, detail="Route not found")
     return data
