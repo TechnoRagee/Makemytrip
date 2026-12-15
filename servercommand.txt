@@ -9,6 +9,9 @@ python -m uvicorn flight_aggregator.api.app:app --app-dir backend/src --host 0.0
 cd C:\Users\User\OneDrive\Desktop\Makemytrip\backend
 python -m uvicorn flight_aggregator.api.app:app --app-dir src --host 0.0.0.0 --port 8000 --reload
 
+# PRODUCTION (no --reload; put an HTTPS proxy in front; needs .env made from .env.production):
+python -m uvicorn flight_aggregator.api.app:app --app-dir backend/src --host 127.0.0.1 --port 8000
+
 # ====================================================================
 # REDIS CONFIGURATION & STATUS
 # ====================================================================

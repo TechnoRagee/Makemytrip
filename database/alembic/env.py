@@ -29,7 +29,7 @@ target_metadata = Base.metadata
 
 # Override URL from application settings
 sync_url = settings.DATABASE_URL.replace("+aiomysql", "+pymysql").replace("+asyncpg", "")
-config.set_main_option("sqlalchemy.url", sync_url)
+config.set_main_option("sqlalchemy.url", sync_url.replace("%", "%%"))  # configparser treats % as special
 
 
 def run_migrations_offline() -> None:

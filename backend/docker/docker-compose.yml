@@ -67,20 +67,22 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     environment:
+      APP_ENV: production
       DEBUG: "false"
+      ADMIN_COOKIE_SECURE: "true"
+      SITE_BASE_URL: ${SITE_BASE_URL:?Set SITE_BASE_URL, e.g. https://www.example.com}
+      MOCK_DATA_ENABLED: "false"
       MYSQL_HOST: mysql
       MYSQL_PORT: "3306"
       MYSQL_USER: ${MYSQL_USER:-aggregator_user}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in environment or .env}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-flight_aggregator}
-      DATABASE_URL: mysql+aiomysql://${MYSQL_USER:-aggregator_user}:${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in environment or .env}@mysql:3306/${MYSQL_DATABASE:-flight_aggregator}
       REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in environment or .env}@redis:6379/0
       CACHE_BACKEND: redis
       QUEUE_BACKEND: asyncio
       SECRET_KEY: ${SECRET_KEY:?Set strong >=32-char SECRET_KEY}
       API_KEYS: ${API_KEYS:?Set comma-separated API_KEYS}
       TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-127.0.0.1,::1}
-      ADMIN_COOKIE_SECURE: ${ADMIN_COOKIE_SECURE:-true}
       RATE_LIMIT_ENABLED: "true"
       RATE_LIMIT_PER_MINUTE: "60"
       SCHEDULER_ENABLED: "false"
@@ -109,13 +111,16 @@ services:
       - no-new-privileges:true
     command: ["celery", "-A", "flight_aggregator.workers.celery_app.celery_app", "worker", "--loglevel=info", "--concurrency=4"]
     environment:
+      APP_ENV: production
       DEBUG: "false"
+      ADMIN_COOKIE_SECURE: "true"
+      SITE_BASE_URL: ${SITE_BASE_URL:?Set SITE_BASE_URL, e.g. https://www.example.com}
+      MOCK_DATA_ENABLED: "false"
       MYSQL_HOST: mysql
       MYSQL_PORT: "3306"
       MYSQL_USER: ${MYSQL_USER:-aggregator_user}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in environment or .env}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-flight_aggregator}
-      DATABASE_URL: mysql+aiomysql://${MYSQL_USER:-aggregator_user}:${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in environment or .env}@mysql:3306/${MYSQL_DATABASE:-flight_aggregator}
       REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in environment or .env}@redis:6379/0
       CACHE_BACKEND: redis
       SECRET_KEY: ${SECRET_KEY:?Set strong >=32-char SECRET_KEY}

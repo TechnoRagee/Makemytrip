@@ -4,13 +4,15 @@ Supports environment variables and .env file loading.
 """
 
 from typing import List, Optional
+from urllib.parse import quote_plus
+
 from pydantic import model_validator, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Placeholder credentials that ship with the code / .env examples. Acceptable for local
 # development, refused when APP_ENV=production.
 INSECURE_DEFAULT_API_KEYS = {"dev-api-key-123", "enterprise-partner-key-456"}
-INSECURE_DEFAULT_DB_PASSWORDS = {"", "root", "password", "changeme", "admin"}
+INSECURE_DEFAULT_DB_PASSWORDS = {"", "root", "password", "changeme", "change_me", "admin"}
 
 
 class Settings(BaseSettings):
@@ -19,6 +21,7 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
+        hide_input_in_errors=True,  # startup errors must not print secrets into the logs
     )
 
     # App Info
@@ -61,7 +64,8 @@ class Settings(BaseSettings):
         url = (self.DATABASE_URL or "").strip()
         if not url:
             self.DATABASE_URL = (
-                f"mysql+aiomysql://{self.MYSQL_USER}:{self.MYSQL_PASSWORD}"
+                # Escaped: strong passwords contain characters such as @ / # that break a URL
+                f"mysql+aiomysql://{quote_plus(self.MYSQL_USER)}:{quote_plus(self.MYSQL_PASSWORD)}"
                 f"@{self.MYSQL_HOST}:{self.MYSQL_PORT}/{self.MYSQL_DATABASE}"
             )
         elif url.lower().startswith("sqlite"):
@@ -161,6 +165,8 @@ class Settings(BaseSettings):
             problems.append("DEBUG must be false (it exposes internal error details)")
         if (self.MYSQL_PASSWORD or "").strip().lower() in INSECURE_DEFAULT_DB_PASSWORDS:
             problems.append("MYSQL_PASSWORD is empty or a default value")
+        if "change_me" in (self.SITE_BASE_URL or "").lower():
+            problems.append("SITE_BASE_URL still has the CHANGE_ME placeholder")
         if self.MOCK_DATA_ENABLED:
             problems.append("MOCK_DATA_ENABLED must be false (it writes generated flights, trains, buses and fares)")
         return problems
