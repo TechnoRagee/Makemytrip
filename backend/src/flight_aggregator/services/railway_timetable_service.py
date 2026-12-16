@@ -86,6 +86,14 @@ def train_slug(slug: Optional[str], trainno: Any) -> str:
     return f"{slug}-{number}" if slug else number
 
 
+WEEK = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def _without_repeats(rows: List[Any], key) -> List[Any]:
+    """The rows in order, leaving out those that would show a visitor exactly the same again."""
+    return list({key(r): r for r in reversed(rows)}.values())[::-1]
+
+
 class RailwayTimetableService:
     @staticmethod
     def _get_connection():
@@ -157,13 +165,13 @@ class RailwayTimetableService:
                     destination_stationname,
                     origin_slug,
                     dest_slug,
-                    COUNT(*) as train_count,
+                    COUNT(DISTINCT trainno) as train_count,
                     MIN(dept_time) as first_dep,
                     MAX(dept_time) as last_dep
                 FROM rail_time
                 GROUP BY origin_slug, origin_stationname, dest_slug, origin_stationname, destination_stationname
-                HAVING COUNT(*) >= 5
-                ORDER BY train_count DESC
+                HAVING COUNT(DISTINCT trainno) >= 5
+                ORDER BY train_count DESC, MIN(id) ASC
                 LIMIT 24
             """).fetchall()
 
@@ -265,6 +273,8 @@ class RailwayTimetableService:
                     a.trainno,
                     t.trainname,
                     t.traintype,
+                    t.id as train_row_id,
+                    a.train_type as stop_list,
                     a.stationcode as origin_code,
                     a.stationname as origin_name,
                     b.stationcode as dest_code,
@@ -276,7 +286,7 @@ class RailwayTimetableService:
                     (b.distance - a.distance) as distance_km,
                     (b.day - a.day) as day_diff
                 FROM rail_route a
-                JOIN rail_route b ON a.trainno = b.trainno AND a.stationno < b.stationno
+                JOIN rail_route b ON a.trainno = b.trainno AND a.train_type <=> b.train_type AND a.stationno < b.stationno
                 JOIN rail_time t ON a.trainno = t.trainno
                 WHERE (a.station_slug = ? OR a.stationcode IN ({",".join(["?"] * len(src_codes))}))
                   AND (b.station_slug = ? OR b.stationcode IN ({",".join(["?"] * len(dest_codes))}))
@@ -287,6 +297,15 @@ class RailwayTimetableService:
                 src_slug, *src_codes,
                 dest_slug, *dest_codes,
             )).fetchall()
+
+            # A train imported twice joins both stop lists with both rail_time rows: keep the pairs that
+            # belong together (see _timetables)
+            row_ids: Dict[str, set] = {}
+            for r in rows:
+                row_ids.setdefault(r["trainno"], set()).add(r["train_row_id"])
+            for trainno in [no for no, ids in row_ids.items() if len(ids) > 1]:
+                pairs = {(t["train_type"], t["train"]["id"]) for t in cls._timetables(conn, trainno)}
+                rows = [r for r in rows if r["trainno"] != trainno or (r["stop_list"], r["train_row_id"]) in pairs]
 
             # If no route halts matched (e.g. station names only in rail_time), check rail_time directly
             if not rows:
@@ -308,6 +327,10 @@ class RailwayTimetableService:
                     ORDER BY dept_time ASC, id ASC
                 """, (src_slug, slugify(src_name), dest_slug, slugify(dest_name))).fetchall()
                 rows = direct_rows
+
+            rows = _without_repeats(rows, lambda r: (
+                r["trainno"], r["dept_time"], r["arrv_time"], r["distance_km"], r["day_diff"], cls._days_key(r)
+            ))
 
             trains = []
             for r in rows:
@@ -365,11 +388,11 @@ class RailwayTimetableService:
                 SELECT DISTINCT 
                     origin_stationname,
                     origin_slug,
-                    COUNT(*) as count
+                    COUNT(DISTINCT trainno) as count
                 FROM rail_time
                 WHERE {to_here}
                 GROUP BY origin_slug, origin_stationname
-                ORDER BY count DESC
+                ORDER BY count DESC, MIN(id) ASC
             """, to_here_params).fetchall()
 
             # Train list
@@ -382,6 +405,10 @@ class RailwayTimetableService:
                 ORDER BY dept_time ASC
                 LIMIT 100
             """, to_here_params).fetchall()
+
+            trains_rows = _without_repeats(trains_rows, lambda r: (
+                r["trainno"], r["origin_stationname"], r["dept_time"], r["arrv_time"], cls._days_key(r)
+            ))
 
             train_list = []
             for r in trains_rows:
@@ -476,6 +503,74 @@ class RailwayTimetableService:
             })
         return choices
 
+    @staticmethod
+    def _days_key(row) -> tuple:
+        return tuple(row[d] == "Y" for d in WEEK)
+
+    @staticmethod
+    def _timetables(conn, trainno: str) -> List[Dict[str, Any]]:
+        """
+        Every timetable stored for a train: {"train", "halts", "train_type", "matched"}. The first one is
+        the main one and always belongs to the train's first rail_time row.
+
+        Some trains were imported twice, under two train types. rail_route.train_type tells the copies
+        of the stop list apart (their stops must never be mixed), and a copy belongs to the rail_time
+        row with the same first departure and last arrival. A copy may be an exact repeat, a real
+        second timetable, or a different route; callers drop only what looks identical.
+        """
+        trains = conn.execute(f"SELECT id, {TRAIN_COLUMNS} FROM rail_time WHERE trainno = ? ORDER BY id", (trainno,)).fetchall()
+        if not trains:
+            return []
+        rows = conn.execute("""
+            SELECT stationno, stationcode, stationname, route, arrivaltime, departuretime, halttime, distance, day,
+                   station_slug, train_type
+            FROM rail_route
+            WHERE trainno = ?
+            ORDER BY stationno ASC, id ASC
+        """, (trainno,)).fetchall()
+        copies: Dict[Any, List[Any]] = {}
+        for r in _without_repeats(rows, lambda r: tuple(r.values())):
+            copies.setdefault(r["train_type"], []).append(r)
+
+        def timetable(train, train_type, matched):
+            return {"train": train, "halts": copies.get(train_type, []), "train_type": train_type, "matched": matched}
+
+        found = [
+            timetable(train, train_type, True)
+            for train in trains for train_type, halts in copies.items()
+            if (halts[0]["departuretime"], halts[-1]["arrivaltime"]) == (train["dept_time"], train["arrv_time"])
+        ]
+        used = {t["train_type"] for t in found}
+        found += [timetable(trains[0], train_type, False) for train_type in copies if train_type not in used]
+        if not any(t["train"] is trains[0] for t in found):
+            found.append(timetable(trains[0], next(iter(copies), None), False))
+        return sorted(found, key=lambda t: t["train"] is not trains[0])
+
+    @staticmethod
+    def _halts_for_page(rows: List[Any]) -> List[Dict[str, Any]]:
+        halts = []
+        num_halts = len(rows)
+        for idx, h in enumerate(rows):
+            arr = "Source" if idx == 0 else h["arrivaltime"]
+            dep = "Destination" if idx == num_halts - 1 else h["departuretime"]
+            halt_str = h["halttime"] if h["halttime"] and h["halttime"] != "--" else "2m"
+            if idx in (0, num_halts - 1):
+                halt_str = "--"
+
+            halts.append({
+                "stationno": h["stationno"],
+                "code": h["stationcode"],
+                "name": h["stationname"],
+                "route": h["route"],
+                "arr": arr,
+                "dep": dep,
+                "halt": halt_str,
+                "distance": h["distance"],
+                "day": h["day"],
+                "station_slug": h["station_slug"],
+            })
+        return halts
+
     @classmethod
     def get_train_schedule(cls, trainno: Optional[str] = None) -> Optional[Dict[str, Any]]:
         """A train and its full station-by-station itinerary. Page addresses: see find_train_by_address."""
@@ -484,52 +579,26 @@ class RailwayTimetableService:
         with cls._get_connection() as conn:
             # trainno is text: comparing it with a number would rule out its index
             number = str(int(trainno)) if trainno.isdigit() else trainno
-            train_row = conn.execute(f"SELECT {TRAIN_COLUMNS} FROM rail_time WHERE trainno = ? ORDER BY id LIMIT 1", (number,)).fetchone()
-
-            if not train_row:
+            timetables = cls._timetables(conn, number)
+            if not timetables:
                 return None
 
+            train_row = timetables[0]["train"]
             tno = str(train_row["trainno"])
+            halts = cls._halts_for_page(timetables[0]["halts"])
 
-            # Query all intermediate halts in sequence
-            halts_rows = conn.execute("""
-                SELECT 
-                    stationno,
-                    stationcode,
-                    stationname,
-                    route,
-                    arrivaltime,
-                    departuretime,
-                    halttime,
-                    distance,
-                    day,
-                    station_slug
-                FROM rail_route
-                WHERE trainno = ?
-                ORDER BY stationno ASC
-            """, (tno,)).fetchall()
-
-            halts = []
-            num_halts = len(halts_rows)
-            for idx, h in enumerate(halts_rows):
-                arr = "Source" if idx == 0 else h["arrivaltime"]
-                dep = "Destination" if idx == num_halts - 1 else h["departuretime"]
-                halt_str = h["halttime"] if h["halttime"] and h["halttime"] != "--" else "2m"
-                if idx in (0, num_halts - 1):
-                    halt_str = "--"
-
-                halts.append({
-                    "stationno": h["stationno"],
-                    "code": h["stationcode"],
-                    "name": h["stationname"],
-                    "route": h["route"],
-                    "arr": arr,
-                    "dep": dep,
-                    "halt": halt_str,
-                    "distance": h["distance"],
-                    "day": h["day"],
-                    "station_slug": h["station_slug"],
-                })
+            # The same train on other days or at other times, e.g. a seasonal timetable
+            other_timetables, seen = [], {(cls._days_key(train_row), str(halts))}
+            for timetable in timetables[1:]:
+                other_halts = cls._halts_for_page(timetable["halts"])
+                key = (cls._days_key(timetable["train"]), str(other_halts))  # what the visitor would see
+                if key not in seen:
+                    seen.add(key)
+                    running = [d.title() for d, runs in zip(WEEK, key[0]) if runs]
+                    other_timetables.append({
+                        "days_text": "" if not timetable["matched"] else "Daily" if len(running) == 7 else ", ".join(running),
+                        "halts": other_halts,
+                    })
 
             days = {
                 "mon": train_row["mon"] == "Y",
@@ -750,6 +819,7 @@ class RailwayTimetableService:
                 "days": days,
                 "halts_count": len(halts),
                 "halts": halts,
+                "other_timetables": other_timetables,
             }
 
     @classmethod
@@ -809,7 +879,8 @@ class RailwayTimetableService:
                          ELSE 3 END,
                     trainno ASC
                 LIMIT ?
-            """, (f"{esc_q}%", f"%{esc_q}%", q, f"{esc_q}%", f"{esc_q}%", limit)).fetchall()
+            """, (f"{esc_q}%", f"%{esc_q}%", q, f"{esc_q}%", f"{esc_q}%", limit * 2)).fetchall()
+            rows = _without_repeats(rows, lambda r: r["trainno"])[:limit]  # both rows of a train open the same page
 
             return [
                 {

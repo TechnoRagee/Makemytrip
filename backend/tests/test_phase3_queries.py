@@ -66,7 +66,13 @@ def _station_pairs():
     return [tuple(rng.sample(top, 2)) for _ in range(40)]
 
 
+def _imported_twice():
+    """The old query combined the two stop lists of these trains; see test_repeated_trains.py."""
+    return {r["t"] for r in rows("SELECT DISTINCT trainno AS t FROM rail_route GROUP BY trainno, stationno HAVING COUNT(*) > 1")}
+
+
 def test_rail_same_trains_as_the_old_query():
+    twice = _imported_twice()
     # two-code stations, codes, names, renamed stations, lower case, partial names
     pairs = _station_pairs() + [
         ("DR", "KYN"), ("DDR", "KYN"), ("dadar", "pune-jn"), ("DADAR", "PUNE JN"), ("sabarmati-jn", "surat"),
@@ -75,10 +81,10 @@ def test_rail_same_trains_as_the_old_query():
     ]
     found = 0
     for src, dst in pairs:
-        old = rows(OLD_RAIL_SQL, (*_station(src), *_station(dst)))
+        old = [r for r in rows(OLD_RAIL_SQL, (*_station(src), *_station(dst))) if r["trainno"] not in twice]
         if not old:
             continue
-        new = rail.RailwayTimetableService.get_trains_between_stations(src, dst)["trains"]
+        new = [t for t in rail.RailwayTimetableService.get_trains_between_stations(src, dst)["trains"] if t["trainno"] not in twice]
         assert sorted(map(_key, new)) == sorted(map(_key, old)), (src, dst)
         assert [t["dept_time"] for t in new] == sorted(t["dept_time"] for t in old)
         found += len(new)

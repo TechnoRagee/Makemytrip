@@ -289,6 +289,27 @@
     </tbody>
   </table>
 </div>
+
+{% for other in train.other_timetables %}
+<div class="section-title-wrap other-timetable">
+  <div>
+    <h3 class="section-title">Another Timetable Recorded for Train {{ train.trainno }}</h3>
+    <p class="section-desc">{{ other.halts[0].name }} to {{ other.halts[-1].name }} · {{ "Runs " ~ other.days_text if other.days_text else "Running days not recorded" }}</p>
+  </div>
+</div>
+<div class="rail-table-card">
+  <table class="rail-table">
+    <thead>
+      <tr><th style="width: 50px;">#</th><th>Code</th><th>Station Name</th><th>Arrival</th><th>Departure</th><th>Halt</th><th>Distance</th><th>Day</th></tr>
+    </thead>
+    <tbody>
+      {% for h in other.halts %}
+      <tr><td>{{ h.stationno }}</td><td>{{ h.code }}</td><td>{{ h.name }}</td><td>{{ h.arr }}</td><td>{{ h.dep }}</td><td>{{ h.halt }}</td><td>{{ h.distance }} km</td><td>Day {{ h.day }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
 <!-- ================= FAQ SECTION ================= -->
 <section id="faq" class="rail-faq-section" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 26px 28px; margin-top: 32px; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
   <h2 style="font-size: 22px; font-weight: 800; color: #0f172a; margin: 0 0 22px 0; border-bottom: 2px solid #f1f5f9; padding-bottom: 12px; display: flex; align-items: center; gap: 8px;">
