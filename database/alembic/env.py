@@ -19,7 +19,8 @@ if config.config_file_name is not None:
 # Import models metadata
 import sys
 import os
-sys.path.insert(0, os.path.abspath("src"))
+# <project>/backend/src, wherever the command is run from
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "backend", "src")))
 
 from flight_aggregator.core.config import settings
 from flight_aggregator.core.database import Base

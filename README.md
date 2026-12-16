@@ -238,6 +238,20 @@ curl -X GET "http://127.0.0.1:8000/fares?flight_number=6E-100" \
 
 ---
 
+## Database Migrations
+
+Back up the database, then run from the project root, where the server's `.env` is read:
+```bash
+python -m alembic -c database/alembic.ini upgrade head
+```
+The hotel, city bus and railway tables (`hotels`, `bus_info`, `bus_route_info`, `rail_route`, `rail_stations`, `rail_time`) are imported, not created by migrations. On a new database, import them after the command above, then let the last migrations add their auto-increment ids and indexes:
+```bash
+python -m alembic -c database/alembic.ini stamp a7b3c9d1e402
+python -m alembic -c database/alembic.ini upgrade head
+```
+
+---
+
 ## Clearing the Cache After a Direct SQL Import
 
 Public pages keep their data in the cache: schedules, timetables and routes for 30 minutes, autocomplete for 5 minutes, sitemaps for 6 hours. Admin panel edits and uploads, and the AirLabs import script, clear the affected section themselves. After importing straight into MySQL, run:
