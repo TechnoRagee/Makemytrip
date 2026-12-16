@@ -254,3 +254,44 @@ def test_hotel_state_page_uses_the_state_index(queries):
         if "FROM hotels WHERE stateslug IN" in sql and "ORDER BY id" not in sql:
             plan = rows("EXPLAIN " + sql, params)
             assert plan[0]["key"] == "idx_state_city", (sql, plan)
+
+
+# --------------------------------------------------------------------------- #
+# Airports
+# --------------------------------------------------------------------------- #
+from flight_aggregator.services.flight_schedule_service import FlightScheduleService  # noqa: E402
+
+
+def _old_airport(text):
+    if not text:
+        return None
+    cleaned = text.strip().replace("-", " ")
+    code = FlightScheduleService.CITY_ALIASES.get("".join(ch for ch in cleaned if ch.isascii() and ch.isalnum()).lower())
+    like = f"%{cleaned.lower()}%"
+    for sql, value in (
+        *([("SELECT * FROM airports WHERE upper(iata_code) = ?", code)] if code else []),
+        ("SELECT * FROM airports WHERE upper(iata_code) = ?", text.strip().upper()),
+        ("SELECT * FROM airports WHERE lower(city) = lower(?)", cleaned),
+        ("SELECT * FROM airports WHERE lower(city) LIKE ? ORDER BY length(city) ASC LIMIT 1", like),
+        ("SELECT * FROM airports WHERE lower(name) LIKE ? LIMIT 1", like),
+    ):
+        found = rows(sql, (value,))
+        if found:
+            return found[0]
+    return None
+
+
+def test_airport_lookup_same_as_the_old_queries():
+    airports = rows("SELECT iata_code, city, name FROM airports")
+    inputs = {v for a in airports for v in a.values() if v} | set(FlightScheduleService.CITY_ALIASES)
+    inputs |= {f(v) for v in set(inputs) for f in (str.lower, str.upper)}
+    inputs |= {v.replace(" ", "-") for v in set(inputs)} | {"del", "new", "goa", "port blair", "inter"} | set(SPECIAL)
+    assert len(inputs) > 300
+    for text in inputs:
+        assert FlightScheduleService.find_airport(text) == _old_airport(text), text
+
+
+def test_airport_exact_lookups_use_indexes():
+    for column, key, value in (("iata_code", "ix_airports_iata_code", "DEL"), ("city", "ix_airports_city", "Mumbai")):
+        plan = rows(f"EXPLAIN SELECT * FROM airports WHERE {column} = ?", (value,))
+        assert plan[0]["key"] == key, plan

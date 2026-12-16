@@ -191,20 +191,21 @@ class FlightScheduleService:
         conn = cls.get_connection()
         try:
             cursor = conn.cursor()
+            # The columns compare case-insensitively, so no upper()/lower(), which would rule out the indexes
             # 0. Check alias dictionary first (e.g. "bangalore" -> "BLR", "bombay" -> "BOM")
             if norm_key in cls.CITY_ALIASES:
                 alias_code = cls.CITY_ALIASES[norm_key]
-                row = cursor.execute("SELECT * FROM airports WHERE upper(iata_code) = ?", (alias_code,)).fetchone()
+                row = cursor.execute("SELECT * FROM airports WHERE iata_code = ?", (alias_code,)).fetchone()
                 if row:
                     return dict(row)
 
             # 1. Exact IATA
-            row = cursor.execute("SELECT * FROM airports WHERE upper(iata_code) = ?", (code,)).fetchone()
+            row = cursor.execute("SELECT * FROM airports WHERE iata_code = ?", (code,)).fetchone()
             if row:
                 return dict(row)
 
             # 2. Exact city
-            row = cursor.execute("SELECT * FROM airports WHERE lower(city) = lower(?)", (cleaned,)).fetchone()
+            row = cursor.execute("SELECT * FROM airports WHERE city = ? ORDER BY id LIMIT 1", (cleaned,)).fetchone()
             if row:
                 return dict(row)
 
