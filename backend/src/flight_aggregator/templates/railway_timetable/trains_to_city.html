@@ -100,6 +100,7 @@
   <div>
     <h3 class="section-title">All Scheduled Trains to {{ destination }}</h3>
     <p class="section-desc">Showing daily and weekly services terminating or arriving at {{ destination }}</p>
+    {% if dest_stations %}<p class="section-desc city-stations">Includes: {{ dest_stations|join(", ") }}</p>{% endif %}
   </div>
   <span class="badge-counter">{{ trains|length }} Trains</span>
 </div>
@@ -132,7 +133,10 @@
         </td>
         <td><strong>{{ t.origin }}</strong></td>
         <td>{{ t.dept_time }}</td>
-        <td><strong style="color: #0284c7;">{{ t.arrv_time }}</strong></td>
+        <td>
+          <strong style="color: #0284c7;">{{ t.arrv_time }}</strong>
+          {% if dest_stations %}<div style="font-size: 11px; color: #64748b;">{{ t.destination }}</div>{% endif %}
+        </td>
         <td>
           <span class="day-pill {% if t.days.mon %}active{% else %}inactive{% endif %}" title="Monday">M</span>
           <span class="day-pill {% if t.days.tue %}active{% else %}inactive{% endif %}" title="Tuesday">T</span>

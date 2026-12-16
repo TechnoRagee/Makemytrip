@@ -34,6 +34,7 @@ def queries(monkeypatch):
 # Railway: trains between two stations
 # --------------------------------------------------------------------------- #
 from flight_aggregator.services import railway_timetable_service as rail  # noqa: E402
+from flight_aggregator.services.city_stations import city_key  # noqa: E402
 
 OLD_RAIL_SQL = """
     SELECT a.trainno, t.slug, t.trainname, a.departuretime AS dept_time, b.arrivaltime AS arrv_time,
@@ -79,6 +80,9 @@ def test_rail_same_trains_as_the_old_query():
         ("NAGARI", "chennai-central"), ("raghunathpur", "patna-jn"), ("prayagraj", "new-delhi"), ("PRYJ", "NDLS"),
         ("ndls", "hwh"), ("new delhi", "howrah"), ("delhi", "mumbai"), ("new-delhi", "new-delhi"),
     ]
+    # a city name now covers all its stations: test_city_search.py
+    pairs = [p for p in pairs if not any(city_key(rail.slugify(text)) for text in p)]
+    assert len(pairs) > 25
     found = 0
     for src, dst in pairs:
         old = [r for r in rows(OLD_RAIL_SQL, (*_station(src), *_station(dst))) if r["trainno"] not in twice]

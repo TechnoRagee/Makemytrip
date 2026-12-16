@@ -80,6 +80,7 @@ async def trains_to_destination_page(request: Request, destination: str):
             "destination": data["destination"],
             "dest_code": data["dest_code"],
             "dest_slug": data["dest_slug"],
+            "dest_stations": data["dest_stations"],
             "total_trains": data["total_trains"],
             "origins": data["origins"],
             "trains": data["trains"],
@@ -119,6 +120,8 @@ async def trains_between_stations_page(request: Request, source: str, destinatio
             "dest_slug": data.get("dest_slug", destination) if data else destination,
             "train_count": train_count,
             "trains": trains_list,
+            "source_stations": data.get("source_stations") or [],
+            "dest_stations": data.get("dest_stations") or [],
         }
     )
 

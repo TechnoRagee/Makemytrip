@@ -215,7 +215,7 @@ def test_sec06_train_schedule_js_values_are_json_encoded():
 
 def test_sec06_route_trains_live_fare_url_values_are_json_encoded():
     out = _render("railway_timetable/route_trains.html", "const url = `/api/railway-timetable/live-fares", "`;",
-                  source=EVIL, destination="Mumbai")
+                  source_slug=EVIL, dest_slug="mumbai", source="x", destination="Mumbai")
     _assert_no_script_breakout(out)
     js = "const travelDate='2026-12-20', quota='GN';\n" + out + "\nconsole.log(url);"
     url = _node(js)

@@ -64,15 +64,6 @@ def test_unknown_text_finds_no_station(text):
     assert _find(text) is None
 
 
-async def test_patna_and_delhi_route_pages(client):
-    data = R.get_trains_between_stations("patna", "new-delhi")
-    assert data["source"] == "PATNA JN" and data["train_count"] >= 10
-    assert data["trains"] == R.get_trains_between_stations("patna-jn", "new-delhi")["trains"]
-    page = await client.get("/railway-timetable/trains-from-patna-to-new-delhi.html")
-    assert page.status_code == 200 and "PATNA JN" in page.text and "BHAWANIPATNA" not in page.text
-    assert R.get_trains_between_stations("delhi", "mumbai")["source"] == "DELHI"
-
-
 def test_route_without_a_direct_train_does_not_show_other_stations_trains():
     """The fallback compared names with LIKE, so 'patna' also brought in BHAWANIPATNA's trains."""
     with get_db_connection() as conn:
@@ -80,6 +71,8 @@ def test_route_without_a_direct_train_does_not_show_other_stations_trains():
         for p in pairs[::40]:
             data = R.get_trains_between_stations(p["origin_slug"], p["dest_slug"])
             assert data["train_count"] > 0, p
+            if data["source_stations"] or data["dest_stations"]:
+                continue  # a whole city: test_city_search.py
             for t in data["trains"]:
                 stops = {r["station_slug"] for r in conn.execute("SELECT station_slug FROM rail_route WHERE trainno = ?", (t["trainno"],)).fetchall()}
                 ends = conn.execute("SELECT origin_slug, dest_slug FROM rail_time WHERE trainno = ?", (t["trainno"],)).fetchone()
@@ -88,7 +81,7 @@ def test_route_without_a_direct_train_does_not_show_other_stations_trains():
 
 
 @pytest.mark.parametrize("place,heading,unwanted", [
-    ("puri", "PURI", "IGATPURI"), ("hapa", "HAPA", "VISAKHAPATNAM"), ("patna", "PATNA JN", "BHAWANIPATNA"), ("okha", "OKHA", "NOKHA"),
+    ("puri", "PURI", "IGATPURI"), ("hapa", "HAPA", "VISAKHAPATNAM"), ("patna-jn", "PATNA JN", "BHAWANIPATNA"), ("okha", "OKHA", "NOKHA"),
 ])
 def test_trains_to_a_place_matches_whole_words(place, heading, unwanted):
     data = R.get_trains_to_destination(place)
@@ -98,10 +91,3 @@ def test_trains_to_a_place_matches_whole_words(place, heading, unwanted):
     with get_db_connection() as conn:
         ends = conn.execute(f"SELECT DISTINCT destination_stationname AS n FROM rail_time WHERE trainno IN ({','.join('?' * len(numbers))})", numbers).fetchall()
     assert all(unwanted not in e["n"] and f" {data['destination']} " in f" {e['n']} " for e in ends)
-
-
-def test_trains_to_delhi_still_covers_the_citys_stations():
-    numbers = [t["trainno"] for t in R.get_trains_to_destination("delhi")["trains"]]
-    with get_db_connection() as conn:
-        ends = {r["n"] for r in conn.execute(f"SELECT DISTINCT destination_stationname AS n FROM rail_time WHERE trainno IN ({','.join('?' * len(numbers))})", numbers).fetchall()}
-    assert {"DELHI", "NEW DELHI"} <= ends

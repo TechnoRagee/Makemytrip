@@ -8,6 +8,7 @@ intermediate halt itineraries, inter-station train searches, and live autocomple
 import re
 from typing import Dict, List, Optional, Any
 from flight_aggregator.core.security import dumps_safe_json_ld, escape_like_wildcards
+from flight_aggregator.services.city_stations import CITY_STATIONS, cities_starting_with, city_key, station_named_like_a_city
 
 
 def slugify(text: str) -> str:
@@ -218,6 +219,7 @@ class RailwayTimetableService:
         """
         for wanted in dict.fromkeys([resolve_station_alias(text), text]):  # renamed stations first
             slug = slugify(wanted)
+            slug = station_named_like_a_city(slug) or slug
             if not slug:
                 continue
             like = escape_like_wildcards(slug)
@@ -237,34 +239,93 @@ class RailwayTimetableService:
         return None
 
     @classmethod
+    def _find_place(cls, conn, text: str) -> Dict[str, Any]:
+        """
+        The stations a search text covers: every station of a multi-station city, or one station.
+        {"name", "slug", "codes", "slugs", "found", "stations", "busy"}; stations is empty for one station.
+        """
+        slug = slugify(text)
+        city = city_key(slug)
+        if city:
+            codes = CITY_STATIONS[city]
+            stored = conn.execute(
+                f"SELECT stationcode, stationname, station_slug, train_count FROM rail_stations WHERE stationcode IN ({','.join(['?'] * len(codes))}) "
+                "ORDER BY train_count DESC, stationcode", codes,
+            ).fetchall()
+            if stored:
+                return {
+                    "name": f"{city.upper()} (ALL STATIONS)",
+                    "slug": city,
+                    "codes": [r["stationcode"] for r in stored],
+                    "slugs": list(dict.fromkeys([city, *(r["station_slug"] for r in stored)])),
+                    "found": True,
+                    "stations": list(dict.fromkeys(r["stationname"] for r in stored)),
+                    "busy": {r["stationcode"]: r["train_count"] or 0 for r in stored},
+                }
+
+        station = cls._find_station(conn, text)
+        wanted = resolve_station_alias(text)
+        if not station:
+            return {"name": wanted.upper(), "slug": slugify(wanted), "codes": [wanted.upper()], "slugs": [slugify(wanted)],
+                    "found": False, "stations": [], "busy": {}}
+        # A station can have several codes (e.g. DADAR: DR and DDR). Looking them up here lets the search use
+        # the slug and code indexes; rail_route.stationname has none.
+        same_name = conn.execute("SELECT stationcode FROM rail_stations WHERE stationname = ?", (station["stationname"],)).fetchall()
+        # The address keeps what was typed, unless that is the name of a whole city
+        typed = slugify(wanted)
+        own = station["station_slug"]
+        return {
+            "name": station["stationname"],
+            "slug": f"{own}-station" if city_key(own) else typed,
+            "codes": list(dict.fromkeys([station["stationcode"], *(r["stationcode"] for r in same_name)])),
+            "slugs": [own],
+            "found": True,
+            "stations": [],
+            "busy": {},
+        }
+
+    @staticmethod
+    def _journey_key(row) -> tuple:
+        return tuple(row.get(k) for k in ("trainno", "stop_list", "train_row_id", "from_halt", "to_halt"))
+
+    @classmethod
+    def _one_row_per_train(cls, rows: List[Any], src: Dict[str, Any], dest: Dict[str, Any]) -> tuple:
+        """
+        A train may stop at several stations of a city. List it once: from where it starts or to where it
+        ends if that is in the city, else at the city's busiest station on its way. The other stops are
+        returned per journey as names: {key: (also from, also to)}.
+        """
+        journeys: Dict[tuple, List[Any]] = {}
+        for r in rows:
+            # A single station's own stops stay separate (a train can call there twice)
+            fixed = (None if src["stations"] else r.get("from_halt"), None if dest["stations"] else r.get("to_halt"))
+            journeys.setdefault((r["trainno"], r.get("stop_list"), r.get("train_row_id"), *fixed), []).append(r)
+
+        chosen, also_at = [], {}
+        for same_train in journeys.values():
+            first = same_train[0]
+
+            def rank(r):
+                start = -r["from_no"] if first["origin_slug"] in src["slugs"] else src["busy"].get(r["origin_code"], 0)
+                end = r["to_no"] if first["dest_slug"] in dest["slugs"] else dest["busy"].get(r["dest_code"], 0)
+                return (start if src["stations"] else 0, end if dest["stations"] else 0)
+
+            best = max(same_train, key=rank) if first.get("from_no") is not None else first
+            chosen.append(best)
+            names = [list(dict.fromkeys(r[k] for r in same_train if r[k] != best[k])) for k in ("origin_name", "dest_name")]
+            also_at[cls._journey_key(best)] = tuple(names)
+        return sorted(chosen, key=lambda r: r["dept_time"] or ""), also_at
+
+    @classmethod
     def get_trains_between_stations(cls, source: str, destination: str) -> Dict[str, Any]:
         """
         Finds all trains connecting source and destination.
         Matches direct trains as well as intermediate station boarding/deboarding.
         """
-        source_clean = resolve_station_alias(source)
-        dest_clean = resolve_station_alias(destination)
-        src_slug = slugify(source_clean)
-        dest_slug = slugify(dest_clean)
-
         with cls._get_connection() as conn:
-            # 1. Resolve source and destination station names & codes (supporting modern aliases)
-            src_info = cls._find_station(conn, source)
-            dest_info = cls._find_station(conn, destination)
-
-            src_code = src_info["stationcode"] if src_info else source_clean.upper()
-            src_name = src_info["stationname"] if src_info else source_clean.upper()
-            dest_code = dest_info["stationcode"] if dest_info else dest_clean.upper()
-            dest_name = dest_info["stationname"] if dest_info else dest_clean.upper()
-
-            # A station can have several codes (e.g. DADAR: DR and DDR). Looking the codes up here lets the
-            # search below use the slug and code indexes; rail_route.stationname has none.
-            def _codes(code: str, name: str) -> List[str]:
-                same_name = conn.execute("SELECT stationcode FROM rail_stations WHERE stationname = ?", (name,)).fetchall()
-                return list(dict.fromkeys([code, *(r["stationcode"] for r in same_name)]))
-
-            src_codes = _codes(src_code, src_name)
-            dest_codes = _codes(dest_code, dest_name)
+            # 1. Which stations are meant: one, or all of a city's
+            src = cls._find_place(conn, source)
+            dest = cls._find_place(conn, destination)
 
             # 2. Query trains where source stop appears before destination stop.
             # Trains leaving at the same minute are ordered by halt id, so the list never reshuffles.
@@ -275,27 +336,31 @@ class RailwayTimetableService:
                     t.traintype,
                     t.id as train_row_id,
                     a.train_type as stop_list,
+                    a.id as from_halt,
+                    a.stationno as from_no,
                     a.stationcode as origin_code,
                     a.stationname as origin_name,
+                    b.id as to_halt,
+                    b.stationno as to_no,
                     b.stationcode as dest_code,
                     b.stationname as dest_name,
                     a.departuretime as dept_time,
                     b.arrivaltime as arrv_time,
                     t.mon, t.tue, t.wed, t.thu, t.fri, t.sat, t.sun,
-                    t.slug,
+                    t.slug, t.origin_slug, t.dest_slug,
                     (b.distance - a.distance) as distance_km,
                     (b.day - a.day) as day_diff
                 FROM rail_route a
                 JOIN rail_route b ON a.trainno = b.trainno AND a.train_type <=> b.train_type AND a.stationno < b.stationno
                 JOIN rail_time t ON a.trainno = t.trainno
-                WHERE (a.station_slug = ? OR a.stationcode IN ({",".join(["?"] * len(src_codes))}))
-                  AND (b.station_slug = ? OR b.stationcode IN ({",".join(["?"] * len(dest_codes))}))
+                WHERE (a.station_slug = ? OR a.stationcode IN ({",".join(["?"] * len(src["codes"]))}))
+                  AND (b.station_slug = ? OR b.stationcode IN ({",".join(["?"] * len(dest["codes"]))}))
                 ORDER BY a.departuretime ASC, a.id, b.id, t.id
             """
 
             rows = conn.execute(query, (
-                src_slug, *src_codes,
-                dest_slug, *dest_codes,
+                src["slug"], *src["codes"],
+                dest["slug"], *dest["codes"],
             )).fetchall()
 
             # A train imported twice joins both stop lists with both rail_time rows: keep the pairs that
@@ -307,9 +372,10 @@ class RailwayTimetableService:
                 pairs = {(t["train_type"], t["train"]["id"]) for t in cls._timetables(conn, trainno)}
                 rows = [r for r in rows if r["trainno"] != trainno or (r["stop_list"], r["train_row_id"]) in pairs]
 
-            # If no route halts matched (e.g. station names only in rail_time), check rail_time directly
-            if not rows:
-                direct_rows = conn.execute("""
+            # Some trains' stop lists lack their own first or last station. rail_time still names it: used if
+            # nothing else matched, and always for a city, where other trains would hide the gap
+            if not rows or src["stations"] or dest["stations"]:
+                direct_rows = conn.execute(f"""
                     SELECT 
                         trainno,
                         trainname,
@@ -319,14 +385,19 @@ class RailwayTimetableService:
                         dept_time,
                         arrv_time,
                         mon, tue, wed, thu, fri, sat, sun,
-                        slug,
+                        slug, origin_slug, dest_slug,
                         0 as distance_km,
                         0 as day_diff
                     FROM rail_time
-                    WHERE origin_slug IN (?, ?) AND dest_slug IN (?, ?)
+                    WHERE origin_slug IN ({",".join(["?"] * len(src["slugs"]))}) AND dest_slug IN ({",".join(["?"] * len(dest["slugs"]))})
                     ORDER BY dept_time ASC, id ASC
-                """, (src_slug, slugify(src_name), dest_slug, slugify(dest_name))).fetchall()
-                rows = direct_rows
+                """, (*src["slugs"], *dest["slugs"])).fetchall()
+                listed = {r["trainno"] for r in rows}
+                rows = list(rows) + [r for r in direct_rows if r["trainno"] not in listed]
+
+            also_at: Dict[tuple, tuple] = {}
+            if src["stations"] or dest["stations"]:
+                rows, also_at = cls._one_row_per_train(rows, src, dest)
 
             rows = _without_repeats(rows, lambda r: (
                 r["trainno"], r["dept_time"], r["arrv_time"], r["distance_km"], r["day_diff"], cls._days_key(r)
@@ -354,18 +425,25 @@ class RailwayTimetableService:
                     "arrv_time": r["arrv_time"],
                     "duration": duration,
                     "distance_km": r["distance_km"] if "distance_km" in r.keys() else 0,
+                    "from_station": r["origin_name"],
+                    "to_station": r["dest_name"],
+                    "also_from": also_at.get(cls._journey_key(r), ([], []))[0],
+                    "also_to": also_at.get(cls._journey_key(r), ([], []))[1],
                     "days": days,
                     "slug": train_slug(r["slug"], r["trainno"]),
                     "schedule_url": f"/railway-timetable/{train_slug(r['slug'], r['trainno'])}.html",
                 })
 
             return {
-                "source": src_name,
-                "destination": dest_name,
-                "source_slug": src_slug,
-                "dest_slug": dest_slug,
-                "source_found": bool(src_info),
-                "dest_found": bool(dest_info),
+                "source": src["name"],
+                "destination": dest["name"],
+                "source_slug": src["slug"],
+                "dest_slug": dest["slug"],
+                "source_found": src["found"],
+                "dest_found": dest["found"],
+                # Names of the stations covered when a whole city was searched, else empty
+                "source_stations": src["stations"],
+                "dest_stations": dest["stations"],
                 "train_count": len(trains),
                 "trains": trains,
             }
@@ -373,15 +451,12 @@ class RailwayTimetableService:
     @classmethod
     def get_trains_to_destination(cls, destination: str) -> Dict[str, Any]:
         """Finds all origin stations and trains running to a specified destination station or city."""
-        dest_slug = slugify(destination)
         with cls._get_connection() as conn:
-            stn = cls._find_station(conn, destination)
-
-            dest_name = stn["stationname"] if stn else destination.upper()
-            dest_code = stn["stationcode"] if stn else ""
-            # Whole words only: DELHI includes NEW DELHI and DELHI CANTT, but HAPA is not VISAKHAPATNAM
-            to_here = "dest_slug = ? OR CONCAT(' ', destination_stationname, ' ') LIKE ? ESCAPE '!'"
-            to_here_params = (dest_slug, f"% {escape_like_wildcards(dest_name)} %")
+            place = cls._find_place(conn, destination)
+            dest_name, dest_slug = place["name"], place["slug"]
+            dest_code = "" if place["stations"] or not place["found"] else place["codes"][0]
+            to_here = f"dest_slug IN ({','.join(['?'] * len(place['slugs']))})"
+            to_here_params = tuple(place["slugs"])
 
             # Distinct origins running to this destination
             origins = conn.execute(f"""
@@ -403,7 +478,7 @@ class RailwayTimetableService:
                 FROM rail_time
                 WHERE {to_here}
                 ORDER BY dept_time ASC
-                LIMIT 100
+                LIMIT {1000 if place["stations"] else 100}
             """, to_here_params).fetchall()
 
             trains_rows = _without_repeats(trains_rows, lambda r: (
@@ -426,6 +501,7 @@ class RailwayTimetableService:
                     "trainname": r["trainname"],
                     "traintype": r["traintype"] or "Express",
                     "origin": r["origin_stationname"],
+                    "destination": r["destination_stationname"],
                     "dept_time": r["dept_time"],
                     "arrv_time": r["arrv_time"],
                     "days": days,
@@ -437,6 +513,7 @@ class RailwayTimetableService:
                 "destination": dest_name,
                 "dest_code": dest_code,
                 "dest_slug": dest_slug,
+                "dest_stations": place["stations"],
                 "total_trains": len(train_list),
                 "origins": [
                     {
@@ -858,15 +935,23 @@ class RailwayTimetableService:
                   f"{esc_q.upper()}%", f"{esc_alias.upper()}%",
                   f"{esc_q}%", f"{esc_alias}%", limit)).fetchall()
 
-            return [
+            cities = [
+                {"code": "CITY", "name": city.upper(), "display": f"{city.upper()} - all stations", "value": city.title()}
+                for city in cities_starting_with(slugify(q))
+            ]
+            stations = [
                 {
                     "code": r["stationcode"],
                     "name": r["stationname"],
                     "display": f"{r['stationcode']} - {r['stationname']}",
-                    "value": f"{r['stationcode']} ({r['stationname']})"
+                    # The search form uses the text in brackets. A bare city name would mean the whole city.
+                    "value": f"{r['stationcode']} ({r['stationname']}{' STATION' if city_key(slugify(r['stationname'])) else ''})"
                 }
                 for r in rows
             ]
+            # A code typed exactly stays first ("PUNE" is a station code and a city)
+            exact = stations[:1] if stations and stations[0]["code"] == q.upper() else []
+            return (exact + cities + stations[len(exact):])[:limit]
 
     @classmethod
     def search_trains(cls, query: str, limit: int = 12) -> List[Dict[str, str]]:
