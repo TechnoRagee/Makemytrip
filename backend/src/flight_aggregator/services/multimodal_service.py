@@ -37,6 +37,15 @@ def _format_duration(minutes: int) -> str:
     return f"{mins}m"
 
 
+def _unknown_availability(fares: list) -> str:
+    return "Availability not published" if fares else "Fare unavailable"
+
+
+def _price_order(option: MultiModalTripOption) -> float:
+    """Options without a published fare come last."""
+    return float("inf") if option.starting_price is None else option.starting_price
+
+
 class MultiModalService:
     @classmethod
     async def compare_trips(
@@ -120,8 +129,9 @@ class MultiModalService:
         # 1. Transform Flights
         for f in flights:
             fares = f.fares
-            min_fare = min([fare.total_fare for fare in fares]) if fares else 0.0
+            min_fare = min([fare.total_fare for fare in fares]) if fares else None
             seats_left = sum([fare.seats_available or 0 for fare in fares])
+            seats_known = any(fare.seats_available is not None for fare in fares)
             options.append(
                 MultiModalTripOption(
                     mode=TravelModeEnum.FLIGHT,
@@ -133,9 +143,9 @@ class MultiModalService:
                     arrival_time=f.arrival_time,
                     duration_minutes=f.duration_minutes,
                     duration_formatted=_format_duration(f.duration_minutes),
-                    starting_price=float(min_fare),
+                    starting_price=min_fare,
                     currency="INR",
-                    availability_summary=f"{seats_left} seats remaining" if seats_left else "Available",
+                    availability_summary=f"{seats_left} seats remaining" if seats_known else _unknown_availability(fares),
                     deep_link=f"/flights/{f.id}",
                 )
             )
@@ -143,8 +153,8 @@ class MultiModalService:
         # 2. Transform Trains
         for t in trains:
             fares = t.fares
-            min_fare = min([fare.total_fare for fare in fares]) if fares else 0.0
-            best_avail = fares[0].availability_status if fares else "Available"
+            min_fare = min([fare.total_fare for fare in fares]) if fares else None
+            best_avail = fares[0].availability_status if fares else _unknown_availability(fares)
             options.append(
                 MultiModalTripOption(
                     mode=TravelModeEnum.TRAIN,
@@ -156,7 +166,7 @@ class MultiModalService:
                     arrival_time=t.arrival_time,
                     duration_minutes=t.duration_minutes,
                     duration_formatted=_format_duration(t.duration_minutes),
-                    starting_price=float(min_fare),
+                    starting_price=min_fare,
                     currency="INR",
                     availability_summary=best_avail,
                     deep_link=f"/trains/{t.id}",
@@ -166,8 +176,9 @@ class MultiModalService:
         # 3. Transform Buses
         for b in buses:
             fares = b.fares
-            min_fare = min([fare.total_fare for fare in fares]) if fares else 0.0
-            avail_seats = fares[0].seats_available if fares else 10
+            min_fare = min([fare.total_fare for fare in fares]) if fares else None
+            seats = fares[0].seats_available if fares else None
+            availability = f"{seats} seats" if seats is not None else _unknown_availability(fares)
             options.append(
                 MultiModalTripOption(
                     mode=TravelModeEnum.BUS,
@@ -179,9 +190,9 @@ class MultiModalService:
                     arrival_time=b.arrival_time,
                     duration_minutes=b.duration_minutes,
                     duration_formatted=_format_duration(b.duration_minutes),
-                    starting_price=float(min_fare),
+                    starting_price=min_fare,
                     currency="INR",
-                    availability_summary=f"{avail_seats} seats ({b.bus_type.replace('_', ' ')})",
+                    availability_summary=f"{availability} ({b.bus_type.replace('_', ' ')})",
                     deep_link=f"/buses/{b.id}",
                 )
             )
@@ -193,10 +204,11 @@ class MultiModalService:
         elif sort_lower in ("departure", "time"):
             options.sort(key=lambda o: o.departure_time)
         else:  # default price / cheapest
-            options.sort(key=lambda o: o.starting_price)
+            options.sort(key=_price_order)
 
         # Summary Computation
-        cheapest_opt = min(options, key=lambda o: o.starting_price) if options else None
+        priced = [o for o in options if o.starting_price is not None]
+        cheapest_opt = min(priced, key=_price_order) if priced else None
         fastest_opt = min(options, key=lambda o: o.duration_minutes) if options else None
 
         breakdown = {

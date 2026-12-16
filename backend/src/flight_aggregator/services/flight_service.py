@@ -160,35 +160,9 @@ class FlightService:
             if filtered_fares:
                 dtos.append(cls._model_to_dto(f, filtered_fares))
             elif not f.fares:
-                # Provide standard estimated fare DTO for 365-day expanded schedule instances
-                dist = float(f.route.distance_km or 900.0) if f.route else 900.0
-                base = round(max(1850.0, dist * 4.15), 2)
-                if request.cabin_class == CabinClass.BUSINESS:
-                    base = round(base * 2.4, 2)
-                elif request.cabin_class == CabinClass.PREMIUM_ECONOMY:
-                    base = round(base * 1.45, 2)
-                taxes = round(base * 0.12, 2)
-                total_fare = round(base + taxes, 2)
-                if not request.max_price or total_fare <= request.max_price:
-                    dto = cls._model_to_dto(f, [])
-                    dto.fares = [
-                        FareDTO(
-                            id=f.id,
-                            fare_class_code="SAVER",
-                            cabin_class=request.cabin_class,
-                            name=f"{request.cabin_class.value.title()} Standard",
-                            base_fare=base,
-                            taxes=taxes,
-                            total_fare=total_fare,
-                            currency=CurrencyEnum.INR,
-                            baggage_cabin="7 kg",
-                            baggage_checkin="15 kg",
-                            is_refundable=False,
-                            seats_available=9,
-                            booking_deep_link=None,
-                        )
-                    ]
-                    dtos.append(dto)
+                # No published fare: list the flight without one, also under a price limit. The pages show
+                # "Fare unavailable"; a price or seat count must never be worked out here.
+                dtos.append(cls._model_to_dto(f, []))
 
         # Sorting
         if request.sort_by == SortBy.PRICE_ASC:
@@ -208,7 +182,7 @@ class FlightService:
         cache = await get_cache()
         cache_key = (
             f"flight_search:{request.search_hash}:{request.filter_hash}:"
-            f"{request.sort_by.value}:{request.page}:{request.page_size}"
+            f"{request.sort_by.value}:{request.page}:{request.page_size}:v2"  # v2: without estimated fares
         )
 
         # 1. Check Cache

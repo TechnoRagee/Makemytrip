@@ -24,7 +24,7 @@ class MultiModalTripOption(BaseModel):
     arrival_time: datetime
     duration_minutes: int
     duration_formatted: str  # e.g., "2h 15m", "15h 50m", "24h 00m"
-    starting_price: float
+    starting_price: Optional[float] = None  # None: no published fare
     currency: str = "INR"
     availability_summary: str  # e.g., "9 seats left", "AVAILABLE-42", "18 Sleeper berths"
     deep_link: Optional[str] = None

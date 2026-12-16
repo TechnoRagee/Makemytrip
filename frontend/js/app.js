@@ -746,7 +746,7 @@ function handleFlightOnly(data) {
     duration_minutes: f.duration_minutes,
     duration_formatted: _durText(f.duration_minutes),
     starting_price: _minFare(f.fares),
-    availability_summary: (f.fares && f.fares[0] && Number.isFinite(Number(f.fares[0].seats_available)))
+    availability_summary: (f.fares && f.fares[0] && typeof f.fares[0].seats_available === "number")
       ? `${f.fares[0].seats_available} seats left`
       : (_minFare(f.fares) ? "Live fare" : "Fare unavailable")
   }));
@@ -1527,7 +1527,8 @@ function openBookingTicket(jsonStr) {
   const title = document.getElementById("book-modal-title");
   const content = document.getElementById("book-modal-content");
 
-  title.textContent = `Reserve ${item.provider_name} (${item.service_identifier})`;
+  // Without a published fare there is nothing to confirm: show the details and the external link only
+  title.textContent = `${_hasFare(item.starting_price) ? "Reserve " : ""}${item.provider_name} (${item.service_identifier})`;
 
   const logoUrl = getTransitProviderLogo(item.mode, item.provider_name, item.service_identifier);
   const defaultLogo = item.mode === 'FLIGHT' ? 'assets/logos/indigo.svg' : item.mode === 'TRAIN' ? 'assets/logos/irctc.svg' : 'assets/logos/zingbus.svg';
@@ -1561,6 +1562,7 @@ function openBookingTicket(jsonStr) {
         <span style="letter-spacing: 0.2px;">Book on MakeMyTrip ↗</span>
       </a>
 
+      ${_hasFare(item.starting_price) ? `
       <div style="display: flex; align-items: center; gap: 8px; margin: 2px 0; color: #94a3b8; font-size: 11px;">
         <div style="flex: 1; height: 1px; background: #e2e8f0;"></div>
         <span>OR CONFIRM INSTANTLY ON MAPS OF INDIA</span>
@@ -1570,6 +1572,7 @@ function openBookingTicket(jsonStr) {
       <button class="modal-btn" style="width: 100%; padding: 10.5px; font-size: 12.5px; font-weight: 700; background: #0f172a; color: white; border: none; border-radius: 8px; cursor: pointer;" onclick="confirmTicket('${_escJsArg(item.service_identifier)}', '${_escJsArg(safeMmtUrl)}')">
         CONFIRM & GENERATE QR TICKET
       </button>
+      ` : ""}
     </div>
   `;
   modal.style.display = "flex";
