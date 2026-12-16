@@ -46,13 +46,11 @@ OLD_RAIL_SQL = """
 """
 
 
-def _old_station(text):
+def _station(text):
     clean = rail.resolve_station_alias(text)
-    found = rows("""
-        SELECT stationcode, stationname FROM rail_stations
-        WHERE station_slug = ? OR stationcode = ? OR stationname LIKE ? OR stationcode = ? OR stationname LIKE ? LIMIT 1
-    """, (rail.slugify(clean), text.upper(), f"%{text}%", clean.upper(), f"%{clean}%"))
-    code, name = (found[0]["stationcode"], found[0]["stationname"]) if found else (clean.upper(), clean.upper())
+    with get_db_connection() as conn:
+        found = rail.RailwayTimetableService._find_station(conn, text)  # its own tests: test_station_matching.py
+    code, name = (found["stationcode"], found["stationname"]) if found else (clean.upper(), clean.upper())
     return rail.slugify(clean), code, name
 
 
@@ -77,7 +75,7 @@ def test_rail_same_trains_as_the_old_query():
     ]
     found = 0
     for src, dst in pairs:
-        old = rows(OLD_RAIL_SQL, (*_old_station(src), *_old_station(dst)))
+        old = rows(OLD_RAIL_SQL, (*_station(src), *_station(dst)))
         if not old:
             continue
         new = rail.RailwayTimetableService.get_trains_between_stations(src, dst)["trains"]
@@ -91,7 +89,7 @@ def test_rail_same_trains_as_the_old_query():
 def test_rail_special_and_unknown_input(text):
     for src, dst in ((text, "new-delhi"), ("new-delhi", text)):
         data = rail.RailwayTimetableService.get_trains_between_stations(src, dst)
-        old = rows(OLD_RAIL_SQL, (*_old_station(src), *_old_station(dst)))
+        old = rows(OLD_RAIL_SQL, (*_station(src), *_station(dst)))
         if old:
             assert sorted(map(_key, data["trains"])) == sorted(map(_key, old))
         assert data["train_count"] == len(data["trains"])

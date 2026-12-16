@@ -201,6 +201,33 @@ class RailwayTimetableService:
                 for r in rows
             ]
 
+    @staticmethod
+    def _find_station(conn, text: str):
+        """
+        The station a visitor means by a name, part of a name, or code: an exact match first, then
+        names starting with the text, then names containing it; the busiest station among equals.
+        ("patna" is PATNA JN, not BHAWANIPATNA.)
+        """
+        for wanted in dict.fromkeys([resolve_station_alias(text), text]):  # renamed stations first
+            slug = slugify(wanted)
+            if not slug:
+                continue
+            like = escape_like_wildcards(slug)
+            station = conn.execute("""
+                SELECT stationcode, stationname, station_slug FROM rail_stations
+                WHERE station_slug LIKE ? ESCAPE '!' OR stationcode = ?
+                ORDER BY
+                    CASE WHEN station_slug = ? THEN 0
+                         WHEN stationcode = ? THEN 1
+                         WHEN station_slug LIKE ? ESCAPE '!' THEN 2
+                         ELSE 3 END,
+                    train_count DESC, stationcode ASC
+                LIMIT 1
+            """, (f"%{like}%", wanted.strip(), slug, wanted.strip(), f"{like}%")).fetchone()
+            if station:
+                return station
+        return None
+
     @classmethod
     def get_trains_between_stations(cls, source: str, destination: str) -> Dict[str, Any]:
         """
@@ -214,17 +241,8 @@ class RailwayTimetableService:
 
         with cls._get_connection() as conn:
             # 1. Resolve source and destination station names & codes (supporting modern aliases)
-            src_info = conn.execute("""
-                SELECT stationcode, stationname, station_slug FROM rail_stations 
-                WHERE station_slug = ? OR stationcode = ? OR stationname LIKE ? OR stationcode = ? OR stationname LIKE ?
-                LIMIT 1
-            """, (src_slug, source.upper(), f"%{source}%", source_clean.upper(), f"%{source_clean}%")).fetchone()
-
-            dest_info = conn.execute("""
-                SELECT stationcode, stationname, station_slug FROM rail_stations 
-                WHERE station_slug = ? OR stationcode = ? OR stationname LIKE ? OR stationcode = ? OR stationname LIKE ?
-                LIMIT 1
-            """, (dest_slug, destination.upper(), f"%{destination}%", dest_clean.upper(), f"%{dest_clean}%")).fetchone()
+            src_info = cls._find_station(conn, source)
+            dest_info = cls._find_station(conn, destination)
 
             src_code = src_info["stationcode"] if src_info else source_clean.upper()
             src_name = src_info["stationname"] if src_info else source_clean.upper()
@@ -286,10 +304,9 @@ class RailwayTimetableService:
                         0 as distance_km,
                         0 as day_diff
                     FROM rail_time
-                    WHERE (origin_slug = ? OR origin_stationname LIKE ?)
-                      AND (dest_slug = ? OR destination_stationname LIKE ?)
-                    ORDER BY dept_time ASC
-                """, (src_slug, f"%{source}%", dest_slug, f"%{destination}%")).fetchall()
+                    WHERE origin_slug IN (?, ?) AND dest_slug IN (?, ?)
+                    ORDER BY dept_time ASC, id ASC
+                """, (src_slug, slugify(src_name), dest_slug, slugify(dest_name))).fetchall()
                 rows = direct_rows
 
             trains = []
@@ -335,37 +352,36 @@ class RailwayTimetableService:
         """Finds all origin stations and trains running to a specified destination station or city."""
         dest_slug = slugify(destination)
         with cls._get_connection() as conn:
-            stn = conn.execute("""
-                SELECT stationcode, stationname, station_slug FROM rail_stations
-                WHERE station_slug = ? OR stationcode = ? OR stationname LIKE ?
-                LIMIT 1
-            """, (dest_slug, destination.upper(), f"%{destination}%")).fetchone()
+            stn = cls._find_station(conn, destination)
 
             dest_name = stn["stationname"] if stn else destination.upper()
             dest_code = stn["stationcode"] if stn else ""
+            # Whole words only: DELHI includes NEW DELHI and DELHI CANTT, but HAPA is not VISAKHAPATNAM
+            to_here = "dest_slug = ? OR CONCAT(' ', destination_stationname, ' ') LIKE ? ESCAPE '!'"
+            to_here_params = (dest_slug, f"% {escape_like_wildcards(dest_name)} %")
 
             # Distinct origins running to this destination
-            origins = conn.execute("""
+            origins = conn.execute(f"""
                 SELECT DISTINCT 
                     origin_stationname,
                     origin_slug,
                     COUNT(*) as count
                 FROM rail_time
-                WHERE dest_slug = ? OR destination_stationname LIKE ?
+                WHERE {to_here}
                 GROUP BY origin_slug, origin_stationname
                 ORDER BY count DESC
-            """, (dest_slug, f"%{dest_name}%")).fetchall()
+            """, to_here_params).fetchall()
 
             # Train list
-            trains_rows = conn.execute("""
+            trains_rows = conn.execute(f"""
                 SELECT 
                     trainno, trainname, traintype, origin_stationname, dept_time,
                     destination_stationname, arrv_time, mon, tue, wed, thu, fri, sat, sun, slug
                 FROM rail_time
-                WHERE dest_slug = ? OR destination_stationname LIKE ?
+                WHERE {to_here}
                 ORDER BY dept_time ASC
                 LIMIT 100
-            """, (dest_slug, f"%{dest_name}%")).fetchall()
+            """, to_here_params).fetchall()
 
             train_list = []
             for r in trains_rows:
