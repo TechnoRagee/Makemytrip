@@ -24,7 +24,7 @@ from flight_aggregator.core.db_helper import get_db_connection
 from flight_aggregator.core.logging import logger
 from flight_aggregator.services.dtc_bus_service import CityBusService
 from flight_aggregator.services.flight_schedule_service import FlightScheduleService
-from flight_aggregator.services.railway_timetable_service import RailwayTimetableService
+from flight_aggregator.services.railway_timetable_service import RailwayTimetableService, train_slug
 
 _DEFAULT_CANONICAL_BASE = "https://www.mapsofindia.com"
 _SAFE_NETLOC_RE = re.compile(r"^[A-Za-z0-9.-]+(?::\d{1,5})?$")
@@ -182,15 +182,15 @@ class SitemapService:
 
             cur.execute(
                 """
-                SELECT DISTINCT slug
-                FROM rail_time
-                WHERE slug IS NOT NULL AND CHAR_LENGTH(TRIM(slug)) > 0
-                ORDER BY slug ASC
+                SELECT r.slug, r.trainno
+                FROM rail_time r
+                JOIN (SELECT MIN(id) AS id FROM rail_time GROUP BY trainno) first_row ON first_row.id = r.id
+                WHERE r.slug IS NOT NULL AND CHAR_LENGTH(TRIM(r.slug)) > 0
+                ORDER BY r.slug ASC, r.trainno ASC
                 """
             )
             for row in cur.fetchall():
-                raw = row["slug"] if isinstance(row, dict) else row[0]
-                tr_slug = _encode_path_segment(raw)
+                tr_slug = _encode_path_segment(train_slug(row["slug"], row["trainno"]))
                 if tr_slug:
                     entries.append((f"/railway-timetable/{tr_slug}.html", "weekly", "0.8"))
 

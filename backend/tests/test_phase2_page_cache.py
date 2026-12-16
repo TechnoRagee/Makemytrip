@@ -30,7 +30,7 @@ PAGES = {
     "/railway-timetable/": TTL_SCHEDULES,
     "/railway-timetable/trains-to-new-delhi.html": TTL_SCHEDULES,
     "/railway-timetable/trains-from-new-delhi-to-howrah-jn.html": TTL_SCHEDULES,
-    "/railway-timetable/12951-not-the-slug.html": TTL_SCHEDULES,
+    "/railway-timetable/mumbai-central-to-new-delhi-route-of-mumbai-rajdhani-12951.html": TTL_SCHEDULES,
     "/api/railway-timetable/stations?term=Del": TTL_AUTOCOMPLETE,
     "/api/railway-timetable/trains?term=129": TTL_AUTOCOMPLETE,
     "/api/railway-timetable/check?train=12951": TTL_SCHEDULES,

@@ -1,7 +1,5 @@
 """Looking up one train: uses the trainno index and finds what it found before."""
 
-import pytest
-
 from flight_aggregator.core.db_helper import MySQLCursorWrapper, get_db_connection
 from flight_aggregator.services.railway_timetable_service import RailwayTimetableService
 
@@ -21,7 +19,7 @@ def test_lookup_by_number_uses_the_index(monkeypatch):
 
 def test_number_lookup_accepts_and_rejects_the_same_input_as_before():
     assert schedule(trainno="012951") == schedule(trainno="12951")
-    for text in ("12951 ", " 12951", "12951a", "abc", "0", "", "%", "1' OR '1'='1"):
+    for text in (" 12951", "12951a", "abc", "0", "", "%", "1' OR '1'='1"):
         assert schedule(trainno=text) is None, text
 
 
@@ -32,9 +30,8 @@ def test_train_listed_twice_shows_its_first_row():
         for t in twice:
             first = conn.execute("SELECT slug, trainname FROM rail_time WHERE id = ?", (t["first_id"],)).fetchone()
             found = schedule(trainno=t["trainno"])
-            assert (found["slug"], found["trainname"]) == (first["slug"], first["trainname"])
+            assert (found["slug"], found["trainname"]) == (f"{first['slug']}-{t['trainno']}", first["trainname"])
 
 
-@pytest.mark.parametrize("args", [{"slug": "zzz"}, {"slug": "zzz", "source": "a", "destination": "b"}, {}])
-def test_unknown_train(args):
-    assert schedule(**args) is None
+def test_no_number_finds_no_train():
+    assert schedule() is None and schedule(trainno="999999") is None

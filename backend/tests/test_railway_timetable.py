@@ -54,7 +54,7 @@ def test_railway_timetable_train_number_shortcut(client):
     response = client.get("/railway-timetable/12951.html", follow_redirects=False)
     # Either 301 redirect to canonical slug or 200
     if response.status_code == 301:
-        assert "mumbai-central-to-new-delhi-route-of-mumbai-rajdhani.html" in response.headers["location"]
+        assert "mumbai-central-to-new-delhi-route-of-mumbai-rajdhani-12951.html" in response.headers["location"]
     else:
         assert response.status_code == 200
         assert "12951" in response.text

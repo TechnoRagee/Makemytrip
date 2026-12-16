@@ -75,6 +75,17 @@ TRAIN_COLUMNS = (
 )
 
 
+def train_slug(slug: Optional[str], trainno: Any) -> str:
+    """
+    A train's own page address: the stored slug plus the train number. The stored slug alone is not
+    unique (71 of them belonged to two or three trains).
+    """
+    number = str(trainno)
+    if not number.isdigit():
+        return slug or number
+    return f"{slug}-{number}" if slug else number
+
+
 class RailwayTimetableService:
     @staticmethod
     def _get_connection():
@@ -129,7 +140,7 @@ class RailwayTimetableService:
                         "destination": r["destination_stationname"],
                         "arrv_time": r["arrv_time"],
                         "running_days_str": ",".join(days_active) if days_active else "Daily",
-                        "slug": r["slug"],
+                        "slug": train_slug(r["slug"], r["trainno"]),
                     })
 
                 result[key] = trains_list
@@ -304,8 +315,8 @@ class RailwayTimetableService:
                     "duration": duration,
                     "distance_km": r["distance_km"] if "distance_km" in r.keys() else 0,
                     "days": days,
-                    "slug": r["slug"],
-                    "schedule_url": f"/railway-timetable/{r['slug']}.html",
+                    "slug": train_slug(r["slug"], r["trainno"]),
+                    "schedule_url": f"/railway-timetable/{train_slug(r['slug'], r['trainno'])}.html",
                 })
 
             return {
@@ -375,8 +386,8 @@ class RailwayTimetableService:
                     "dept_time": r["dept_time"],
                     "arrv_time": r["arrv_time"],
                     "days": days,
-                    "slug": r["slug"],
-                    "schedule_url": f"/railway-timetable/{r['slug']}.html",
+                    "slug": train_slug(r["slug"], r["trainno"]),
+                    "schedule_url": f"/railway-timetable/{train_slug(r['slug'], r['trainno'])}.html",
                 })
 
             return {
@@ -397,45 +408,67 @@ class RailwayTimetableService:
             }
 
     @classmethod
-    def get_train_schedule(
-        cls,
-        slug: Optional[str] = None,
-        trainno: Optional[str] = None,
-        source: Optional[str] = None,
-        destination: Optional[str] = None,
-        train_name: Optional[str] = None
-    ) -> Optional[Dict[str, Any]]:
+    def find_train_by_address(cls, address: str) -> Optional[Dict[str, Any]]:
         """
-        Finds a train and its full station-by-station itinerary halts.
-        Supports lookup by slug, train number, or source-destination-train parameters.
+        Which train a page address means. Returns one of:
+          {"trainno", "slug"}  exactly one train; slug is its own address (see train_slug)
+          {"choices", "known"} several possible trains: never pick one for the visitor. known is False
+                               when the address names no train and these are the trains on its route
+          None                 nothing matches
+
+        Understands today's addresses (ending in the train number), the older ones without a number,
+        which up to three trains share, and a bare or leading train number.
         """
+        address = address.strip().lower()
         with cls._get_connection() as conn:
-            train_row = None
+            same_slug = conn.execute(
+                "SELECT trainno FROM rail_time WHERE slug = ? GROUP BY trainno ORDER BY MIN(id)", (address,)
+            ).fetchall()
+            if len(same_slug) > 1:
+                return {"known": True, "choices": cls._train_choices(conn, [r["trainno"] for r in same_slug])}
 
-            if slug:
-                # Direct slug match
-                train_row = conn.execute(f"SELECT {TRAIN_COLUMNS} FROM rail_time WHERE slug = ? ORDER BY id LIMIT 1", (slug,)).fetchone()
+            number = re.search(r"(?:^|-)([0-9]{1,10})$", address) or re.match(r"([0-9]{1,10})-", address)
+            trainno = same_slug[0]["trainno"] if same_slug else str(int(number.group(1))) if number else None
+            if trainno is not None:
+                row = conn.execute("SELECT trainno, slug FROM rail_time WHERE trainno = ? ORDER BY id LIMIT 1", (trainno,)).fetchone()
+                if row:
+                    return {"trainno": str(row["trainno"]), "slug": train_slug(row["slug"], row["trainno"])}
 
-            if not train_row and trainno:
-                # Direct trainno match. trainno is text: comparing it with a number would rule out its index
-                number = str(int(trainno)) if trainno.isdigit() else "0"
-                train_row = conn.execute(f"SELECT {TRAIN_COLUMNS} FROM rail_time WHERE trainno = ? ORDER BY id LIMIT 1", (number,)).fetchone()
+            route = re.fullmatch(r"(.+)-to-(.+)-route-of-.+", address)
+            if route:
+                on_route = conn.execute(
+                    "SELECT trainno FROM rail_time WHERE origin_slug = ? AND dest_slug = ? GROUP BY trainno ORDER BY MIN(dept_time), MIN(id) LIMIT 30",
+                    route.groups(),
+                ).fetchall()
+                if on_route:
+                    return {"known": False, "choices": cls._train_choices(conn, [r["trainno"] for r in on_route])}
+        return None
 
-            if not train_row and source and destination:
-                src_slug = slugify(source)
-                dest_slug = slugify(destination)
-                if train_name:
-                    train_row = conn.execute(f"""
-                        SELECT {TRAIN_COLUMNS} FROM rail_time 
-                        WHERE origin_slug = ? AND dest_slug = ? AND trainname LIKE ?
-                        LIMIT 1
-                    """, (src_slug, dest_slug, f"%{train_name}%")).fetchone()
-                if not train_row:
-                    train_row = conn.execute(f"""
-                        SELECT {TRAIN_COLUMNS} FROM rail_time 
-                        WHERE origin_slug = ? AND dest_slug = ?
-                        LIMIT 1
-                    """, (src_slug, dest_slug)).fetchone()
+    @staticmethod
+    def _train_choices(conn, train_numbers: List[str]) -> List[Dict[str, Any]]:
+        choices = []
+        for trainno in train_numbers:
+            r = conn.execute(f"SELECT {TRAIN_COLUMNS} FROM rail_time WHERE trainno = ? ORDER BY id LIMIT 1", (trainno,)).fetchone()
+            choices.append({
+                "trainno": str(r["trainno"]),
+                "trainname": r["trainname"],
+                "origin": r["origin_stationname"],
+                "destination": r["destination_stationname"],
+                "dept_time": r["dept_time"],
+                "arrv_time": r["arrv_time"],
+                "url": f"/railway-timetable/{train_slug(r['slug'], r['trainno'])}.html",
+            })
+        return choices
+
+    @classmethod
+    def get_train_schedule(cls, trainno: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """A train and its full station-by-station itinerary. Page addresses: see find_train_by_address."""
+        if not trainno:
+            return None
+        with cls._get_connection() as conn:
+            # trainno is text: comparing it with a number would rule out its index
+            number = str(int(trainno)) if trainno.isdigit() else trainno
+            train_row = conn.execute(f"SELECT {TRAIN_COLUMNS} FROM rail_time WHERE trainno = ? ORDER BY id LIMIT 1", (number,)).fetchone()
 
             if not train_row:
                 return None
@@ -600,7 +633,8 @@ class RailwayTimetableService:
             h1_title = f"{tno} {tname_clean}: {from_stn} to {to_stn_paren} Route & Timetable"
             intro_text = f"Train {tno} is the {days_text} {tname_clean} from {from_stn} ({from_code}) to {to_stn} ({to_code}) in {to_city}. It departs at {dep_hh_mm}, arrives at {arr_hh_mm}{next_day_text}, covers {dist_formatted} km in {duration_words}, and stops at {stop_list}."
 
-            page_url = f"https://www.mapsofindia.com/railway-timetable/{train_row['slug']}.html"
+            own_slug = train_slug(train_row["slug"], tno)
+            page_url = f"https://www.mapsofindia.com/railway-timetable/{own_slug}.html"
             route_page_url = f"https://www.mapsofindia.com/railway-timetable/trains-from-{train_row['origin_slug']}-to-{train_row['dest_slug']}.html"
             last_verified_date = "2026-11-04"
 
@@ -689,7 +723,7 @@ class RailwayTimetableService:
                 "days_text": days_text,
                 "next_day_text": next_day_text,
                 "stop_list": stop_list,
-                "slug": train_row["slug"],
+                "slug": own_slug,
                 "page_url": page_url,
                 "route_page_url": route_page_url,
                 "seo_title": seo_title,
@@ -767,8 +801,8 @@ class RailwayTimetableService:
                     "trainname": r["trainname"],
                     "display": f"{r['trainno']} - {r['trainname']} ({r['origin_stationname']} -> {r['destination_stationname']})",
                     "value": f"{r['trainno']} - {r['trainname']}",
-                    "slug": r["slug"],
-                    "url": f"/railway-timetable/{r['slug']}.html"
+                    "slug": train_slug(r["slug"], r["trainno"]),
+                    "url": f"/railway-timetable/{train_slug(r['slug'], r['trainno'])}.html"
                 }
                 for r in rows
             ]

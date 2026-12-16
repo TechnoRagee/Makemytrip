@@ -57,7 +57,9 @@ def _old_station(text):
 
 
 def _key(t):
-    return (t["dept_time"], str(t["trainno"]), t["slug"], t["trainname"], t["arrv_time"], t["distance_km"])
+    number = str(t["trainno"])
+    # page addresses have since gained the train number; the old SQL returns the stored slug
+    return (t["dept_time"], number, t["slug"].removesuffix(f"-{number}"), t["trainname"], t["arrv_time"], t["distance_km"])
 
 
 def _station_pairs():

@@ -4,8 +4,8 @@ FastAPI Router for Indian Railways Timetables & SEO SSR Pages:
   - /railway-timetable/ & /railway-timetable/index.html
   - /railway-timetable/trains-to-{destination}.html
   - /railway-timetable/trains-from-{source}-to-{destination}.html
-  - /railway-timetable/{source}-to-{destination}-route-of-{train}.html
-  - /railway-timetable/{trainno}.html
+  - /railway-timetable/{source}-to-{destination}-route-of-{train}-{trainno}.html
+  - /railway-timetable/{source}-to-{destination}-route-of-{train}.html and /{trainno}.html (redirect)
   - /railway-timetable/sitemap.xml
 - Interactive JSON APIs for live autocomplete and client-side searching:
   - /api/railway-timetable/stations
@@ -18,6 +18,7 @@ import re
 from datetime import date
 from pathlib import Path
 from typing import Optional, List, Dict, Any
+from urllib.parse import quote
 from fastapi import APIRouter, Request, Query, HTTPException, Response, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -122,65 +123,38 @@ async def trains_between_stations_page(request: Request, source: str, destinatio
     )
 
 
-@router.get("/railway-timetable/{source}-to-{destination}-route-of-{train}.html", response_class=HTMLResponse)
-async def train_full_route_page(request: Request, source: str, destination: str, train: str):
-    """SSR page displaying the complete halt itinerary and schedule for a specific train."""
-    full_slug = f"{source}-to-{destination}-route-of-{train}"
-    data = await cached_query(
-        "rail:schedule", TTL_SCHEDULES, RailwayTimetableService.get_train_schedule,
-        slug=full_slug,
-        source=source,
-        destination=destination,
-        train_name=train
-    )
+@router.get("/railway-timetable/{address}.html", response_class=HTMLResponse)
+async def train_page(request: Request, address: str):
+    """
+    SSR page of one train: /railway-timetable/{source}-to-{destination}-route-of-{train}-{number}.html
+
+    Older addresses (without the number, or only the number) redirect to it. If an old address was
+    shared by several trains, the visitor chooses; a train is never picked for them.
+    """
+    found = await cached_query("rail:address", TTL_SCHEDULES, RailwayTimetableService.find_train_by_address, address)
+    data = None
+    if found and "trainno" in found:
+        if address != found["slug"]:
+            return RedirectResponse(url=f"/railway-timetable/{quote(found['slug'])}.html", status_code=301)
+        data = await cached_query("rail:schedule", TTL_SCHEDULES, RailwayTimetableService.get_train_schedule, trainno=found["trainno"])
 
     if not data:
+        known = bool(found and found.get("known"))
+        label = address.replace("-", " ").title()
+        if known:
+            title = "Choose Your Train"
+            message = "More than one train has used this address. Please choose yours:"
+        else:
+            title = f"Train '{label}' Not Found"
+            message = f"Could not find an official schedule matching '{label}'."
+            if found and found.get("choices"):
+                message += " These trains run on that route:"
         return templates.TemplateResponse(
             request=request,
             name="railway_timetable/not_found.html",
-            context={
-                "title": f"Schedule Not Found for {train.replace('-', ' ').title()}",
-                "message": f"No timetable found for '{train.replace('-', ' ').title()}' between {source.replace('-', ' ').title()} and {destination.replace('-', ' ').title()}."
-            },
-            status_code=404
+            context={"title": title, "message": message, "choices": found.get("choices", []) if found else [], "known": known},
+            status_code=200 if known else 404
         )
-
-    return templates.TemplateResponse(
-        request=request,
-        name="railway_timetable/train_schedule.html",
-        context={
-            "train": data,
-        }
-    )
-
-
-@router.get("/railway-timetable/{identifier}.html", response_class=HTMLResponse)
-async def train_shortcut_lookup(request: Request, identifier: str):
-    """
-    Shortcut route for direct train number or slug lookups.
-    Example: /railway-timetable/12951.html or /railway-timetable/12951-mumbai-rajdhani.html
-    """
-    clean_id = identifier.strip().lower()
-    
-    # Check if number
-    num_match = re.match(r"^(\d+)", clean_id)
-    trainno = num_match.group(1) if num_match else None
-
-    data = await cached_query("rail:schedule", TTL_SCHEDULES, RailwayTimetableService.get_train_schedule, slug=clean_id, trainno=trainno)
-    if not data:
-        return templates.TemplateResponse(
-            request=request,
-            name="railway_timetable/not_found.html",
-            context={
-                "title": f"Train #{identifier} Not Found",
-                "message": f"Could not find an official schedule matching train '{identifier}'."
-            },
-            status_code=404
-        )
-
-    # If accessed via a generic number, redirect to the canonical slug URL
-    if identifier.isdigit() and data.get("slug"):
-        return RedirectResponse(url=f"/railway-timetable/{data['slug']}.html", status_code=301)
 
     return templates.TemplateResponse(
         request=request,
