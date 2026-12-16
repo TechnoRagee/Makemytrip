@@ -101,3 +101,67 @@ def test_rail_uses_indexes(queries):
     assert len(queries) == 5
     plan = rows("EXPLAIN " + sql, params)
     assert all(p["type"] != "ALL" for p in plan), plan
+
+
+# --------------------------------------------------------------------------- #
+# City buses: buses between two stops
+# --------------------------------------------------------------------------- #
+from flight_aggregator.services.dtc_bus_service import DTCBusService  # noqa: E402
+
+
+def _old_buses(source, destination, city):
+    """The replaced per-token queries."""
+    where, args = ("city = ? AND ", (city,)) if city else ("", ())
+
+    def buses(tokens, limit_to=None):
+        extra, ids = (f"bus_no IN ({','.join('?' * len(limit_to))}) AND ", tuple(limit_to)) if limit_to is not None else ("", ())
+        out = set()
+        for tok in tokens:
+            like = f"%{tok}%"
+            for r in rows(f"SELECT DISTINCT bus_no FROM bus_route_info WHERE {where}{extra}(LOWER(station_between) = ? OR station_between LIKE ?)",
+                          (*args, *ids, tok, like)):
+                out.add(r["bus_no"])
+            for r in rows(f"SELECT DISTINCT bus_no FROM bus_info WHERE {where}{extra}(LOWER(origin_stationname) LIKE ? OR LOWER(destination_stationname) LIKE ?)",
+                          (*args, *ids, like, like)):
+                out.add(r["bus_no"])
+        return out
+
+    tokens = DTCBusService._get_stop_search_tokens
+    src = buses(tokens(source.replace("-", " ").strip()))
+    return sorted(buses(tokens(destination.replace("-", " ").strip()), sorted(src))) if src else []
+
+
+def _stop_pairs():
+    rng = random.Random(5)
+    pairs = [("dhaula-kuan", "kashmere-gate", "Delhi"), ("new-delhi", "uttam-nagar", "Delhi"), ("cp", "badarpur", "Delhi"),
+             ("Dwarka", "ANAND VIHAR", "delhi"), ("a", "b", "Chennai"), ("dadar", "colaba", None), ("dadar", "zzzz", "Mumbai")]
+    for city in ("Delhi", "Mumbai", "Bengaluru", "Chennai"):
+        stops = [r["s"] for r in rows("SELECT DISTINCT station_between AS s FROM bus_route_info WHERE city = ? ORDER BY s", (city,))]
+        pairs += [(*rng.sample(stops, 2), city) for _ in range(12)]
+        ends = rows("SELECT origin_stationname AS a, destination_stationname AS b FROM bus_info WHERE city = ? ORDER BY id LIMIT 3", (city,))
+        pairs += [(r["a"], r["b"], city) for r in ends]
+    return pairs
+
+
+def test_bus_same_buses_as_the_old_queries():
+    total = 0
+    for source, destination, city in _stop_pairs():
+        result = DTCBusService.find_buses_between(source, destination, city)
+        new = [b["bus_no"] for b in result["matching_buses"]]
+        assert new == _old_buses(source, destination, city.title() if city else None), (source, destination, city)
+        assert result["total_buses"] == len(new)
+        total += len(new)
+    assert total > 100
+
+
+@pytest.mark.parametrize("text", SPECIAL)
+def test_bus_special_and_unknown_input(text):
+    for source, destination in ((text, "kashmere gate"), ("kashmere gate", text)):
+        result = DTCBusService.find_buses_between(source, destination, "Delhi")
+        assert [b["bus_no"] for b in result["matching_buses"]] == _old_buses(source, destination, "Delhi")
+        assert set(result) == {"source", "destination", "matching_buses", "total_buses"}
+
+
+def test_bus_search_takes_four_queries(queries):
+    DTCBusService.find_buses_between("new-delhi", "uttam-nagar", "Delhi")
+    assert len(queries) == 4

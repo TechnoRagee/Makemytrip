@@ -220,6 +220,39 @@ class DTCBusService:
                 deduped.append(tok)
         return deduped
 
+    @staticmethod
+    def _any_token_sql(columns: tuple, tokens: List[str]) -> tuple:
+        """SQL and parameters for "one of the columns equals or contains one of the tokens"."""
+        parts = [f"{col} = ? OR {col} LIKE ?" for _ in tokens for col in columns]
+        params = [value for tok in tokens for _ in columns for value in (tok, f"%{tok}%")]
+        return f"({' OR '.join(parts)})", params
+
+    @classmethod
+    def _buses_serving_both(cls, cursor, src_tokens: List[str], dest_tokens: List[str], city: Optional[str]) -> List[str]:
+        """
+        Sorted bus numbers matching both token lists, from one pass over each table (was two queries
+        per token). A bus may match one end by its stop list and the other by its terminal names.
+        """
+        if not src_tokens or not dest_tokens:
+            return []
+        found: Dict[str, list] = {}  # bus key -> [bus_no, serves source, serves destination]
+        for table, columns in (
+            ("bus_route_info", ("station_between",)),
+            ("bus_info", ("origin_stationname", "destination_stationname")),
+        ):
+            src_sql, src_params = cls._any_token_sql(columns, src_tokens)
+            dest_sql, dest_params = cls._any_token_sql(columns, dest_tokens)
+            rows = cursor.execute(
+                f"SELECT bus_no, MAX({src_sql}) AS at_src, MAX({dest_sql}) AS at_dest FROM {table} "
+                f"WHERE {'city = ? AND ' if city else ''}({src_sql} OR {dest_sql}) GROUP BY bus_no",
+                (*src_params, *dest_params, *((city,) if city else ()), *src_params, *dest_params),
+            ).fetchall()
+            for r in rows:
+                entry = found.setdefault(cls._bus_key(r["bus_no"]), [r["bus_no"], False, False])
+                entry[1] = entry[1] or bool(r["at_src"])
+                entry[2] = entry[2] or bool(r["at_dest"])
+        return sorted(bus_no for bus_no, at_src, at_dest in found.values() if at_src and at_dest)
+
     @classmethod
     def find_buses_between(cls, source: str, destination: str, city: Optional[str] = None) -> Dict[str, Any]:
         """
@@ -237,70 +270,8 @@ class DTCBusService:
             src_tokens = cls._get_stop_search_tokens(src_clean)
             dest_tokens = cls._get_stop_search_tokens(dest_clean)
 
-            # 1. Find all buses that stop at source
-            src_buses_set = set()
-            for tok in src_tokens:
-                if city_title:
-                    rows = cursor.execute(
-                        "SELECT DISTINCT bus_no FROM bus_route_info WHERE city = ? AND (LOWER(station_between) = ? OR station_between LIKE ?)",
-                        (city_title, tok, f"%{tok}%")
-                    ).fetchall()
-                    src_buses_set.update(r[0] for r in rows)
-                    info_rows = cursor.execute(
-                        "SELECT DISTINCT bus_no FROM bus_info WHERE city = ? AND (LOWER(origin_stationname) LIKE ? OR LOWER(destination_stationname) LIKE ?)",
-                        (city_title, f"%{tok}%", f"%{tok}%")
-                    ).fetchall()
-                    src_buses_set.update(r[0] for r in info_rows)
-                else:
-                    rows = cursor.execute(
-                        "SELECT DISTINCT bus_no FROM bus_route_info WHERE LOWER(station_between) = ? OR station_between LIKE ?",
-                        (tok, f"%{tok}%")
-                    ).fetchall()
-                    src_buses_set.update(r[0] for r in rows)
-                    info_rows = cursor.execute(
-                        "SELECT DISTINCT bus_no FROM bus_info WHERE LOWER(origin_stationname) LIKE ? OR LOWER(destination_stationname) LIKE ?",
-                        (f"%{tok}%", f"%{tok}%")
-                    ).fetchall()
-                    src_buses_set.update(r[0] for r in info_rows)
-
-            src_buses = list(src_buses_set)
-
-            if not src_buses:
-                return {
-                    "source": src_clean.title(),
-                    "destination": dest_clean.title(),
-                    "matching_buses": [],
-                    "total_buses": 0,
-                }
-
-            # 2. Filter for buses that also stop at destination
-            placeholders = ",".join(["?"] * len(src_buses))
-            matching_bus_set = set()
-            for tok in dest_tokens:
-                if city_title:
-                    rows = cursor.execute(
-                        f"SELECT DISTINCT bus_no FROM bus_route_info WHERE city = ? AND bus_no IN ({placeholders}) AND (LOWER(station_between) = ? OR station_between LIKE ?)",
-                        (city_title, *src_buses, tok, f"%{tok}%")
-                    ).fetchall()
-                    matching_bus_set.update(r[0] for r in rows)
-                    info_rows = cursor.execute(
-                        f"SELECT DISTINCT bus_no FROM bus_info WHERE city = ? AND bus_no IN ({placeholders}) AND (LOWER(origin_stationname) LIKE ? OR LOWER(destination_stationname) LIKE ?)",
-                        (city_title, *src_buses, f"%{tok}%", f"%{tok}%")
-                    ).fetchall()
-                    matching_bus_set.update(r[0] for r in info_rows)
-                else:
-                    rows = cursor.execute(
-                        f"SELECT DISTINCT bus_no FROM bus_route_info WHERE bus_no IN ({placeholders}) AND (LOWER(station_between) = ? OR station_between LIKE ?)",
-                        (*src_buses, tok, f"%{tok}%")
-                    ).fetchall()
-                    matching_bus_set.update(r[0] for r in rows)
-                    info_rows = cursor.execute(
-                        f"SELECT DISTINCT bus_no FROM bus_info WHERE bus_no IN ({placeholders}) AND (LOWER(origin_stationname) LIKE ? OR LOWER(destination_stationname) LIKE ?)",
-                        (*src_buses, f"%{tok}%", f"%{tok}%")
-                    ).fetchall()
-                    matching_bus_set.update(r[0] for r in info_rows)
-
-            matching_bus_numbers = sorted(list(matching_bus_set))
+            # 1. Buses that stop at both places, whatever synonym each stop is listed under
+            matching_bus_numbers = cls._buses_serving_both(cursor, src_tokens, dest_tokens, city_title)
 
             # Batched lookups (was 2 queries per matching bus).
             info_by_bus: Dict[str, Any] = {}
