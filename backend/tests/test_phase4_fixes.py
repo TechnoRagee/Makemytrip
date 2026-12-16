@@ -599,4 +599,4 @@ def test_phase4_script_versions_bumped():
             seen.setdefault(m.group(1), set()).add(m.group(2))
     assert all(len(v) == 1 for v in seen.values()), seen
     assert seen["hotels"] == {"20261211_p4"}
-    assert seen["app"] == {"20261216_status"} and seen["flight_search"] == {"20261216_status"}
+    assert seen["app"] == {"20261216_booking"} and seen["flight_search"] == {"20261216_booking"}

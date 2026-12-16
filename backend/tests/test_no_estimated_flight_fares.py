@@ -150,7 +150,7 @@ def test_no_fare_formula_left():
 # --------------------------------------------------------------------------- #
 # Pages (the real scripts, run under node)
 # --------------------------------------------------------------------------- #
-INVENTED = ("₹", " kg", "seats left", "Guaranteed", "PNR", "BOARDING PASS", "LOWEST FARE", "Book Saver", "Flexi", "SUPER 6E", "confirmFlightTicket", "CONFIRM")
+INVENTED = ("₹", " kg", "seats left", "Guaranteed", "PNR:", "BOARDING PASS", "LOWEST FARE", "Book Saver", "Flexi", "SUPER 6E", "confirmFlightTicket", "CONFIRM")
 
 
 def _flight_page(fares):
@@ -171,7 +171,7 @@ def test_flight_card_and_dialog_without_a_fare_promise_nothing():
     out = _flight_page([])
     assert "Fare unavailable" in out["card"] and "fares have not been published for this flight" in out["card"]
     assert "Fare unavailable" in out["dialog"] and out["title"].startswith("Flight Details")
-    assert "Book on MakeMyTrip" in out["dialog"]  # the real booking site stays reachable
+    assert "Continue on MakeMyTrip" in out["dialog"]  # the real booking site stays reachable
     for text in INVENTED:
         assert text not in out["card"] and text not in out["dialog"], text
 
@@ -179,22 +179,7 @@ def test_flight_card_and_dialog_without_a_fare_promise_nothing():
 def test_flight_card_and_dialog_with_a_published_fare_still_show_it():
     out = _flight_page([{"total_fare": 5285, "seats_available": 3, "baggage_cabin": "7 kg", "baggage_checkin": "20 kg"}])
     assert "₹5,285" in out["card"] and "3 seats left" in out["card"] and "7 kg Cabin + 20 kg Check-in" in out["card"]
-    assert "Book Saver" in out["card"] and "₹5,285" in out["dialog"] and out["title"].startswith("Confirm Booking")
-
-
-@pytest.mark.parametrize("price,confirm", [(None, False), (4500, True)])
-def test_general_booking_dialog_confirms_only_published_fares(price, confirm):
-    out = _node(_with(APP, f"""
-      for (const id of ['booking-modal', 'book-modal-title', 'book-modal-content']) mk(id);
-      globalThis.getTransitProviderLogo = () => 'x.svg'; globalThis.lockPageScroll = () => {{}};
-      const item = {{ mode: 'FLIGHT', provider_name: 'IndiGo', service_identifier: '6E-1', origin_display: 'Delhi (DEL)',
-        destination_display: 'Mumbai (BOM)', departure_time: '2026-12-20T06:00:00', arrival_time: '2026-12-20T08:10:00',
-        duration_formatted: '2h 10m', availability_summary: 'Fare unavailable', starting_price: {json.dumps(price)} }};
-      openBookingTicket(encodeURIComponent(JSON.stringify(item)));
-      console.log(JSON.stringify({{ html: _els['book-modal-content'].innerHTML }}));
-    """, SEARCH_PRE))["html"]
-    assert ("CONFIRM" in out) is confirm and ("₹4,500" in out) is confirm
-    assert ("Fare unavailable" in out) is True and "Book on MakeMyTrip" in out
+    assert "₹5,285" in out["dialog"] and out["title"].startswith("Flight Details")
 
 
 def test_unknown_seat_count_is_not_shown_as_seats_left():

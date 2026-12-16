@@ -30,46 +30,21 @@ from flight_aggregator.services.location_resolver import SmartLocationResolver
 
 class TrainService:
     @classmethod
-    def _model_to_dto(cls, sched: TrainSchedule, fares: List[TrainFare], quota: str = "GN") -> TrainItemDTO:
-        q_upper = (quota or "GN").upper()
-        fare_dtos = []
-        for f in fares:
-            base = float(f.base_fare)
-            total = float(f.total_fare)
-            avail = f.availability_status
-            fare_quota = f.quota
-
-            if q_upper in ("TATKAL", "TQ"):
-                fare_quota = "TATKAL"
-                tc = (f.travel_class or "").upper()
-                surcharge = 350.0 if ("3A" in tc or "3E" in tc or "CC" in tc) else 450.0 if ("2A" in tc or "EC" in tc) else 175.0 if "SL" in tc else 25.0
-                base_with_tatkal = base + surcharge
-                tax = round(base_with_tatkal * 0.05, 2)
-                total = base_with_tatkal + tax
-                if "AVAILABLE" in avail:
-                    cnt = int(avail.split("-")[-1]) if "-" in avail else 24
-                    avail = f"TATKAL AVAILABLE-{max(6, cnt // 2)}"
-                else:
-                    avail = "TQWL-4"
-            elif q_upper in ("LADIES", "LD"):
-                fare_quota = "LADIES"
-                if "AVAILABLE" in avail:
-                    cnt = int(avail.split("-")[-1]) if "-" in avail else 24
-                    avail = f"LADIES AVAILABLE-{max(8, cnt // 3)}"
-                else:
-                    avail = "LADIES RAC-2"
-
-            fare_dtos.append(
-                TrainFareDTO(
-                    id=f.id,
-                    travel_class=f.travel_class,
-                    quota=fare_quota,
-                    base_fare=base,
-                    total_fare=total,
-                    currency=f.currency,
-                    availability_status=avail,
-                )
+    def _model_to_dto(cls, sched: TrainSchedule, fares: List[TrainFare]) -> TrainItemDTO:
+        # Fares exactly as published, each with its own quota. Nothing is derived for another quota: the
+        # pages show "Fare unavailable" for a quota that has no published fare.
+        fare_dtos = [
+            TrainFareDTO(
+                id=f.id,
+                travel_class=f.travel_class,
+                quota=f.quota,
+                base_fare=float(f.base_fare),
+                total_fare=float(f.total_fare),
+                currency=f.currency,
+                availability_status=f.availability_status,
             )
+            for f in fares
+        ]
 
         return TrainItemDTO(
             id=sched.id,
@@ -97,7 +72,7 @@ class TrainService:
         )
 
     @classmethod
-    async def _query_database(cls, session: AsyncSession, origin_code: str, dest_code: str, travel_date: date, travel_class: Optional[str], quota: Optional[str] = "GN") -> List[TrainItemDTO]:
+    async def _query_database(cls, session: AsyncSession, origin_code: str, dest_code: str, travel_date: date, travel_class: Optional[str]) -> List[TrainItemDTO]:
         start_of_day = datetime(travel_date.year, travel_date.month, travel_date.day, 0, 0, 0)
         end_of_day = start_of_day + timedelta(days=1)
 
@@ -134,7 +109,7 @@ class TrainService:
             if travel_class:
                 fares = [f for f in fares if f.travel_class == travel_class.upper()]
             if fares:
-                dtos.append(cls._model_to_dto(s, fares, quota or "GN"))
+                dtos.append(cls._model_to_dto(s, fares))
 
         return dtos
 
@@ -154,7 +129,7 @@ class TrainService:
             return TrainSearchResponse.model_validate(cached)
 
         # 1. Check DB
-        trains = await cls._query_database(session, orig_code, dest_code, request.travel_date, request.travel_class, request.quota)
+        trains = await cls._query_database(session, orig_code, dest_code, request.travel_date, request.travel_class)
 
         # 2. If empty, collect via the mock source - only when synthetic data is enabled.
         if not trains and settings.MOCK_DATA_ENABLED:
@@ -196,7 +171,7 @@ class TrainService:
             # Refresh session to see newly committed rows
             session.expire_all()
             await session.commit()
-            trains = await cls._query_database(session, orig_code, dest_code, request.travel_date, request.travel_class, request.quota)
+            trains = await cls._query_database(session, orig_code, dest_code, request.travel_date, request.travel_class)
 
         total_trains = len(trains)
         start_idx = (request.page - 1) * request.page_size

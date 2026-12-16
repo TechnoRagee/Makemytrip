@@ -537,7 +537,7 @@ function transformApiFlights(apiFlights, fromHub, toHub) {
 
     if (price !== null && price <= minFare) {
       ribbonType = "lowest";
-      ribbonText = "🌿 LOWEST FARE · BEST VALUE GUARANTEE";
+      ribbonText = "🌿 LOWEST PUBLISHED FARE";
     } else if (durMins !== null && durMins <= minMins && f.stops === 0) {
       ribbonType = "fastest";
       ribbonText = "⚡ FASTEST FLIGHT";
@@ -585,6 +585,8 @@ function transformApiFlights(apiFlights, fromHub, toHub) {
       benefitHtml: benefitHtml,
       btnText: "Select Flight ▾",
       btnClass: "fs-select-btn",
+      baggage: baggage,
+      fareName: fareObj.name || "",
       amenities: baggage ? [`🧳 ${baggage}`] : [],
       footerRight: '<span class="fs-footer-right-link" onclick="toggleFareOptions(this)">View Fare Options ↓</span>'
     };
@@ -864,62 +866,13 @@ function renderFlightCards() {
         
         ${_fsHasFare(f.price) ? `
         <div class="fs-fare-grid">
-          <!-- Saver Tier -->
           <div class="fs-fare-col">
             <div class="fs-fare-head">
-              <span class="fs-tier-badge">SAVER</span>
+              <span class="fs-tier-badge">${_fsEscHtml(f.fareName || "PUBLISHED FARE")}</span>
               <div class="fs-tier-price">${_fsEscHtml(_fsFareText(f.price))}</div>
-              <div class="fs-tier-sub">Standard Economy Fare</div>
             </div>
-            <ul class="fs-tier-features">
-              <li><span class="chk">✔</span> <strong>7 kg</strong> Cabin + <strong>15 kg</strong> Check-in</li>
-              <li><span class="chk">✔</span> Standard Middle/Aisle Seats (Standard charges)</li>
-              <li><span class="dim">✕</span> In-flight Meals chargeable on-board</li>
-              <li><span class="chk">✔</span> Date Change: Standard airline fees apply</li>
-              <li><span class="chk">✔</span> Cancellation: Standard airline cancellation fee</li>
-            </ul>
-            <button class="fs-tier-select-btn" ${_fsHasFare(f.price) ? "" : "disabled"} onclick="openFlightBookingModalWithTier('${_fsEscJsArg(f.id)}', 'Saver', ${Number(f.price) || 0})">
-              Book Saver
-            </button>
-          </div>
-
-          <!-- Flexi Plus Tier (Featured) -->
-          <div class="fs-fare-col fs-fare-featured">
-            <div class="fs-featured-ribbon">⭐ MOST POPULAR</div>
-            <div class="fs-fare-head">
-              <span class="fs-tier-badge badge-flexi">FLEXI PLUS</span>
-              <div class="fs-tier-price">Fare unavailable</div>
-              <div class="fs-tier-sub">Not published for this flight</div>
-            </div>
-            <ul class="fs-tier-features">
-              <li><span class="chk">✔</span> <strong>7 kg</strong> Cabin + <strong>15 kg</strong> Check-in</li>
-              <li><span class="chk">✔</span> <strong>Free Preferred Seat Selection</strong> (Window/Aisle)</li>
-              <li><span class="chk">✔</span> <strong>Complimentary Fresh Meal & Beverage</strong></li>
-              <li><span class="chk">✔</span> <strong>₹0 Unlimited Date Change Fee</strong> (up to 2h)</li>
-              <li><span class="chk">✔</span> <strong>Priority Boarding</strong> with front group</li>
-            </ul>
-            <button class="fs-tier-select-btn btn-featured" disabled>
-              Book Flexi Plus
-            </button>
-          </div>
-
-          <!-- Super 6E / Premium Flex Tier -->
-          <div class="fs-fare-col">
-            <div class="fs-fare-head">
-              <span class="fs-tier-badge badge-premium">SUPER 6E / PREMIUM</span>
-              <div class="fs-tier-price">Fare unavailable</div>
-              <div class="fs-tier-sub">Not published for this flight</div>
-            </div>
-            <ul class="fs-tier-features">
-              <li><span class="chk">✔</span> <strong>7 kg</strong> Cabin + <strong>25 kg Check-in</strong> (+10kg extra!)</li>
-              <li><span class="chk">✔</span> <strong>Extra Legroom XL Seats Included</strong> (Row 1, 12, 13)</li>
-              <li><span class="chk">✔</span> <strong>Full Gourmet Hot Meal Combo</strong></li>
-              <li><span class="chk">✔</span> <strong>Free Changes + Low ₹499 Cancellation fee</strong></li>
-              <li><span class="chk">✔</span> <strong>Priority Check-in + Priority Baggage Delivery</strong></li>
-            </ul>
-            <button class="fs-tier-select-btn" disabled>
-              Book Super 6E
-            </button>
+            ${f.baggage ? `<ul class="fs-tier-features"><li><span class="chk">✔</span> ${_fsEscHtml(f.baggage)}</li></ul>` : ""}
+            <button class="fs-tier-select-btn" onclick="openFlightBookingModal('${_fsEscJsArg(f.id)}')">View Details</button>
           </div>
         </div>
         ` : `
@@ -1122,8 +1075,8 @@ function applyModifiedSearch() {
   window.location.href = nextUrl;
 }
 
-// Booking Confirmation Modal with Fare Tier Support
-function openFlightBookingModal(flightId, tierName = "Saver", tierPrice = null) {
+// Flight details with a link to the provider. There is no booking on this site.
+function openFlightBookingModal(flightId) {
   const flight = fsState.allFlights.find(f => f.id === flightId);
   if (!flight) return;
 
@@ -1132,17 +1085,7 @@ function openFlightBookingModal(flightId, tierName = "Saver", tierPrice = null) 
   const content = document.getElementById("book-modal-content");
 
   if (!modal) return;
-  const effectivePrice = _fsHasFare(Number(tierPrice)) ? Number(tierPrice) : flight.price;
-  // Without a published fare there is nothing to confirm: show the flight and the external link only
-  const hasFare = _fsHasFare(effectivePrice);
-  if (title) title.textContent = `${hasFare ? "Confirm Booking" : "Flight Details"} · ${flight.airline} (${flight.flightNo})`;
-  
-  let tierDesc = "Includes 7kg cabin + 15kg check-in baggage & standard seating";
-  if (tierName === "Flexi Plus") {
-    tierDesc = "Includes 7kg cabin + 15kg check-in, free seat selection & gourmet snack combo with ₹0 date change fee";
-  } else if (tierName === "Super 6E") {
-    tierDesc = "Includes 7kg cabin + 25kg check-in (extra 10kg), XL legroom seat, hot gourmet meal & priority handling";
-  }
+  if (title) title.textContent = `Flight Details · ${flight.airline} (${flight.flightNo})`;
 
   const mmtFlightUrl = getMakeMyTripFlightUrl(flight.depCode, flight.arrCode);
   if (content) {
@@ -1161,48 +1104,28 @@ function openFlightBookingModal(flightId, tierName = "Saver", tierPrice = null) 
           <span>✈ ${_fsEscHtml(flight.duration)}</span>
           <span><strong>${_fsEscHtml(flight.arrTime)}</strong> ${_fsEscHtml(flight.arrCode)} (${_fsEscHtml(flight.arrTerminal)})</span>
         </div>
-        ${hasFare ? `
-        <div style="font-size: 11.5px; color: #475569; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #cbd5e1;">
-          <strong style="color: #0f172a;">${_fsEscHtml(tierName)} Fare:</strong> ${_fsEscHtml(tierDesc)}
-        </div>
-        ` : ""}
       </div>
 
       <div style="display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; margin-bottom: 16px;">
         <div>
-          <span>Total Airfare:</span>
-          ${hasFare ? `<span class="fs-tier-badge ${tierName === 'Flexi Plus' ? 'badge-flexi' : tierName === 'Super 6E' ? 'badge-premium' : ''}" style="margin-left: 6px;">${_fsEscHtml(tierName)} Tier</span>` : ""}
+          <span>Published fare:</span>
         </div>
-        <span style="font-size: 22px; font-weight: 800; color: #15803d;">${_fsEscHtml(_fsFareText(effectivePrice))}</span>
+        <span style="font-size: 22px; font-weight: 800; color: #15803d;">${_fsEscHtml(_fsFareText(flight.price))}</span>
       </div>
 
-      ${hasFare ? `
-      <div style="background: #f0fdf4; border: 1px solid #86efac; border-radius: 6px; padding: 10px; margin-bottom: 16px; font-size: 12px; color: #166534;">
-        ✔ 100% Guaranteed Boarding Pass Issued Immediately<br>
-        ✔ Instant PNR Confirmation & Zero Hidden Charges
-      </div>
-      ` : ""}
+      <div class="booking-unavailable" style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; font-size: 12.5px;">
+      <strong>Booking cannot be confirmed here.</strong> Maps of India does not sell tickets or issue PNRs, seats or boarding passes. A booking exists only once the provider has confirmed it on its own site.
+    </div>
 
-      <!-- Booking Actions: MakeMyTrip Redirect + Internal Boarding Pass -->
+      <!-- Link to the provider's own site -->
       <div style="display: flex; flex-direction: column; gap: 8px;">
         <a href="${_fsEscHtml(safeMmtUrl)}" target="_blank" rel="noopener noreferrer" style="display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 12px 16px; font-size: 14px; font-weight: 800; background: linear-gradient(93deg, #e41d24 0%, #008cff 100%); color: white; border-radius: 8px; text-decoration: none; box-shadow: 0 4px 14px rgba(228, 29, 36, 0.28); transition: transform 0.15s ease;" onmouseover="this.style.transform='scale(1.01)'" onmouseout="this.style.transform='scale(1)'">
           <span style="background: white; padding: 2px 8px; border-radius: 4px; display: inline-flex; align-items: center; height: 22px;">
             <img src="assets/logos/makemytrip.svg" alt="MakeMyTrip" style="height: 18px; width: auto; display: block;">
           </span>
-          <span style="letter-spacing: 0.2px;">Book on MakeMyTrip ↗</span>
+          <span style="letter-spacing: 0.2px;">Continue on MakeMyTrip ↗</span>
         </a>
 
-        ${hasFare ? `
-        <div style="display: flex; align-items: center; gap: 8px; margin: 2px 0; color: #94a3b8; font-size: 11px;">
-          <div style="flex: 1; height: 1px; background: #e2e8f0;"></div>
-          <span>OR CONFIRM INSTANTLY ON MAPS OF INDIA</span>
-          <div style="flex: 1; height: 1px; background: #e2e8f0;"></div>
-        </div>
-
-        <button class="modal-btn" style="width: 100%; padding: 10.5px; font-size: 12.5px; font-weight: 700; background: #0f172a; color: white; border: none; border-radius: 8px; cursor: pointer;" onclick="confirmFlightTicket('${_fsEscJsArg(flight.flightNo)}', '${_fsEscJsArg(safeMmtUrl)}')">
-          CONFIRM & ISSUE DIGITAL BOARDING PASS
-        </button>
-        ` : ""}
       </div>
     `;
   }
@@ -1210,44 +1133,9 @@ function openFlightBookingModal(flightId, tierName = "Saver", tierPrice = null) 
   modal.style.display = "flex";
 }
 
-function confirmFlightTicket(flightNo, mmtUrl) {
-  const content = document.getElementById("book-modal-content");
-  const pnr = `MMT-${String(flightNo ?? '').replace(/[^a-zA-Z0-9]/g, '')}-${Math.floor(1000 + Math.random() * 9000)}`;
-  const seat = `${Math.floor(1 + Math.random() * 32)}${['A', 'B', 'C', 'D', 'E', 'F'][Math.floor(Math.random() * 6)]}`;
-  const redirectUrl = _fsSafeUrl(mmtUrl, "https://www.makemytrip.com/flights/");
-
-  content.innerHTML = `
-    <div style="text-align: center; padding: 16px;">
-      <div style="font-size: 42px; margin-bottom: 8px;">✈️</div>
-      <h3 style="color: #15803d; margin-bottom: 6px; font-size: 18px;">Flight Confirmed & Boarding Pass Ready!</h3>
-      <p style="font-size: 13px; color: #475569;">PNR: <strong style="color: #0f172a; font-family: monospace; font-size: 15px;">${_fsEscHtml(pnr)}</strong> • Flight: <strong>${_fsEscHtml(flightNo)}</strong></p>
-      
-      <div style="margin: 16px 0; background: #f0fdf4; border: 1.5px solid #86efac; padding: 14px; border-radius: 8px; font-size: 12.5px; text-align: left; color: #166534;">
-        <div style="font-weight: 800; margin-bottom: 6px; font-size: 13px;">✔ 100% Guaranteed Boarding Pass Issued</div>
-        <div>Assigned Seat: <strong>${_fsEscHtml(seat)} (Window / Aisle)</strong> | Terminal Gate Checked</div>
-        <div style="margin-top: 4px;">Zero cancellation fee with Rail/Flight Protect.</div>
-        <div style="margin-top: 4px; font-size: 11px; color: #15803d;">SMS & Email itinerary with live flight radar telemetry sent.</div>
-      </div>
-
-      <div style="display: flex; gap: 8px; justify-content: center; margin-top: 14px;">
-        <a href="${_fsEscHtml(redirectUrl)}" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(93deg, #e41d24 0%, #008cff 100%); color: white; padding: 10px 18px; border-radius: 6px; font-size: 12.5px; font-weight: 700; text-decoration: none;">
-          <span>View on MakeMyTrip ↗</span>
-        </a>
-        <button class="modal-btn" style="background: #0f172a; color: white; padding: 10px 20px; border-radius: 6px; font-weight: 700; cursor: pointer;" onclick="closeBookingModal()">
-          Done
-        </button>
-      </div>
-    </div>
-  `;
-}
-
 function closeBookingModal() {
   const modal = document.getElementById("booking-modal");
   if (modal) modal.style.display = "none";
-}
-
-function openFlightBookingModalWithTier(flightId, tierName, tierPrice) {
-  openFlightBookingModal(flightId, tierName, tierPrice);
 }
 
 function toggleFareOptions(btn, flightId) {

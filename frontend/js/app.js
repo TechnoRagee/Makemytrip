@@ -616,6 +616,13 @@ function _minFare(fares) {
   return vals.length ? Math.min(...vals) : null;
 }
 function _fareText(v) { return _hasFare(v) ? `₹${Math.round(v).toLocaleString()}` : "Fare unavailable"; }
+// No booking provider is connected. Nothing on these pages may look like a ticket, PNR, seat or success
+// message until a provider has really confirmed a booking.
+const BOOKING_UNAVAILABLE_HTML = `
+    <div class="booking-unavailable" style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; font-size: 12.5px;">
+      <strong>Booking cannot be confirmed here.</strong> Maps of India does not sell tickets or issue PNRs, seats or boarding passes. A booking exists only once the provider has confirmed it on its own site.
+    </div>
+`;
 function _durText(mins) {
   const m = Number(mins);
   return Number.isFinite(m) && m > 0 ? `${Math.floor(m / 60)}h ${m % 60}m` : "—";
@@ -1062,7 +1069,7 @@ function renderTrainFareDrawer(item, trainId) {
 
               <button class="train-tier-select-btn ${cf.featured ? 'btn-featured' : ''}" ${_hasFare(cf.price) ? "" : "disabled"}
                 onclick="openTrainBookingModalWithClass(${item._trainIdx !== undefined ? item._trainIdx : 0}, '${_escJsArg(cf.name)}', ${Number(cf.price) || 0}, '${_escJsArg(cf.availStatus)}', '${_escJsArg(currentQuota)}')">
-                <span>Book ${_escHtml(cf.name)}</span>
+                <span>View ${_escHtml(cf.name)}</span>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
               </button>
             </div>
@@ -1164,7 +1171,7 @@ function openTrainBookingModalWithClass(itemRef, className, price, availStatus, 
 
   if (!modal || !content) return;
 
-  title.textContent = `Reserve ${item.provider_name} • ${className}`;
+  title.textContent = `${item.provider_name} • ${className}`;
 
   const logoUrl = getTransitProviderLogo("TRAIN", item.provider_name, item.service_identifier);
   const defLogo = "assets/logos/irctc.svg";
@@ -1195,7 +1202,7 @@ function openTrainBookingModalWithClass(itemRef, className, price, availStatus, 
               ${_escHtml(item.provider_name)}
               <span style="font-family: monospace; font-size: 12px; color: #64748b; font-weight: normal;">(${_escHtml(item.service_identifier)})</span>
             </div>
-            <div style="font-size: 11px; color: #64748b;">Indian Railways • IRCTC Authorized E-Ticketing</div>
+            <div style="font-size: 11px; color: #64748b;">Indian Railways</div>
           </div>
         </div>
         <span style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 6px;">
@@ -1225,9 +1232,9 @@ function openTrainBookingModalWithClass(itemRef, className, price, availStatus, 
       </div>
     </div>
 
-    <!-- IRCTC Fare Breakdown -->
+    <!-- Published fare -->
     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; font-size: 12.5px;">
-      <div style="font-weight: 700; color: #0f172a; margin-bottom: 8px; font-size: 13px;">IRCTC Fare Breakdown</div>
+      <div style="font-weight: 700; color: #0f172a; margin-bottom: 8px; font-size: 13px;">Published Fare</div>
       ${hasBreakdown ? `
       <div style="display: flex; justify-content: space-between; color: #64748b; margin-bottom: 4px;">
         <span>Base Railway Fare</span>
@@ -1241,84 +1248,27 @@ function openTrainBookingModalWithClass(itemRef, className, price, availStatus, 
       <div style="color: #64748b; margin-bottom: 6px;">${_hasFare(price) ? "Itemised breakdown not published for this class." : "No published fare for this class."}</div>
       `}
       <div style="display: flex; justify-content: space-between; font-size: 15px; font-weight: 800; border-top: 1px dashed #cbd5e1; padding-top: 8px; color: #0f172a;">
-        <span>Total Payable:</span>
+        <span>Total fare:</span>
         <span style="color: #15803d; font-size: 19px;">${_fareText(price)}</span>
       </div>
     </div>
 
-    <!-- Lead Passenger Berth Preference -->
-    <div style="margin-bottom: 14px;">
-      <div style="font-size: 12px; font-weight: 700; color: #475569; margin-bottom: 6px;">LEAD PASSENGER & BERTH PREFERENCE</div>
-      <div style="display: grid; grid-template-columns: 2fr 1fr 1.6fr; gap: 8px;">
-        <input type="text" placeholder="Full Name (Aadhaar)" value="${isLadies ? 'Pooja Verma' : 'Aarav Sharma'}" style="padding: 8px 10px; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
-        <input type="number" placeholder="Age" value="${isLadies ? '28' : '29'}" style="padding: 8px 10px; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
-        <select style="padding: 8px 10px; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 6px;">
-          <option>Lower Berth (LB)</option>
-          <option>Side Lower (SL)</option>
-          <option>Middle Berth (MB)</option>
-          <option>Upper Berth (UB)</option>
-          <option>Side Upper (SU)</option>
-          <option>Window Seat (WS)</option>
-        </select>
-      </div>
-    </div>
+    ${BOOKING_UNAVAILABLE_HTML}
 
-    <!-- Booking Actions: MakeMyTrip Redirect + Internal E-Ticket -->
+    <!-- Link to the provider's own site -->
     <div style="display: flex; flex-direction: column; gap: 8px;">
       <a href="${mmtUrl}" target="_blank" rel="noopener noreferrer" style="display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 12px 16px; font-size: 14px; font-weight: 800; background: linear-gradient(93deg, #e41d24 0%, #008cff 100%); color: white; border-radius: 8px; text-decoration: none; box-shadow: 0 4px 14px rgba(228, 29, 36, 0.28); transition: transform 0.15s ease;" onmouseover="this.style.transform='scale(1.01)'" onmouseout="this.style.transform='scale(1)'">
         <span style="background: white; padding: 2px 8px; border-radius: 4px; display: inline-flex; align-items: center; height: 22px;">
           <img src="assets/logos/makemytrip.svg" alt="MakeMyTrip" style="height: 18px; width: auto; display: block;">
         </span>
-        <span style="letter-spacing: 0.2px;">Book on MakeMyTrip ↗</span>
+        <span style="letter-spacing: 0.2px;">Continue on MakeMyTrip ↗</span>
       </a>
 
-      <div style="display: flex; align-items: center; gap: 8px; margin: 2px 0; color: #94a3b8; font-size: 11px;">
-        <div style="flex: 1; height: 1px; background: #e2e8f0;"></div>
-        <span>OR CONFIRM INSTANTLY ON MAPS OF INDIA</span>
-        <div style="flex: 1; height: 1px; background: #e2e8f0;"></div>
-      </div>
-
-      <button class="modal-btn" style="width: 100%; padding: 10.5px; font-size: 12.5px; font-weight: 700; background: #0f172a; color: white; border: none; border-radius: 8px; cursor: pointer;" onclick="confirmTrainTicket('${_escJsArg(item.service_identifier)}', '${_escJsArg(className)}', ${Number(price) || 0}, '${_escJsArg(quotaDisplayName)}', '${_escJsArg(mmtUrl)}')">
-        CONFIRM & GENERATE IRCTC E-TICKET (PNR)
-      </button>
     </div>
   `;
 
   modal.style.display = "flex";
   lockPageScroll();
-}
-
-function confirmTrainTicket(num, className, price, quotaName, mmtUrl) {
-  const content = document.getElementById("book-modal-content");
-  const pnr = `${Math.floor(200 + Math.random() * 800)}-${Math.floor(1000000 + Math.random() * 9000000)}`;
-  const coach = className.includes("Chair") || className.includes("CC") ? `C${Math.floor(1 + Math.random()*5)} - Seat ${Math.floor(1 + Math.random()*70)} (WS)` : className.includes("Exec") || className.includes("EC") ? `E1 - Seat ${Math.floor(1 + Math.random()*45)} (Window)` : className.includes("1A") ? `H1 - Coupe B (Berth 3 LB)` : className.includes("2A") ? `A${Math.floor(1 + Math.random()*3)} - Berth ${Math.floor(1 + Math.random()*48)} (LB)` : `B${Math.floor(1 + Math.random()*6)} - Berth ${Math.floor(1 + Math.random()*64)} (MB)`;
-
-  const redirectUrl = _safeHttpUrl(mmtUrl, "https://www.makemytrip.com/railways/");
-
-  content.innerHTML = `
-    <div style="text-align: center; padding: 16px;">
-      <div style="font-size: 42px; margin-bottom: 8px;">🎉</div>
-      <h3 style="color: #15803d; margin-bottom: 6px; font-size: 18px;">IRCTC E-Ticket Confirmed!</h3>
-      <p style="font-size: 13px; color: #475569;">PNR: <strong style="color: #0f172a; font-family: monospace; font-size: 15px;">${_escHtml(pnr)}</strong> • Service: <strong>${_escHtml(num)}</strong></p>
-      
-      <div style="margin: 16px 0; background: #f0fdf4; border: 1.5px solid #86efac; padding: 14px; border-radius: 8px; font-size: 12.5px; text-align: left; color: #166534;">
-        <div style="font-weight: 800; margin-bottom: 6px; font-size: 13px;">✔ 100% Guaranteed Berth Allotment</div>
-        <div>Class: <strong>${_escHtml(className)}</strong> | Quota: <strong>${_escHtml(quotaName || 'General Quota (GN)')}</strong></div>
-        <div style="margin-top: 4px;">Berth Allotment: <strong>${_escHtml(coach)}</strong></div>
-        <div style="margin-top: 4px;">Total Paid: <strong>₹${(Number(price) || 0).toLocaleString()}</strong> (IRCTC Authorized)</div>
-        <div style="margin-top: 4px; font-size: 11px; color: #15803d;">SMS & WhatsApp confirmation sent with live train GPS telemetry.</div>
-      </div>
-
-      <div style="display: flex; gap: 8px; justify-content: center; margin-top: 14px;">
-        <a href="${_escHtml(redirectUrl)}" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(93deg, #e41d24 0%, #008cff 100%); color: white; padding: 10px 18px; border-radius: 6px; font-size: 12.5px; font-weight: 700; text-decoration: none;">
-          <span>View on MakeMyTrip ↗</span>
-        </a>
-        <button class="modal-btn" style="background: #0f172a; color: white; padding: 10px 20px; border-radius: 6px; font-weight: 700; cursor: pointer;" onclick="closeBookingModal()">
-          Done
-        </button>
-      </div>
-    </div>
-  `;
 }
 
 // 7. Filtering & Rendering Feed
@@ -1454,11 +1404,9 @@ function filterAndRender() {
       <div class="live-card-footer">
         <div class="live-amenities-list">
           ${isTrain ? `
-            <span class="live-amenity-item">🚆 IRCTC Authorized</span>
             <span class="live-amenity-item">🔌 Power Sockets</span>
             <span class="live-amenity-item">🛏 Fresh Linen (AC)</span>
             <span class="live-amenity-item">🍲 On-Board Pantry</span>
-            <span class="live-amenity-item">🛡 Free Cancellation Option</span>
           ` : item.mode === "BUS" ? `
             <span class="live-amenity-item">🚌 AC Coach</span>
             <span class="live-amenity-item">⚡ USB Charging</span>
@@ -1522,8 +1470,7 @@ function openBookingTicket(jsonStr) {
   const title = document.getElementById("book-modal-title");
   const content = document.getElementById("book-modal-content");
 
-  // Without a published fare there is nothing to confirm: show the details and the external link only
-  title.textContent = `${_hasFare(item.starting_price) ? "Reserve " : ""}${item.provider_name} (${item.service_identifier})`;
+  title.textContent = `${item.provider_name} (${item.service_identifier})`;
 
   const logoUrl = getTransitProviderLogo(item.mode, item.provider_name, item.service_identifier);
   const defaultLogo = item.mode === 'FLIGHT' ? 'assets/logos/indigo.svg' : item.mode === 'TRAIN' ? 'assets/logos/irctc.svg' : 'assets/logos/zingbus.svg';
@@ -1548,53 +1495,21 @@ function openBookingTicket(jsonStr) {
       <span style="color: #15803d; font-size: 18px;">${_escHtml(_fareText(item.starting_price))}</span>
     </div>
 
-    <!-- Booking Actions: MakeMyTrip Redirect + Internal Ticket -->
+    ${BOOKING_UNAVAILABLE_HTML}
+
+    <!-- Link to the provider's own site -->
     <div style="display: flex; flex-direction: column; gap: 8px;">
       <a href="${_escHtml(safeMmtUrl)}" target="_blank" rel="noopener noreferrer" style="display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 12px 16px; font-size: 14px; font-weight: 800; background: linear-gradient(93deg, #e41d24 0%, #008cff 100%); color: white; border-radius: 8px; text-decoration: none; box-shadow: 0 4px 14px rgba(228, 29, 36, 0.28); transition: transform 0.15s ease;" onmouseover="this.style.transform='scale(1.01)'" onmouseout="this.style.transform='scale(1)'">
         <span style="background: white; padding: 2px 8px; border-radius: 4px; display: inline-flex; align-items: center; height: 22px;">
           <img src="assets/logos/makemytrip.svg" alt="MakeMyTrip" style="height: 18px; width: auto; display: block;">
         </span>
-        <span style="letter-spacing: 0.2px;">Book on MakeMyTrip ↗</span>
+        <span style="letter-spacing: 0.2px;">Continue on MakeMyTrip ↗</span>
       </a>
 
-      ${_hasFare(item.starting_price) ? `
-      <div style="display: flex; align-items: center; gap: 8px; margin: 2px 0; color: #94a3b8; font-size: 11px;">
-        <div style="flex: 1; height: 1px; background: #e2e8f0;"></div>
-        <span>OR CONFIRM INSTANTLY ON MAPS OF INDIA</span>
-        <div style="flex: 1; height: 1px; background: #e2e8f0;"></div>
-      </div>
-
-      <button class="modal-btn" style="width: 100%; padding: 10.5px; font-size: 12.5px; font-weight: 700; background: #0f172a; color: white; border: none; border-radius: 8px; cursor: pointer;" onclick="confirmTicket('${_escJsArg(item.service_identifier)}', '${_escJsArg(safeMmtUrl)}')">
-        CONFIRM & GENERATE QR TICKET
-      </button>
-      ` : ""}
     </div>
   `;
   modal.style.display = "flex";
   lockPageScroll();
-}
-
-function confirmTicket(num, mmtUrl) {
-  const content = document.getElementById("book-modal-content");
-  const redirectUrl = _safeHttpUrl(mmtUrl, "https://www.makemytrip.com/");
-
-  content.innerHTML = `
-    <div style="text-align: center; padding: 16px;">
-      <div style="font-size: 40px; margin-bottom: 8px;">🎉</div>
-      <h3 style="color: #15803d; margin-bottom: 6px;">Ticket Issued Successfully!</h3>
-      <p style="font-size: 13px; color: #64748b;">PNR: <strong>TRV-${Math.floor(100000 + Math.random() * 900000)}</strong> • Service: <strong>${_escHtml(num)}</strong></p>
-      <div style="margin: 16px 0; background: #f0fdf4; border: 1px solid #86efac; padding: 10px; border-radius: 6px; font-size: 12px; text-align: left;">
-        ✔ 100% Guaranteed Boarding Pass<br>
-        ✔ Verified IRCTC / Airline / Bus Telemetry Sync
-      </div>
-      <div style="display: flex; gap: 8px; justify-content: center; margin-top: 14px;">
-        <a href="${_escHtml(redirectUrl)}" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(93deg, #e41d24 0%, #008cff 100%); color: white; padding: 10px 18px; border-radius: 6px; font-size: 12.5px; font-weight: 700; text-decoration: none;">
-          <span>View on MakeMyTrip ↗</span>
-        </a>
-        <button class="modal-btn" onclick="closeBookingModal()">Done</button>
-      </div>
-    </div>
-  `;
 }
 
 function closeBookingModal() {

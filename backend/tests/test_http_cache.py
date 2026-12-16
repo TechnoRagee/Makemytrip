@@ -23,7 +23,7 @@ async def _get(client, path, **headers):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("path,expected", [
-    ("/js/app.js?v=20261216_status", ONE_YEAR),
+    ("/js/app.js?v=20261216_booking", ONE_YEAR),
     ("/js/app.js", f"public, max-age={settings.HTTP_CACHE_SCRIPT_MAX_AGE}, must-revalidate"),
     ("/css/style.css", f"public, max-age={settings.HTTP_CACHE_SCRIPT_MAX_AGE}, must-revalidate"),
     ("/assets/Logo.png", f"public, max-age={settings.HTTP_CACHE_STATIC_MAX_AGE}"),
