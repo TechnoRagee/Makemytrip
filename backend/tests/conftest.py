@@ -323,6 +323,21 @@ def _mirror_raw_tables(prod, test) -> None:
         print(f"[test-isolation] mirrored {table}: {n} rows in {time.time() - t0:.1f}s")
 
 
+def _apply_reference_id_migration() -> None:
+    """The mirrored tables copy production's definition, which may predate this migration."""
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    path = ROOT_DIR / "database" / "alembic" / "versions" / "c5d8e2f0b713_reference_id_auto_increment.py"
+    spec = importlib.util.spec_from_file_location("_reference_id_migration", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    engine = create_engine(settings.DATABASE_URL.replace("+aiomysql", "+pymysql"), poolclass=NullPool)
+    with engine.begin() as conn, Operations.context(MigrationContext.configure(conn)):
+        migration.upgrade()
+    engine.dispose()
+
+
 def _reset_orm_schema_and_mirror(prod, test) -> None:
     sync_url = make_url(TEST_ENGINE_URL).set(drivername="mysql+pymysql")
     sync_engine = create_engine(sync_url, poolclass=NullPool)
@@ -396,7 +411,7 @@ def _reset_test_redis() -> None:
     assert db_index == TEST_REDIS_DB and db_index != PROD_REDIS_DB, f"refusing to flush Redis db {db_index}"
     try:
         client.flushdb()
-    except redis.exceptions.ConnectionError:
+    except (redis.exceptions.ConnectionError, redis.exceptions.TimeoutError):
         pass  # Redis down: app falls back to MemoryCache
     finally:
         client.close()
@@ -417,6 +432,8 @@ def pytest_sessionstart(session):
     test = _open_test()
     try:
         _mirror_raw_tables(prod, test)
+        test.commit()  # an open transaction would block the ALTER TABLE below
+        _apply_reference_id_migration()
         _reset_orm_schema_and_mirror(prod, test)
     finally:
         prod.close()

@@ -241,8 +241,7 @@ async def test_admin_create_update_delete_show_up_immediately(admin, backend):
     """Bus route: the public page follows each admin action without waiting for expiry."""
     page = "/api/city-bus/autocomplete/buses?q=pytest-9&city=Delhi"
     assert (await admin.get(page)).json() == []
-    # bus_info.id has no auto-increment, so the panel needs an explicit id
-    row = {"id": 99000001, "bus_no": "PYTEST-9", "origin_stationname": "Old Depot", "destination_stationname": "B", "slug": "pytest-9", "city": "Delhi"}
+    row = {"bus_no": "PYTEST-9", "origin_stationname": "Old Depot", "destination_stationname": "B", "slug": "pytest-9", "city": "Delhi"}
     created = (await _ok(await admin.post("/api/v1/admin/data/bus_info", json=row)))["data"]
     try:
         assert (await admin.get(page)).json()[0]["origin"] == "Old Depot"
@@ -281,7 +280,7 @@ async def test_admin_update_refreshes_each_section(admin, backend, table, column
 async def test_bulk_delete_and_import_also_clear(admin, backend):
     page = "/api/city-bus/autocomplete/buses?q=pytest-imp&city=Delhi"
     assert (await admin.get(page)).json() == []
-    csv = b"id,bus_no,origin_stationname,destination_stationname,slug,city\n99000002,PYTEST-IMP,A,B,pytest-imp,Delhi\n"
+    csv = b"bus_no,origin_stationname,destination_stationname,slug,city\nPYTEST-IMP,A,B,pytest-imp,Delhi\n"
 
     async def upload(mode):
         return await _ok(await admin.post(
