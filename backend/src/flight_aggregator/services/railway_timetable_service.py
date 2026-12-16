@@ -213,8 +213,18 @@ class RailwayTimetableService:
             dest_code = dest_info["stationcode"] if dest_info else dest_clean.upper()
             dest_name = dest_info["stationname"] if dest_info else dest_clean.upper()
 
-            # 2. Query trains where source stop appears before destination stop
-            query = """
+            # A station can have several codes (e.g. DADAR: DR and DDR). Looking the codes up here lets the
+            # search below use the slug and code indexes; rail_route.stationname has none.
+            def _codes(code: str, name: str) -> List[str]:
+                same_name = conn.execute("SELECT stationcode FROM rail_stations WHERE stationname = ?", (name,)).fetchall()
+                return list(dict.fromkeys([code, *(r["stationcode"] for r in same_name)]))
+
+            src_codes = _codes(src_code, src_name)
+            dest_codes = _codes(dest_code, dest_name)
+
+            # 2. Query trains where source stop appears before destination stop.
+            # Trains leaving at the same minute are ordered by halt id, so the list never reshuffles.
+            query = f"""
                 SELECT 
                     a.trainno,
                     t.trainname,
@@ -231,15 +241,15 @@ class RailwayTimetableService:
                     (b.day - a.day) as day_diff
                 FROM rail_route a
                 JOIN rail_route b ON a.trainno = b.trainno AND a.stationno < b.stationno
-                JOIN rail_time t ON CAST(a.trainno AS SIGNED) = CAST(t.trainno AS SIGNED)
-                WHERE (a.station_slug = ? OR a.stationcode = ? OR a.stationname = ?)
-                  AND (b.station_slug = ? OR b.stationcode = ? OR b.stationname = ?)
-                ORDER BY a.departuretime ASC
+                JOIN rail_time t ON a.trainno = t.trainno
+                WHERE (a.station_slug = ? OR a.stationcode IN ({",".join(["?"] * len(src_codes))}))
+                  AND (b.station_slug = ? OR b.stationcode IN ({",".join(["?"] * len(dest_codes))}))
+                ORDER BY a.departuretime ASC, a.id, b.id, t.id
             """
 
             rows = conn.execute(query, (
-                src_slug, src_code, src_name,
-                dest_slug, dest_code, dest_name
+                src_slug, *src_codes,
+                dest_slug, *dest_codes,
             )).fetchall()
 
             # If no route halts matched (e.g. station names only in rail_time), check rail_time directly
