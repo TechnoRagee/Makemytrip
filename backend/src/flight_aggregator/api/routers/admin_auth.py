@@ -5,13 +5,14 @@ current session inspection (/me), and password rotation.
 """
 
 from typing import Optional
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from flight_aggregator.core.config import settings
 from flight_aggregator.core.security import resolve_client_ip
 from flight_aggregator.services.auth_service import AuthService
+from flight_aggregator.services.password_reset_service import PasswordResetService
 from flight_aggregator.api.dependencies import (
     require_admin_user,
     require_admin_role,
@@ -30,6 +31,15 @@ class AdminLoginRequest(BaseModel):
 
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(..., min_length=1, max_length=200)
+    new_password: str = Field(..., min_length=8, max_length=200)
+
+
+class ForgotPasswordRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=100)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=1, max_length=200)
     new_password: str = Field(..., min_length=8, max_length=200)
 
 
@@ -79,6 +89,30 @@ async def admin_login(payload: AdminLoginRequest, request: Request, response: Re
         "message": "Authenticated successfully",
         "user": auth_result["user"],
     }
+
+
+@router.post("/forgot-password")
+async def admin_forgot_password(payload: ForgotPasswordRequest, request: Request, background: BackgroundTasks):
+    """Sends a reset link to the account's recovery address. The answer never tells whether the account exists."""
+    await run_in_threadpool(_validate_same_origin_csrf, request, require_token=False)
+    client_ip = resolve_client_ip(request)
+    PasswordResetService.check_request_limit(client_ip, payload.username)
+    background.add_task(PasswordResetService.handle_request, payload.username, client_ip)
+    if PasswordResetService.email_configured():
+        message = (f"If this account exists and has a recovery email address, a reset link has been sent to it. "
+                   f"It is valid for {settings.ADMIN_RESET_EXPIRE_MINUTES} minutes.")
+    else:
+        message = ("Password reset by email is not set up on this server. Ask another admin to set a new password for you "
+                   "under Users, or ask whoever runs the server to create a reset link.")
+    return {"status": "success", "email_enabled": PasswordResetService.email_configured(), "message": message}
+
+
+@router.post("/reset-password")
+async def admin_reset_password(payload: ResetPasswordRequest, request: Request):
+    """Sets a new password with the token of a reset link and signs out all sessions of the account."""
+    await run_in_threadpool(_validate_same_origin_csrf, request, require_token=False)
+    await run_in_threadpool(PasswordResetService.reset_password, payload.token, payload.new_password, resolve_client_ip(request))
+    return {"status": "success", "message": "Your password has been changed. Please sign in."}
 
 
 @router.post("/logout")

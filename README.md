@@ -238,6 +238,16 @@ curl -X GET "http://127.0.0.1:8000/fares?flight_number=6E-100" \
 
 ---
 
+## Forgotten Admin Password
+
+The admin sign-in page has a "Forgot password?" link. It emails a one-time link when `SITE_BASE_URL`, `ADMIN_RECOVERY_EMAILS` and the `SMTP_*` settings are set (see `.env.example`). Without email, or if nobody else can sign in, create the link on the server:
+```bash
+python backend/scripts/reset_admin_password.py --username admin
+```
+Another admin can also set a user's password under Users in the admin panel.
+
+---
+
 ## Database Migrations
 
 Back up the database, then run from the project root, where the server's `.env` is read:

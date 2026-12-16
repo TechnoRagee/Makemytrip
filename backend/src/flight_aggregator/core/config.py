@@ -98,6 +98,15 @@ class Settings(BaseSettings):
     ADMIN_COOKIE_SECURE: bool = False  # Set True behind HTTPS in production
     ADMIN_LOGIN_MAX_ATTEMPTS: int = 5
     ADMIN_LOGIN_LOCKOUT_MINUTES: int = 15
+    # Forgotten password: "user:address" pairs, comma-separated. Links need SITE_BASE_URL.
+    ADMIN_RECOVERY_EMAILS: str = ""
+    ADMIN_RESET_EXPIRE_MINUTES: int = Field(default=30, ge=5, le=1440)
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_SECURITY: str = "starttls"  # 'starttls', 'ssl' or 'none'
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = ""
     ADMIN_INITIAL_USER: Optional[str] = None
     ADMIN_INITIAL_PASSWORD: Optional[str] = None
     CORS_ALLOW_ORIGINS: str = ""  # Comma-separated origins when cross-origin credentials are needed
@@ -139,6 +148,12 @@ class Settings(BaseSettings):
     @property
     def valid_api_keys(self) -> List[str]:
         return [k.strip() for k in self.API_KEYS.split(",") if k.strip()]
+
+    @property
+    def admin_recovery_emails(self) -> dict[str, str]:
+        """Lower-case username -> email address."""
+        pairs = (entry.split(":", 1) for entry in self.ADMIN_RECOVERY_EMAILS.split(",") if ":" in entry)
+        return {user.strip().lower(): address.strip() for user, address in pairs if user.strip() and "@" in address}
 
     @property
     def trusted_proxy_ips(self) -> set[str]:

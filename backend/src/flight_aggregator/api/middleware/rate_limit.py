@@ -95,6 +95,8 @@ def _resolve_route_policy(path: str, method: str, base_limit: int) -> Tuple[str,
     low = path.lower()
     upper_method = (method or "GET").upper()
 
+    if low in ("/api/v1/admin/auth/forgot-password", "/api/v1/admin/auth/reset-password"):
+        return ":password_reset", min(base_limit, 10)
     if low == "/api/v1/admin/auth/login":
         return ":login", min(base_limit, 20)
     if low == "/api/v1/public-token":

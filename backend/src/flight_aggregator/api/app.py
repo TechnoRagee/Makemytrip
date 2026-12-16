@@ -211,6 +211,11 @@ def create_app() -> FastAPI:
                     return RedirectResponse(url="/admin", status_code=302)
                 return FileResponse(str(frontend_dir / "admin-login.html"))
 
+            @app.get("/admin/reset-password", include_in_schema=False)
+            async def serve_admin_reset_password_page():
+                # The same page; it shows the new-password form when the address carries a token after '#'
+                return FileResponse(str(frontend_dir / "admin-login.html"))
+
             @app.get("/admin", include_in_schema=False)
             @app.get("/admin/", include_in_schema=False)
             @app.get("/admin.html", include_in_schema=False)

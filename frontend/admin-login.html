@@ -125,6 +125,29 @@
       color: var(--danger-text);
     }
 
+    .forgot-row {
+      text-align: center;
+      margin-top: 16px;
+      font-size: 13px;
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .form-note {
+      font-size: 13px;
+      color: #64748b;
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
     .alert-info {
       background: var(--info-bg);
       border: 1px solid var(--info-border);
@@ -272,8 +295,8 @@
             Protected Admin Gateway
           </span>
         </div>
-        <h1>Admin Portal Sign In</h1>
-        <p>Authorized personnel only. Enter your User ID and Password.</p>
+        <h1 id="pageTitle">Admin Portal Sign In</h1>
+        <p id="pageIntro">Authorized personnel only. Enter your User ID and Password.</p>
       </div>
 
       <div class="login-body">
@@ -327,6 +350,37 @@
             <span class="spinner" id="loginSpinner"></span>
             <span id="btnLoginText">Sign In to Admin Portal</span>
           </button>
+          <div class="forgot-row"><button type="button" class="link-btn" id="showForgotBtn">Forgot password?</button></div>
+        </form>
+
+        <form id="forgotForm" novalidate hidden>
+          <p class="form-note">Enter your User ID. If a recovery email address is set up for it, you will receive a link to choose a new password.</p>
+          <div class="form-group">
+            <label class="form-label" for="forgotUsernameInput">User ID</label>
+            <div class="input-wrap">
+              <input type="text" id="forgotUsernameInput" class="form-input" placeholder="Enter your admin User ID" autocomplete="username" required>
+            </div>
+          </div>
+          <button type="submit" class="btn-login" id="forgotSubmit">Send reset link</button>
+          <div class="forgot-row"><button type="button" class="link-btn" data-show-login>Back to sign in</button></div>
+        </form>
+
+        <form id="resetForm" novalidate hidden>
+          <p class="form-note">At least 8 characters, with an upper-case letter, a lower-case letter and a number. You will be signed out on all devices.</p>
+          <div class="form-group">
+            <label class="form-label" for="newPasswordInput">New password</label>
+            <div class="input-wrap">
+              <input type="password" id="newPasswordInput" class="form-input" autocomplete="new-password" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="repeatPasswordInput">Repeat new password</label>
+            <div class="input-wrap">
+              <input type="password" id="repeatPasswordInput" class="form-input" autocomplete="new-password" required>
+            </div>
+          </div>
+          <button type="submit" class="btn-login" id="resetSubmit">Set new password</button>
+          <div class="forgot-row"><button type="button" class="link-btn" data-show-login>Back to sign in</button></div>
         </form>
       </div>
 
@@ -364,6 +418,88 @@
       } else if (reason === 'logged_out') {
         showMessage('You have been securely logged out.', 'info');
       }
+
+      // ---- Forgotten password ----
+      const forgotForm = document.getElementById('forgotForm');
+      const resetForm = document.getElementById('resetForm');
+      const titles = {
+        login: ['Admin Portal Sign In', 'Authorized personnel only. Enter your User ID and Password.'],
+        forgot: ['Forgot Your Password?', 'Request a link to choose a new one.'],
+        reset: ['Choose a New Password', 'This link works once.'],
+      };
+
+      function showForm(name) {
+        form.hidden = name !== 'login';
+        forgotForm.hidden = name !== 'forgot';
+        resetForm.hidden = name !== 'reset';
+        document.getElementById('pageTitle').textContent = titles[name][0];
+        document.getElementById('pageIntro').textContent = titles[name][1];
+        alertBox.classList.remove('show');
+      }
+
+      async function postJson(url, body, button) {
+        button.disabled = true;
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          const data = await res.json().catch(() => ({}));
+          return { ok: res.ok, message: (res.ok ? data.message : typeof data.detail === 'string' ? data.detail : '') || 'The request failed. Please check your input and try again.', data };
+        } catch (err) {
+          return { ok: false, message: 'Network error while connecting to server. Please try again.', data: {} };
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      // The token stays after '#' and is removed from the address and history at once
+      let resetToken = window.location.pathname === '/admin/reset-password' ? window.location.hash.slice(1) : '';
+      if (resetToken) {
+        window.history.replaceState(null, '', '/admin/reset-password');
+        showForm('reset');
+      } else if (window.location.pathname === '/admin/reset-password') {
+        showForm('forgot');
+      }
+
+      document.getElementById('showForgotBtn').addEventListener('click', () => {
+        showForm('forgot');
+        document.getElementById('forgotUsernameInput').value = usernameInput.value.trim();
+      });
+      document.querySelectorAll('[data-show-login]').forEach((b) => b.addEventListener('click', () => showForm('login')));
+
+      forgotForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('forgotUsernameInput').value.trim();
+        if (!username) {
+          showMessage('Please enter your User ID.', 'danger');
+          return;
+        }
+        const res = await postJson('/api/v1/admin/auth/forgot-password', { username }, document.getElementById('forgotSubmit'));
+        showMessage(res.message, res.ok ? 'info' : 'danger');
+      });
+
+      resetForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const password = document.getElementById('newPasswordInput').value;
+        if (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
+          showMessage('Use at least 8 characters with an upper-case letter, a lower-case letter and a number.', 'danger');
+          return;
+        }
+        if (password !== document.getElementById('repeatPasswordInput').value) {
+          showMessage('The two passwords are not the same.', 'danger');
+          return;
+        }
+        const res = await postJson('/api/v1/admin/auth/reset-password', { token: resetToken, new_password: password }, document.getElementById('resetSubmit'));
+        if (res.ok) {
+          resetToken = '';
+          resetForm.reset();
+          showForm('login');
+        }
+        showMessage(res.message, res.ok ? 'info' : 'danger');
+      });
 
       // Password visibility toggle
       togglePwBtn.addEventListener('click', () => {
