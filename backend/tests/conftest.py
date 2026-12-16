@@ -93,6 +93,8 @@ os.environ["ADMIN_INITIAL_PASSWORD"] = ""
 # The pipeline tests exercise the mock collection sources; they write only to the isolated
 # *_test schema. Production keeps MOCK_DATA_ENABLED off (its default).
 os.environ["MOCK_DATA_ENABLED"] = "true"
+# Postponed cache clears of tests must not reach the real server
+os.environ["CACHE_PENDING_DIR"] = tempfile.mkdtemp(prefix="flight_aggregator_test_clears_")
 
 # --------------------------------------------------------------------------- #
 # 2. Connect-time tripwire: no MySQL connection to a production schema, ever.

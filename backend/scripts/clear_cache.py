@@ -8,7 +8,8 @@ Usage (from the project root, with the same .env / REDIS_URL as the server):
   python backend/scripts/clear_cache.py --all
   python backend/scripts/clear_cache.py hotels flights
 
-Exit code: 0 = cleared, 1 = Redis unreachable or failed (nothing can be assumed cleared).
+Exit code: 0 = cleared, 1 = Redis unreachable or failed. The request is then saved and a
+server on this machine carries it out when Redis is back.
 Browsers and CDNs keep their own copies for the times set by the HTTP_CACHE_* settings.
 """
 

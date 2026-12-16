@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from flight_aggregator.core.config import settings
 from flight_aggregator.core.database import AsyncSessionFactory
 from flight_aggregator.core.logging import logger
-from flight_aggregator.cache import get_cache
+from flight_aggregator.cache import invalidate
 from flight_aggregator.workers import get_job_queue
 from flight_aggregator.schemas.search import FlightSearchRequest
 from flight_aggregator.schemas.common import CabinClass
@@ -66,7 +66,6 @@ class FareRefresherService:
             days = days_ahead or settings.SCHEDULED_DAYS_AHEAD
             routes = settings.target_routes
             queue = get_job_queue()
-            cache = await get_cache()
 
             total_dispatched = 0
             successful_jobs = 0
@@ -93,7 +92,7 @@ class FareRefresherService:
                             if status.get("status") == "COMPLETED":
                                 successful_jobs += 1
                                 # Invalidate all cached variations for this route search
-                                await cache.delete_pattern(f"flight_search:{req.search_hash}:*")
+                                await invalidate([f"flight_search:{req.search_hash}:*"])
                             else:
                                 failed_jobs += 1
                         except Exception as e:

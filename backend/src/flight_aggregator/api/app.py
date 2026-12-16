@@ -2,12 +2,14 @@
 FastAPI application factory and lifecycle management.
 """
 
+import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
+from flight_aggregator.cache import retry_pending_clears
 from flight_aggregator.core.config import settings
 from flight_aggregator.core.http_cache import apply_http_cache
 from flight_aggregator.core.logging import logger
@@ -36,8 +38,10 @@ async def lifespan(app: FastAPI):
         logger.warning("Security Notice: Using weak or default SECRET_KEY. Set a strong >=32-char SECRET_KEY in .env.")
     if not settings.DEBUG and not settings.ADMIN_COOKIE_SECURE:
         logger.warning("Security Notice: ADMIN_COOKIE_SECURE is False with DEBUG=False; enable True behind HTTPS.")
+    cache_retry = asyncio.create_task(retry_pending_clears())
     yield
     # Shutdown
+    cache_retry.cancel()
     logger.info("Gracefully shutting down flight aggregator service.")
     FareRefresherService.stop_background_loop()
     await get_job_queue().shutdown()

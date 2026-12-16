@@ -66,6 +66,9 @@ services:
       - no-new-privileges:true
     ports:
       - "127.0.0.1:8000:8000"
+    volumes:
+      # Cache clears waiting for Redis must survive replacing the container
+      - pending_cache_clears:/app/logs/pending_cache_clears
     environment:
       APP_ENV: production
       DEBUG: "false"
@@ -146,3 +149,4 @@ networks:
 volumes:
   mysql_data:
   redis_data:
+  pending_cache_clears:

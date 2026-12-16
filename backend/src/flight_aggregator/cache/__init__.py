@@ -2,9 +2,10 @@
 Unified Cache factory and singleton provider.
 """
 
+import asyncio
 import hashlib
 import json
-from typing import Any, Callable, Optional
+from typing import Any, Callable, List, Optional
 
 from starlette.concurrency import run_in_threadpool
 
@@ -13,7 +14,8 @@ from flight_aggregator.core.logging import logger
 from flight_aggregator.cache.base import BaseCache
 from flight_aggregator.cache.loader import Loader, load_through
 from flight_aggregator.cache.memory_cache import MemoryCache
-from flight_aggregator.cache.redis_cache import RedisCache
+from flight_aggregator.cache.pending import pending_clears
+from flight_aggregator.cache.redis_cache import RETRY_AFTER_SECONDS, RedisCache
 
 _cache_instance: Optional[BaseCache] = None
 
@@ -49,6 +51,35 @@ async def get_cache() -> BaseCache:
     return _cache_instance
 
 
+async def invalidate(patterns: List[str]) -> None:
+    """
+    Clear cached data after a change. If Redis cannot be reached, the clear is kept on disk and repeated
+    when it can, also when this process has been using the in-memory cache since it started without Redis.
+    """
+    cache = await get_cache()
+    if settings.CACHE_BACKEND != "memory" and not isinstance(cache, RedisCache):
+        await asyncio.to_thread(pending_clears.add, list(patterns))
+    for pattern in patterns:
+        await cache.delete_pattern(pattern)
+
+
+async def retry_pending_clears() -> None:
+    """Background task: carry out postponed clears soon after Redis returns, without waiting for a visitor."""
+    if settings.CACHE_BACKEND == "memory":
+        return
+    own_redis: Optional[RedisCache] = None
+    while True:
+        try:
+            if pending_clears.any():
+                cache = await get_cache()
+                if not isinstance(cache, RedisCache):
+                    cache = own_redis = own_redis or RedisCache(settings.REDIS_URL)
+                await cache.clear_pending()
+        except Exception as exc:
+            logger.warning(f"Postponed cache clears are still waiting for Redis: {exc}")
+        await asyncio.sleep(RETRY_AFTER_SECONDS)
+
+
 async def get_or_load(key: str, ttl_seconds: int, loader: Loader) -> Any:
     """
     Return the cached value for `key`, or run `loader` once, cache its result and return it.
@@ -77,4 +108,4 @@ async def cached_query(prefix: str, ttl_seconds: int, func: Callable[..., Any], 
     return await get_or_load(key, ttl_seconds, lambda: run_in_threadpool(func, *args, **kwargs))
 
 
-__all__ = ["BaseCache", "MemoryCache", "RedisCache", "cached_query", "get_cache", "get_or_load", "make_key"]
+__all__ = ["BaseCache", "MemoryCache", "RedisCache", "cached_query", "get_cache", "get_or_load", "invalidate", "make_key", "retry_pending_clears"]

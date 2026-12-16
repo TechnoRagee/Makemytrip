@@ -44,7 +44,7 @@ COPY railway-timetable/ /app/railway-timetable/
 # Create unprivileged user and ensure log & Playwright paths exist with strict ownership
 RUN addgroup --system appgroup && \
     adduser --system --ingroup appgroup --disabled-password --gecos "" appuser && \
-    mkdir -p /app/logs /opt/ms-playwright && \
+    mkdir -p /app/logs/pending_cache_clears /opt/ms-playwright && \
     chown -R appuser:appgroup /app /opt/ms-playwright
 
 USER appuser

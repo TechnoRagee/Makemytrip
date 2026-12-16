@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File, 
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from flight_aggregator.cache import cached_query, get_cache
+from flight_aggregator.cache import cached_query, invalidate
 from flight_aggregator.cache.sections import CACHE_SECTIONS, TABLE_SECTIONS, TTL_ADMIN_COUNT
 from flight_aggregator.core.config import settings
 from flight_aggregator.core.logging import logger
@@ -29,9 +29,7 @@ async def _invalidate_table_caches(table_key: str) -> None:
     if not section:
         return
     try:
-        cache = await get_cache()
-        for pattern in CACHE_SECTIONS[section]:
-            await cache.delete_pattern(pattern)
+        await invalidate(list(CACHE_SECTIONS[section]))
     except Exception as exc:
         logger.warning(f"Failed to invalidate {section} cache after admin write: {exc}")
 

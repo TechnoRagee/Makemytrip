@@ -3,11 +3,13 @@ Redis cache implementation using redis.asyncio.
 """
 
 import asyncio
+import re
 import time
 import weakref
 from typing import Any, Optional
 from flight_aggregator.cache import serialization
 from flight_aggregator.cache.base import BaseCache
+from flight_aggregator.cache.pending import pending_clears
 from flight_aggregator.cache.sections import CACHE_SECTIONS
 from flight_aggregator.core.logging import logger
 
@@ -49,6 +51,7 @@ class RedisCache(BaseCache):
         # Weak keys let a client be dropped once its loop is garbage-collected.
         self._clients: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, Any]" = weakref.WeakKeyDictionary()
         self._paused_until = 0.0
+        self._pending_locks: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = weakref.WeakKeyDictionary()
 
     def note_failure(self, exc: Exception, action: str) -> None:
         """Log a failed operation; a connection problem also pauses further use of Redis."""
@@ -79,6 +82,9 @@ class RedisCache(BaseCache):
     async def get(self, key: str) -> Optional[Any]:
         try:
             client = await self._get_client()
+            if pending_clears.any():
+                # Redis is back (or the app restarted): what it still holds may be out of date
+                await self.clear_pending()
             val = await client.get(key)
             if val is None:
                 return None
@@ -123,12 +129,7 @@ class RedisCache(BaseCache):
             return False
 
     async def delete(self, key: str) -> None:
-        try:
-            client = await self._get_client(even_if_paused=True)  # never skip an invalidation
-            await client.incr(GENERATION_KEY)
-            await client.delete(key)
-        except Exception as e:
-            self.note_failure(e, f"delete for key {key}")
+        await self.delete_pattern(re.sub(r"([*?\[\]\\])", r"\\\1", key))
 
     async def delete_pattern_or_raise(self, pattern: str) -> int:
         """Like delete_pattern, but a Redis error is raised instead of logged."""
@@ -146,11 +147,28 @@ class RedisCache(BaseCache):
         return deleted
 
     async def delete_pattern(self, pattern: str) -> int:
+        """Clear now, or as soon as Redis can be reached again, also after a restart."""
+        token = await asyncio.to_thread(pending_clears.add, [pattern])
         try:
-            return await self.delete_pattern_or_raise(pattern)
+            deleted = await self.delete_pattern_or_raise(pattern)
         except Exception as e:
-            self.note_failure(e, f"delete_pattern for pattern {pattern}")
+            self.note_failure(e, f"delete_pattern for pattern {pattern} (will be retried)")
             return 0
+        await asyncio.to_thread(pending_clears.done, [token])
+        return deleted
+
+    async def clear_pending(self) -> int:
+        """Carry out the recorded clears. Raises if Redis still fails; they then stay recorded."""
+        lock = self._pending_locks.setdefault(asyncio.get_running_loop(), asyncio.Lock())
+        async with lock:
+            waiting = await asyncio.to_thread(pending_clears.read)
+            deleted = 0
+            for pattern in dict.fromkeys(p for patterns in waiting.values() for p in patterns):
+                deleted += await self.delete_pattern_or_raise(pattern)
+            if waiting:
+                await asyncio.to_thread(pending_clears.done, list(waiting))
+                logger.info(f"Carried out {len(waiting)} postponed cache clears ({deleted} entries removed).")
+            return deleted
 
     async def exists(self, key: str) -> bool:
         try:

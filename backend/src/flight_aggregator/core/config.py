@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
     CACHE_BACKEND: str = "auto"  # 'auto', 'redis', 'memory'
     CACHE_TTL_SECONDS: int = 900  # 15 minutes default for flight search cache
+    CACHE_PENDING_DIR: str = ""  # cache clears waiting for Redis; default <project>/logs/pending_cache_clears
     CACHE_MEMORY_MAX_MB: int = Field(default=64, ge=1)  # in-memory fallback: oldest-used entries go first
 
     # Queue & Worker Configuration

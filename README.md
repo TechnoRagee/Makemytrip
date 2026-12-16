@@ -258,7 +258,7 @@ Public pages keep their data in the cache: schedules, timetables and routes for 
 ```bash
 python backend/scripts/clear_cache.py --all            # or only some: hotels flights trains buses
 ```
-Use the same `REDIS_URL` as the server. If the server is using the in-memory cache, restart it instead.
+Use the same `REDIS_URL` as the server. If Redis cannot be reached, the clear is saved in `logs/pending_cache_clears` (`CACHE_PENDING_DIR`) and carried out when Redis is back, also after a restart; admin panel edits work the same way. If the server is using the in-memory cache, restart it instead.
 
 ---
 
