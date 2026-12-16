@@ -131,9 +131,13 @@ def _query_hotel_states_sync() -> Dict[str, Any]:
     with get_db_connection("flight_aggregator") as conn:
         cur = conn.cursor()
         cur.execute("""
-            SELECT stateslug, state, COUNT(*) as hotel_count, COUNT(DISTINCT cityslug) as city_count
-            FROM hotels
-            WHERE is_active = 1 AND stateslug IS NOT NULL AND stateslug != ''
+            SELECT stateslug, state, CAST(SUM(hotels_in_city) AS SIGNED) as hotel_count, COUNT(cityslug) as city_count
+            FROM (
+                SELECT stateslug, state, cityslug, COUNT(*) as hotels_in_city
+                FROM hotels
+                WHERE is_active = 1 AND stateslug IS NOT NULL AND stateslug != ''
+                GROUP BY stateslug, state, cityslug
+            ) per_city
             GROUP BY stateslug, state
             ORDER BY state ASC
         """)
@@ -313,27 +317,43 @@ async def get_hotel_item_detail(hotel_identifier: str):
     return await run_in_threadpool(_query_hotel_item_detail_sync, hotel_identifier)
 
 
-def _query_state_hotels_hub_sync(state_slug: str, slug_raw: str) -> Dict[str, Any]:
-    slug_no_hyphen = slug_raw.replace("-", "")
+def _stored_slugs(cur, column: str, slug: str) -> List[str]:
+    """
+    Stored spellings of a slug, ignoring hyphens ('westbengal' finds 'west-bengal').
+    Only the distinct slugs are read, from the index, so callers can filter hotels by exact value.
+    """
+    if column not in ("stateslug", "cityslug"):
+        raise ValueError(f"Not a slug column: {column}")
+    cur.execute(
+        f"SELECT {column} FROM (SELECT DISTINCT {column} FROM hotels) known_slugs "
+        f"WHERE {column} = ? OR REPLACE({column}, '-', '') = ?",
+        (slug, slug.replace("-", "")),
+    )
+    return [row[column] for row in cur.fetchall()]
 
+
+def _first_hotel_state(cur, column: str, slugs: List[str]):
+    if not slugs:
+        return None
+    cur.execute(
+        f"SELECT state, stateslug FROM hotels WHERE {column} IN ({','.join(['?'] * len(slugs))}) "
+        "AND is_active = 1 ORDER BY id LIMIT 1",
+        slugs,
+    )
+    return cur.fetchone()
+
+
+def _query_state_hotels_hub_sync(state_slug: str, slug_raw: str) -> Dict[str, Any]:
     with get_db_connection("flight_aggregator") as conn:
         cur = conn.cursor()
 
-        cur.execute("""
-            SELECT DISTINCT state, stateslug
-            FROM hotels
-            WHERE (stateslug = ? OR REPLACE(stateslug, '-', '') = ?) AND is_active = 1
-            LIMIT 1
-        """, (slug_raw, slug_no_hyphen))
-        state_row = cur.fetchone()
+        state_slugs = _stored_slugs(cur, "stateslug", slug_raw)
+        state_row = _first_hotel_state(cur, "stateslug", state_slugs)
         if not state_row:
-            cur.execute("""
-                SELECT DISTINCT state, stateslug
-                FROM hotels
-                WHERE (cityslug = ? OR REPLACE(cityslug, '-', '') = ?) AND is_active = 1
-                LIMIT 1
-            """, (slug_raw, slug_no_hyphen))
-            state_row = cur.fetchone()
+            # The address may name a city: use the state that city is in
+            state_row = _first_hotel_state(cur, "cityslug", _stored_slugs(cur, "cityslug", slug_raw))
+            if state_row:
+                state_slugs = _stored_slugs(cur, "stateslug", state_row["stateslug"])
 
         if not state_row:
             panel_entry = STATE_LEFT_PANEL_MAP.get(slug_raw)
@@ -353,28 +373,29 @@ def _query_state_hotels_hub_sync(state_slug: str, slug_raw: str) -> Dict[str, An
 
         state_name = state_row["state"] if isinstance(state_row, dict) else state_row[0]
         actual_s_slug = state_row["stateslug"] if isinstance(state_row, dict) else state_row[1]
+        in_state = f"stateslug IN ({','.join(['?'] * len(state_slugs))}) AND is_active = 1"
 
-        cur.execute("""
+        cur.execute(f"""
             SELECT city, cityslug, COUNT(*) as hotel_count
             FROM hotels
-            WHERE (stateslug = ? OR REPLACE(stateslug, '-', '') = ?) AND is_active = 1
+            WHERE {in_state}
             GROUP BY city, cityslug
             ORDER BY hotel_count DESC, city ASC
-        """, (actual_s_slug, actual_s_slug.replace("-", "")))
+        """, state_slugs)
         cities = cur.fetchall()
 
-        cur.execute("""
+        cur.execute(f"""
             SELECT id, slug, run_id, name, category, review, amenity, area, city, cityslug, state, stateslug,
                    address, pincode, rating, rooms, latitude, longitude, lat, lng,
                    distance_km, phone, contact_phone, opening_hours, maps_url
             FROM hotels
-            WHERE (stateslug = ? OR REPLACE(stateslug, '-', '') = ?) AND is_active = 1
+            WHERE {in_state}
             ORDER BY rating DESC, name ASC
             LIMIT 12
-        """, (actual_s_slug, actual_s_slug.replace("-", "")))
+        """, state_slugs)
         featured_hotels = cur.fetchall()
 
-        cur.execute("SELECT COUNT(*) as total FROM hotels WHERE (stateslug = ? OR REPLACE(stateslug, '-', '') = ?) AND is_active = 1", (actual_s_slug, actual_s_slug.replace("-", "")))
+        cur.execute(f"SELECT COUNT(*) as total FROM hotels WHERE {in_state}", state_slugs)
         tot_row = cur.fetchone()
         total_hotels = tot_row["total"] if isinstance(tot_row, dict) else tot_row[0]
 

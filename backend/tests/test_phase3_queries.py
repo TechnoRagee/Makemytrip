@@ -165,3 +165,92 @@ def test_bus_special_and_unknown_input(text):
 def test_bus_search_takes_four_queries(queries):
     DTCBusService.find_buses_between("new-delhi", "uttam-nagar", "Delhi")
     assert len(queries) == 4
+
+
+# --------------------------------------------------------------------------- #
+# Hotels: state list and state page
+# --------------------------------------------------------------------------- #
+from fastapi import HTTPException  # noqa: E402
+
+from flight_aggregator.api.routers import hotels  # noqa: E402
+
+OLD_IN_STATE = "(stateslug = ? OR REPLACE(stateslug, '-', '') = ?) AND is_active = 1"
+
+
+def _old_hub(slug):
+    """State, counts, cities and featured hotels from the replaced queries; None = not found."""
+    plain = slug.replace("-", "")
+    found = rows(f"SELECT DISTINCT state, stateslug FROM hotels WHERE {OLD_IN_STATE} LIMIT 1", (slug, plain)) or rows(
+        "SELECT DISTINCT state, stateslug FROM hotels WHERE (cityslug = ? OR REPLACE(cityslug, '-', '') = ?) AND is_active = 1 LIMIT 1",
+        (slug, plain))
+    if not found:
+        return None
+    actual = found[0]["stateslug"]
+    args = (actual, actual.replace("-", ""))
+    return {
+        "state": found[0]["state"], "stateslug": actual,
+        "total_hotels": rows(f"SELECT COUNT(*) AS n FROM hotels WHERE {OLD_IN_STATE}", args)[0]["n"],
+        "cities": rows(f"SELECT city, cityslug, COUNT(*) AS hotel_count FROM hotels WHERE {OLD_IN_STATE} "
+                       "GROUP BY city, cityslug ORDER BY hotel_count DESC, city ASC", args),
+        "featured": [r["id"] for r in rows(
+            f"SELECT id FROM hotels WHERE {OLD_IN_STATE} ORDER BY rating DESC, name ASC LIMIT 12", args)],
+    }
+
+
+def _new_hub(slug):
+    try:
+        hub = hotels._query_state_hotels_hub_sync(slug, slug)
+    except HTTPException as exc:
+        assert exc.status_code == 404
+        return None
+    if not hub["total_hotels"]:
+        return None  # known state without hotels: page with the left panel only
+    return {**{k: hub[k] for k in ("state", "stateslug", "total_hotels", "cities")}, "featured": [h["id"] for h in hub["featured_hotels"]]}
+
+
+def test_hotel_state_list_same_as_the_old_query():
+    old = rows("""SELECT stateslug, state, COUNT(*) AS hotel_count, COUNT(DISTINCT cityslug) AS city_count FROM hotels
+                  WHERE is_active = 1 AND stateslug IS NOT NULL AND stateslug != '' GROUP BY stateslug, state ORDER BY state""")
+    new = hotels._query_hotel_states_sync()
+    assert new["states"] == old and new["total_states"] == len(old) > 10
+    assert all(type(s["hotel_count"]) is int and type(s["city_count"]) is int for s in new["states"])
+
+
+def test_hotel_state_pages_same_as_the_old_queries():
+    states = [r["s"] for r in rows("SELECT DISTINCT stateslug AS s FROM hotels")]
+    for slug in states + [s.replace("-", "") for s in states if "-" in s]:
+        assert _new_hub(slug) == _old_hub(slug) is not None, slug
+
+
+def test_hotel_city_name_in_the_state_address_same_as_before():
+    cities = [r["c"] for r in rows("SELECT DISTINCT cityslug AS c FROM hotels WHERE cityslug <> '' ORDER BY c")]
+    chosen = random.Random(1).sample(cities, 25) + ["jaipur", "munnar"] + [c.replace("-", "") for c in cities if "-" in c][:5]
+    for slug in chosen:
+        assert _new_hub(slug) == _old_hub(slug), slug
+
+
+@pytest.mark.parametrize("text", SPECIAL[1:])
+def test_hotel_special_and_unknown_state(text):
+    assert _new_hub(text) == _old_hub(text)
+
+
+def test_hotel_spellings_that_differ_only_by_hyphen_are_combined(monkeypatch):
+    """Not in today's data, but the old query allowed it: 'west-bengal' and 'westbengal' are one state."""
+    with get_db_connection() as conn:
+        hotel_id = conn.execute("SELECT id FROM hotels WHERE stateslug = 'west-bengal' AND is_active = 1 ORDER BY id DESC LIMIT 1").fetchone()[0]
+        conn.execute("UPDATE hotels SET stateslug = 'westbengal' WHERE id = ?", (hotel_id,))
+    try:
+        new = _new_hub("west-bengal")
+        assert new["total_hotels"] == _old_hub("west-bengal")["total_hotels"]
+        assert new == _old_hub("west-bengal")
+    finally:
+        with get_db_connection() as conn:
+            conn.execute("UPDATE hotels SET stateslug = 'west-bengal' WHERE id = ?", (hotel_id,))
+
+
+def test_hotel_state_page_uses_the_state_index(queries):
+    hotels._query_state_hotels_hub_sync("kerala", "kerala")
+    for sql, params in list(queries):
+        if "FROM hotels WHERE stateslug IN" in sql and "ORDER BY id" not in sql:
+            plan = rows("EXPLAIN " + sql, params)
+            assert plan[0]["key"] == "idx_state_city", (sql, plan)
