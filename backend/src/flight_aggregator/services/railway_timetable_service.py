@@ -68,6 +68,13 @@ def resolve_station_alias(text: str) -> str:
     return text
 
 
+# The rail_time columns a train's page is built from
+TRAIN_COLUMNS = (
+    "trainno, trainname, traintype, origin_stationname, destination_stationname, dept_time, arrv_time, "
+    "mon, tue, wed, thu, fri, sat, sun, slug, origin_slug, dest_slug"
+)
+
+
 class RailwayTimetableService:
     @staticmethod
     def _get_connection():
@@ -407,24 +414,25 @@ class RailwayTimetableService:
 
             if slug:
                 # Direct slug match
-                train_row = conn.execute("SELECT * FROM rail_time WHERE slug = ? LIMIT 1", (slug,)).fetchone()
+                train_row = conn.execute(f"SELECT {TRAIN_COLUMNS} FROM rail_time WHERE slug = ? ORDER BY id LIMIT 1", (slug,)).fetchone()
 
             if not train_row and trainno:
-                # Direct trainno match
-                train_row = conn.execute("SELECT * FROM rail_time WHERE trainno = ? LIMIT 1", (int(trainno) if trainno.isdigit() else 0,)).fetchone()
+                # Direct trainno match. trainno is text: comparing it with a number would rule out its index
+                number = str(int(trainno)) if trainno.isdigit() else "0"
+                train_row = conn.execute(f"SELECT {TRAIN_COLUMNS} FROM rail_time WHERE trainno = ? ORDER BY id LIMIT 1", (number,)).fetchone()
 
             if not train_row and source and destination:
                 src_slug = slugify(source)
                 dest_slug = slugify(destination)
                 if train_name:
-                    train_row = conn.execute("""
-                        SELECT * FROM rail_time 
+                    train_row = conn.execute(f"""
+                        SELECT {TRAIN_COLUMNS} FROM rail_time 
                         WHERE origin_slug = ? AND dest_slug = ? AND trainname LIKE ?
                         LIMIT 1
                     """, (src_slug, dest_slug, f"%{train_name}%")).fetchone()
                 if not train_row:
-                    train_row = conn.execute("""
-                        SELECT * FROM rail_time 
+                    train_row = conn.execute(f"""
+                        SELECT {TRAIN_COLUMNS} FROM rail_time 
                         WHERE origin_slug = ? AND dest_slug = ?
                         LIMIT 1
                     """, (src_slug, dest_slug)).fetchone()
