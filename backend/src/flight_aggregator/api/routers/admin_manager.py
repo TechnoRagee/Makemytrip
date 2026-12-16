@@ -3,6 +3,7 @@ FastAPI Router for Universal Admin Management, CRUD Operations,
 and Multi-format File Import / Export (Excel, CSV, DOCX, JSON).
 """
 
+from contextlib import nullcontext
 from typing import Optional, List, Dict, Any, NoReturn
 import os
 import pymysql
@@ -10,7 +11,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File, 
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from flight_aggregator.cache import cached_query, invalidate
+from flight_aggregator.cache import cached_query, changing
 from flight_aggregator.cache.sections import CACHE_SECTIONS, TABLE_SECTIONS, TTL_ADMIN_COUNT
 from flight_aggregator.core.config import settings
 from flight_aggregator.core.logging import logger
@@ -23,15 +24,10 @@ from flight_aggregator.services.admin_service import AdminService
 from flight_aggregator.services.audit_service import AuditService
 
 
-async def _invalidate_table_caches(table_key: str) -> None:
-    """Clear relevant cached read responses after Admin writes."""
-    section = TABLE_SECTIONS.get(table_key)
-    if not section:
-        return
-    try:
-        await invalidate(list(CACHE_SECTIONS[section]))
-    except Exception as exc:
-        logger.warning(f"Failed to invalidate {section} cache after admin write: {exc}")
+def _changing_table(table_key: str):
+    """Wrap every write to a table: its cached pages are cleared whatever happens (see cache.changing)."""
+    return changing(list(CACHE_SECTIONS[TABLE_SECTIONS[table_key]]) if table_key in TABLE_SECTIONS else [])
+
 
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB upload limit
 ALLOWED_UPLOAD_EXTENSIONS = {".xlsx", ".xls", ".csv", ".tsv", ".docx", ".json", ".txt"}
@@ -95,7 +91,7 @@ async def get_table_data(
     """Retrieves paginated and filtered records for any table."""
     try:
         # Counting a large table takes longer than reading a page of it, so moving between pages of the
-        # same search reuses the total. Edits clear it (see _invalidate_table_caches).
+        # same search reuses the total. Edits clear it (see _changing_table).
         total = await cached_query(
             f"admin_count:{TABLE_SECTIONS.get(table_key, 'other')}", TTL_ADMIN_COUNT,
             AdminService.count_records, table_key, (search or "").strip(),
@@ -134,8 +130,8 @@ async def create_new_record(
 ):
     """Creates a new record in the specified table."""
     try:
-        created = await run_in_threadpool(AdminService.create_record, table_key, payload)
-        await _invalidate_table_caches(table_key)
+        async with _changing_table(table_key):
+            created = await run_in_threadpool(AdminService.create_record, table_key, payload)
         await run_in_threadpool(
             AuditService.log_event,
             action="CREATE",
@@ -165,8 +161,8 @@ async def update_existing_record(
     """Updates an existing record by primary key."""
     try:
         before = await run_in_threadpool(AdminService.get_record_by_id, table_key, record_id)
-        updated = await run_in_threadpool(AdminService.update_record, table_key, record_id, payload)
-        await _invalidate_table_caches(table_key)
+        async with _changing_table(table_key):
+            updated = await run_in_threadpool(AdminService.update_record, table_key, record_id, payload)
         await run_in_threadpool(
             AuditService.log_event,
             action="UPDATE",
@@ -196,10 +192,10 @@ async def delete_single_record(
     """Deletes a single record by primary key."""
     try:
         before = await run_in_threadpool(AdminService.get_record_by_id, table_key, record_id)
-        success = await run_in_threadpool(AdminService.delete_record, table_key, record_id)
+        async with _changing_table(table_key):
+            success = await run_in_threadpool(AdminService.delete_record, table_key, record_id)
         if not success:
             raise HTTPException(status_code=404, detail="Record not found or already deleted")
-        await _invalidate_table_caches(table_key)
         await run_in_threadpool(
             AuditService.log_event,
             action="DELETE",
@@ -230,8 +226,8 @@ async def bulk_delete_records(
     if not ids:
         raise HTTPException(status_code=400, detail="No IDs provided for deletion")
     try:
-        deleted_count = await run_in_threadpool(AdminService.bulk_delete_records, table_key, ids)
-        await _invalidate_table_caches(table_key)
+        async with _changing_table(table_key):
+            deleted_count = await run_in_threadpool(AdminService.bulk_delete_records, table_key, ids)
         await run_in_threadpool(
             AuditService.log_event,
             action="BULK_DELETE",
@@ -353,15 +349,14 @@ async def upload_and_import_file(
                 status_code=403,
                 detail="Only admin or superadmin roles can execute destructive replace imports.",
             )
-        res = await run_in_threadpool(
-            AdminService.import_records,
-            table_key=table_key,
-            file_bytes=content,
-            filename=raw_name,
-            mode=clean_mode,
-        )
-        if clean_mode != "preview":
-            await _invalidate_table_caches(table_key)
+        async with nullcontext() if clean_mode == "preview" else _changing_table(table_key):
+            res = await run_in_threadpool(
+                AdminService.import_records,
+                table_key=table_key,
+                file_bytes=content,
+                filename=raw_name,
+                mode=clean_mode,
+            )
         await run_in_threadpool(
             AuditService.log_event,
             action=f"IMPORT_{clean_mode.upper()}",

@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from flight_aggregator.core.config import settings
 from flight_aggregator.core.database import AsyncSessionFactory
 from flight_aggregator.core.logging import logger
-from flight_aggregator.cache import invalidate
+from flight_aggregator.cache import changing
 from flight_aggregator.workers import get_job_queue
 from flight_aggregator.schemas.search import FlightSearchRequest
 from flight_aggregator.schemas.common import CabinClass
@@ -85,14 +85,14 @@ class FareRefresherService:
                         )
 
                         try:
-                            job_id = await queue.enqueue_search(req, source_name=settings.DEFAULT_SOURCE)
-                            total_dispatched += 1
-                            # Wait for completion up to 10s per route
-                            status = await queue.wait_for_completion(job_id, timeout_seconds=10.0)
+                            # Clears all cached variations of this route search afterwards
+                            async with changing([f"flight_search:{req.search_hash}:*"]):
+                                job_id = await queue.enqueue_search(req, source_name=settings.DEFAULT_SOURCE)
+                                total_dispatched += 1
+                                # Wait for completion up to 10s per route
+                                status = await queue.wait_for_completion(job_id, timeout_seconds=10.0)
                             if status.get("status") == "COMPLETED":
                                 successful_jobs += 1
-                                # Invalidate all cached variations for this route search
-                                await invalidate([f"flight_search:{req.search_hash}:*"])
                             else:
                                 failed_jobs += 1
                         except Exception as e:

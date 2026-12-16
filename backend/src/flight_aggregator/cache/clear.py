@@ -2,7 +2,8 @@
 
 import asyncio
 import sys
-from typing import List
+from contextlib import contextmanager
+from typing import Iterator, List
 
 from flight_aggregator.cache.pending import pending_clears
 from flight_aggregator.cache.redis_cache import RedisCache
@@ -38,6 +39,19 @@ async def _clear(sections: List[str]) -> int:
         _postpone(sections)
         return 1
     return 0
+
+
+@contextmanager
+def section_changing(section: str) -> Iterator[None]:
+    """For scripts that write to MySQL directly: like cache.changing, without an event loop."""
+    patterns = list(CACHE_SECTIONS[section])
+    token = pending_clears.begin(patterns)
+    try:
+        yield
+    finally:
+        due = pending_clears.finish(token, patterns)
+        if clear_sections([section]) == 0:
+            pending_clears.done([due])
 
 
 def clear_sections(sections: List[str]) -> int:

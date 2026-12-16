@@ -297,9 +297,10 @@ async def test_bulk_delete_and_import_also_clear(admin, backend):
 async def test_an_edit_clears_only_its_own_section(admin, backend, queries):
     for path in ("/api/railway-timetable/trains?term=129", "/api/city-bus/autocomplete/buses?q=10"):
         await admin.get(path)
-    from flight_aggregator.api.routers.admin_manager import _invalidate_table_caches
+    from flight_aggregator.api.routers.admin_manager import _changing_table
 
-    await _invalidate_table_caches("bus_info")
+    async with _changing_table("bus_info"):
+        pass
     queries.clear()
     await admin.get("/api/railway-timetable/trains?term=129")
     assert not queries

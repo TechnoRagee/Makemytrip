@@ -493,7 +493,9 @@ if __name__ == "__main__":
     else:
         skip = "--skip-api" in sys.argv
         use_cache = "--from-cache" in sys.argv
-        sync_airlabs_and_expand_365(days_count=365, skip_api=skip, from_cache=use_cache)
-        from flight_aggregator.cache.clear import clear_sections
+        from flight_aggregator.cache.clear import section_changing
 
-        clear_sections(["flights"])  # this script writes straight to MySQL, so pages must be told
+        # This script commits straight to MySQL many times: the cached flight pages are cleared at the end,
+        # also if it stops half way
+        with section_changing("flights"):
+            sync_airlabs_and_expand_365(days_count=365, skip_api=skip, from_cache=use_cache)

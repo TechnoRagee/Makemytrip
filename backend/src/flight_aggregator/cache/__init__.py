@@ -5,7 +5,8 @@ Unified Cache factory and singleton provider.
 import asyncio
 import hashlib
 import json
-from typing import Any, Callable, List, Optional
+from contextlib import asynccontextmanager
+from typing import Any, AsyncIterator, Callable, List, Optional
 
 from starlette.concurrency import run_in_threadpool
 
@@ -51,16 +52,38 @@ async def get_cache() -> BaseCache:
     return _cache_instance
 
 
-async def invalidate(patterns: List[str]) -> None:
+@asynccontextmanager
+async def changing(patterns: List[str]) -> AsyncIterator[None]:
     """
-    Clear cached data after a change. If Redis cannot be reached, the clear is kept on disk and repeated
-    when it can, also when this process has been using the in-memory cache since it started without Redis.
+    Wrap a database edit whose result is cached under these patterns:
+
+        async with changing(["hotels:*"]):
+            await run_in_threadpool(update_hotel, ...)
+
+    The clear is recorded on disk before the edit starts, so it happens even if this process dies at any
+    point, Redis is unreachable, or this process has been using the in-memory cache (see cache/pending.py).
+    The cache is also cleared if the edit fails: part of it may have been committed.
     """
+    patterns = list(patterns)
     cache = await get_cache()
-    if settings.CACHE_BACKEND != "memory" and not isinstance(cache, RedisCache):
-        await asyncio.to_thread(pending_clears.add, list(patterns))
-    for pattern in patterns:
-        await cache.delete_pattern(pattern)
+    if settings.CACHE_BACKEND == "memory":
+        try:
+            yield
+        finally:
+            for pattern in patterns:
+                await cache.delete_pattern(pattern)
+        return
+
+    token = await asyncio.to_thread(pending_clears.begin, patterns)
+    try:
+        yield
+    finally:
+        due = await asyncio.to_thread(pending_clears.finish, token, patterns)
+        if isinstance(cache, RedisCache):
+            await cache.carry_out(due, patterns)
+        else:  # Redis still has its old entries; they are cleared when it can be reached
+            for pattern in patterns:
+                await cache.delete_pattern(pattern)
 
 
 async def retry_pending_clears() -> None:
@@ -108,4 +131,4 @@ async def cached_query(prefix: str, ttl_seconds: int, func: Callable[..., Any], 
     return await get_or_load(key, ttl_seconds, lambda: run_in_threadpool(func, *args, **kwargs))
 
 
-__all__ = ["BaseCache", "MemoryCache", "RedisCache", "cached_query", "get_cache", "get_or_load", "invalidate", "make_key", "retry_pending_clears"]
+__all__ = ["BaseCache", "MemoryCache", "RedisCache", "cached_query", "changing", "get_cache", "get_or_load", "make_key", "retry_pending_clears"]

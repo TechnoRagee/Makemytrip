@@ -6,7 +6,7 @@ import asyncio
 import re
 import time
 import weakref
-from typing import Any, Optional
+from typing import Any, List, Optional
 from flight_aggregator.cache import serialization
 from flight_aggregator.cache.base import BaseCache
 from flight_aggregator.cache.pending import pending_clears
@@ -82,8 +82,10 @@ class RedisCache(BaseCache):
     async def get(self, key: str) -> Optional[Any]:
         try:
             client = await self._get_client()
+            if pending_clears.being_changed(key):
+                return None  # an edit is running: the stored value may already be out of date
             if pending_clears.any():
-                # Redis is back (or the app restarted): what it still holds may be out of date
+                # Redis is back, or a process died: what Redis still holds may be out of date
                 await self.clear_pending()
             val = await client.get(key)
             if val is None:
@@ -148,12 +150,17 @@ class RedisCache(BaseCache):
 
     async def delete_pattern(self, pattern: str) -> int:
         """Clear now, or as soon as Redis can be reached again, also after a restart."""
-        token = await asyncio.to_thread(pending_clears.add, [pattern])
+        return await self.carry_out(await asyncio.to_thread(pending_clears.add, [pattern]), [pattern])
+
+    async def carry_out(self, token: str, patterns: List[str]) -> int:
+        """Do a recorded clear. If Redis fails, it stays recorded and is retried."""
+        deleted = 0
         try:
-            deleted = await self.delete_pattern_or_raise(pattern)
+            for pattern in patterns:
+                deleted += await self.delete_pattern_or_raise(pattern)
         except Exception as e:
-            self.note_failure(e, f"delete_pattern for pattern {pattern} (will be retried)")
-            return 0
+            self.note_failure(e, f"cache clear for {', '.join(patterns)} (will be retried)")
+            return deleted
         await asyncio.to_thread(pending_clears.done, [token])
         return deleted
 

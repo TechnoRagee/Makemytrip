@@ -214,8 +214,8 @@ def test_a_killed_process_does_not_lose_the_clear(direct):
         env = dict(os.environ, REDIS_URL=redis_url, CACHE_BACKEND="redis", CACHE_PENDING_DIR=settings.CACHE_PENDING_DIR, PYTHONPATH=str(SRC))
         return subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=90)
 
-    run("redis://127.0.0.1:1/15", "import asyncio, os\nfrom flight_aggregator.cache import invalidate\n"
-        "async def main():\n    await invalidate(['rail:*'])\n    os._exit(1)\nasyncio.run(main())")
+    run("redis://127.0.0.1:1/15", "import asyncio, os\nfrom flight_aggregator.cache import changing\n"
+        "async def main():\n    async with changing(['rail:*']):\n        pass\n    os._exit(1)\nasyncio.run(main())")
     assert pending_clears.any() and sync.get("rail:old-page")
 
     second = run(settings.REDIS_URL, "import asyncio\nfrom flight_aggregator.cache import get_cache\n"
@@ -231,7 +231,8 @@ def test_a_killed_process_does_not_lose_the_clear(direct):
 async def test_nothing_is_left_behind_when_redis_works(app_cache, direct):
     cache = app_cache()
     await cache.set("rail:x", 1, ttl_seconds=60)
-    await cache_mod.invalidate(["rail:*"])
+    async with cache_mod.changing(["rail:*"]):
+        pass
     assert not await direct.exists("rail:x") and not pending_clears.any()
 
 
@@ -311,7 +312,8 @@ def test_clear_command_is_saved_when_redis_is_down(monkeypatch, capsys):
 async def test_memory_only_setup_records_nothing(monkeypatch):
     monkeypatch.setattr(settings, "CACHE_BACKEND", "memory")
     monkeypatch.setattr(cache_mod, "_cache_instance", MemoryCache())
-    await cache_mod.invalidate(["rail:*"])
+    async with cache_mod.changing(["rail:*"]):
+        pass
     assert not pending_clears.any()
 
 
