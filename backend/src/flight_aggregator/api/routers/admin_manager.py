@@ -10,8 +10,8 @@ from fastapi import APIRouter, Depends, Query, HTTPException, UploadFile, File, 
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from flight_aggregator.cache import get_cache
-from flight_aggregator.cache.sections import CACHE_SECTIONS, TABLE_SECTIONS
+from flight_aggregator.cache import cached_query, get_cache
+from flight_aggregator.cache.sections import CACHE_SECTIONS, TABLE_SECTIONS, TTL_ADMIN_COUNT
 from flight_aggregator.core.config import settings
 from flight_aggregator.core.logging import logger
 from flight_aggregator.core.security import (
@@ -96,6 +96,12 @@ async def get_table_data(
 ):
     """Retrieves paginated and filtered records for any table."""
     try:
+        # Counting a large table takes longer than reading a page of it, so moving between pages of the
+        # same search reuses the total. Edits clear it (see _invalidate_table_caches).
+        total = await cached_query(
+            f"admin_count:{TABLE_SECTIONS.get(table_key, 'other')}", TTL_ADMIN_COUNT,
+            AdminService.count_records, table_key, (search or "").strip(),
+        )
         return await run_in_threadpool(
             AdminService.get_records,
             table_key=table_key,
@@ -104,6 +110,7 @@ async def get_table_data(
             search=search,
             sort_by=sort_by,
             sort_order=sort_order,
+            total=total or 0,
         )
     except Exception as e:
         _raise_admin_http_error("Database query", e, value_status=404)

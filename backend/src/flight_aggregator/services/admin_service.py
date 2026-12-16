@@ -567,6 +567,27 @@ class AdminService:
         return cols
 
     @staticmethod
+    def _search_where(table_key: str, search: Optional[str], valid_col_names: List[str]) -> Tuple[str, List[Any]]:
+        """WHERE clause and parameters for the grid search across the table's search fields."""
+        fields = [f for f in TABLE_DEFINITIONS[table_key]["search_fields"] if f in valid_col_names]
+        if not (search and search.strip() and fields):
+            return "", []
+        term = f"%{escape_like_wildcards(search)}%"
+        return "WHERE (" + " OR ".join(f"`{f}` LIKE ? ESCAPE '!'" for f in fields) + ")", [term] * len(fields)
+
+    @staticmethod
+    def count_records(table_key: str, search: Optional[str] = None) -> Optional[int]:
+        """Rows matching a grid search. None instead of 0, so that the cache never remembers "no rows"."""
+        if table_key not in TABLE_DEFINITIONS:
+            raise ValueError(f"Unknown table key: {table_key}")
+        with get_db_connection("flight_aggregator") as conn:
+            cur = conn.cursor()
+            columns = [c["name"] for c in AdminService._get_columns_for_table(conn, table_key)]
+            where_sql, params = AdminService._search_where(table_key, search, columns)
+            cur.execute(f"SELECT COUNT(*) FROM `{table_key}` {where_sql}", params)
+            return cur.fetchone()[0] or None
+
+    @staticmethod
     def get_records(
         table_key: str,
         page: int = 1,
@@ -574,8 +595,12 @@ class AdminService:
         search: Optional[str] = None,
         sort_by: Optional[str] = None,
         sort_order: str = "asc",
+        total: Optional[int] = None,
     ) -> Dict[str, Any]:
-        """Queries paginated records with dynamic multi-field search and sorting."""
+        """
+        Queries paginated records with dynamic multi-field search and sorting.
+        `total` is the matching row count when the caller already knows it (see count_records).
+        """
         if table_key not in TABLE_DEFINITIONS:
             raise ValueError(f"Unknown table key: {table_key}")
 
@@ -597,31 +622,37 @@ class AdminService:
 
             sort_order = "DESC" if str(sort_order).lower() == "desc" else "ASC"
 
-            where_clauses = []
-            params = []
+            where_sql, params = AdminService._search_where(table_key, search, valid_col_names)
+            pk_col = meta["primary_key"]
+            from_end = False
+            if total is None or (not where_sql and offset > total // 2):
+                # A page in the second half is counted from the end, which needs the exact current total
+                cur.execute(f"SELECT COUNT(*) FROM `{table_key}` {where_sql}", params)
+                total = cur.fetchone()[0]
+                from_end = not where_sql and offset > total // 2
 
-            # Search across configured search fields
-            if search and search.strip():
-                clean_srch = escape_like_wildcards(search)
-                field_conditions = []
-                for fld in meta["search_fields"]:
-                    if fld in valid_col_names:
-                        field_conditions.append(f"`{fld}` LIKE ? ESCAPE '!'")
-                        params.append(f"%{clean_srch}%")
-                if field_conditions:
-                    where_clauses.append("(" + " OR ".join(field_conditions) + ")")
+            take, skip, inner_order = limit, offset, sort_order
+            if from_end:
+                take = max(0, min(limit, total - offset))
+                skip = max(0, total - offset - take)
+                inner_order = "ASC" if sort_order == "DESC" else "DESC"
 
-            where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
+            # Pick the page's ids first (from an index where there is one) and read full rows only for
+            # those. The primary key settles ties, so a row never repeats or goes missing between pages.
+            def _order(prefix: str, direction: str) -> str:
+                keys = [sort_by] if sort_by == pk_col else [sort_by, pk_col]
+                return ", ".join(f"{prefix}`{k}` {direction}" for k in keys)
 
-            # Count total matching rows
-            cur.execute(f"SELECT COUNT(*) FROM `{table_key}` {where_sql}", params)
-            total = cur.fetchone()[0]
-
-            # Select paginated records (bound LIMIT/OFFSET parameters)
-            escaped_cols = ", ".join([f"`{c}`" for c in valid_col_names])
-            query = f"SELECT {escaped_cols} FROM `{table_key}` {where_sql} ORDER BY `{sort_by}` {sort_order} LIMIT ? OFFSET ?"
-            cur.execute(query, params + [int(limit), int(offset)])
-            rows = [dict(r) for r in cur.fetchall()]
+            rows = []
+            if total and take:
+                page_cols = ", ".join(f"t.`{c}`" for c in valid_col_names)
+                cur.execute(
+                    f"SELECT {page_cols} FROM ("
+                    f"SELECT `{pk_col}` FROM `{table_key}` {where_sql} ORDER BY {_order('', inner_order)} LIMIT ? OFFSET ?"
+                    f") page_ids JOIN `{table_key}` t ON t.`{pk_col}` = page_ids.`{pk_col}` ORDER BY {_order('t.', sort_order)}",
+                    params + [int(take), int(skip)],
+                )
+                rows = [dict(r) for r in cur.fetchall()]
 
             pages = math.ceil(total / limit) if limit else 1
 

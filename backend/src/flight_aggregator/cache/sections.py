@@ -3,10 +3,10 @@
 from typing import Dict, Tuple
 
 CACHE_SECTIONS: Dict[str, Tuple[str, ...]] = {
-    "hotels": ("hotels:*",),
-    "flights": ("flight_search:*", "flight_schedule:*"),
-    "trains": ("train_search:*", "rail:*"),
-    "buses": ("bus_search:*", "city_bus:*"),
+    "hotels": ("hotels:*", "admin_count:hotels:*"),
+    "flights": ("flight_search:*", "flight_schedule:*", "admin_count:flights:*"),
+    "trains": ("train_search:*", "rail:*", "admin_count:trains:*"),
+    "buses": ("bus_search:*", "city_bus:*", "admin_count:buses:*"),
 }
 
 # Admin table -> section to clear after an edit or import
@@ -31,3 +31,4 @@ TABLE_SECTIONS: Dict[str, str] = {
 TTL_SCHEDULES = 30 * 60
 TTL_AUTOCOMPLETE = 5 * 60
 TTL_SITEMAP = 6 * 60 * 60
+TTL_ADMIN_COUNT = 60  # row totals in the admin grid
