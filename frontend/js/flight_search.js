@@ -540,7 +540,7 @@ function transformApiFlights(apiFlights, fromHub, toHub) {
       ribbonText = "🌿 LOWEST FARE · BEST VALUE GUARANTEE";
     } else if (durMins !== null && durMins <= minMins && f.stops === 0) {
       ribbonType = "fastest";
-      ribbonText = "⚡ FASTEST FLIGHT · 98% ON-TIME RELIABILITY";
+      ribbonText = "⚡ FASTEST FLIGHT";
     } else if (airlineMeta.name.includes("Air India") || airlineMeta.name.includes("Vistara")) {
       ribbonType = "fullservice";
       ribbonText = "🍴 FULL SERVICE · COMPLIMENTARY MEAL INCLUDED";
@@ -1282,7 +1282,7 @@ function toggleFareOptions(btn, flightId) {
   }
 }
 
-// ================= LIVE FLIGHT OSM MAP POPUP (OPENSTREETMAP) =================
+// ================= FLIGHT ROUTE MAP POPUP (OPENSTREETMAP) =================
 const AIRPORT_COORDINATES = {
   // Metros & Major Hubs
   "DEL": { name: "Delhi (DEL T3)", coords: [28.5562, 77.1000] },
@@ -1390,18 +1390,18 @@ function openFlightMapModal(flightNo, depCode, arrCode, airline, depTime, arrTim
   const modal = document.getElementById("flight-map-modal");
   if (!modal) return;
 
-  const originHub = getAirportCoords(depCode || (fsState.originHub && fsState.originHub.code), AIRPORT_COORDINATES["DEL"]);
-  const destHub = getAirportCoords(arrCode || (fsState.toHub && fsState.toHub.code), AIRPORT_COORDINATES["BOM"]);
+  const originHub = getAirportCoords(depCode || (fsState.originHub && fsState.originHub.code), null);
+  const destHub = getAirportCoords(arrCode || (fsState.toHub && fsState.toHub.code), null);
 
   // Update Header & Telemetry Values
   const titleEl = document.getElementById("flight-map-modal-title");
-  if (titleEl) titleEl.textContent = `${originHub.name} ➔ ${destHub.name}`;
+  if (titleEl) titleEl.textContent = `${originHub ? originHub.name : depCode} ➔ ${destHub ? destHub.name : arrCode}`;
 
   const flEl = document.getElementById("fmm-flight-no");
   if (flEl) flEl.textContent = `${flightNo} · ${airline}`;
 
   const statusEl = document.getElementById("fmm-status");
-  if (statusEl) statusEl.textContent = "● AIRBORNE • ON TIME";
+  if (statusEl) statusEl.textContent = "Live status unavailable";
 
   const timesEl = document.getElementById("fmm-times");
   if (timesEl) timesEl.textContent = `${depTime} ➔ ${arrTime}`;
@@ -1428,12 +1428,18 @@ function closeFlightMapModal() {
 
 function initPopupOsmMap(flightNo, airline, originHub, destHub, depTime, arrTime) {
   const mapContainer = document.getElementById("fs-popup-osm-map");
-  if (!mapContainer || typeof L === "undefined") return;
+  if (!mapContainer) return;
 
   if (window.popupFlightOsmMap) {
     window.popupFlightOsmMap.remove();
     window.popupFlightOsmMap = null;
   }
+
+  if (!originHub || !destHub || typeof L === "undefined") {
+    mapContainer.innerHTML = '<div class="live-unavailable" style="padding: 24px; color: #64748b; font-size: 13px;">A map is not available for this route.</div>';
+    return;
+  }
+  mapContainer.innerHTML = "";
 
   window.popupFlightOsmMap = L.map("fs-popup-osm-map", {
     zoomControl: true,
@@ -1452,33 +1458,9 @@ function initPopupOsmMap(flightNo, airline, originHub, destHub, depTime, arrTime
   const endLat = destHub.coords[0];
   const endLng = destHub.coords[1];
 
-  // Aircraft position (at roughly 55% of the journey)
-  const planeLat = (startLat * 0.45) + (endLat * 0.55);
-  const planeLng = (startLng * 0.45) + (endLng * 0.55) - 0.2;
-
-  const passedWaypoints = [
-    [startLat, startLng],
-    [(startLat + planeLat) / 2 + 0.1, (startLng + planeLng) / 2 - 0.15],
-    [planeLat, planeLng]
-  ];
-
-  const futureWaypoints = [
-    [planeLat, planeLng],
-    [(planeLat + endLat) / 2 + 0.15, (planeLng + endLng) / 2 - 0.2],
-    [endLat, endLng]
-  ];
-
-  // Passed Track (Solid Blue Line)
-  L.polyline(passedWaypoints, {
+  // A straight line between the airports: neither the flown route nor the aircraft's position is known
+  L.polyline([[startLat, startLng], [endLat, endLng]], {
     color: "#1d4ed8",
-    weight: 4.5,
-    opacity: 0.95,
-    lineCap: "round"
-  }).addTo(window.popupFlightOsmMap);
-
-  // Future Approach Track (Dashed Blue Line)
-  L.polyline(futureWaypoints, {
-    color: "#60a5fa",
     weight: 4,
     opacity: 0.85,
     dashArray: "6, 8",
@@ -1507,28 +1489,10 @@ function initPopupOsmMap(flightNo, airline, originHub, destHub, depTime, arrTime
     .addTo(window.popupFlightOsmMap)
     .bindPopup(`<b>Point B (Destination)</b><br>${destHub.name}<br>Arrival: <strong>${arrTime}</strong>`);
 
-  // Live Aircraft Marker
-  const planeIcon = L.divIcon({
-    className: "custom-osm-plane",
-    html: '<div class="osm-plane-icon">✈</div>',
-    iconSize: [32, 32],
-    iconAnchor: [16, 16]
-  });
-  const planeMarker = L.marker([planeLat, planeLng], { icon: planeIcon })
-    .addTo(window.popupFlightOsmMap)
-    .bindPopup(`
-      <div style="font-size:12px; line-height:1.5;">
-        <strong style="color:#1d4ed8; font-size:13px;">${airline} ${flightNo}</strong><br>
-        <span>Airborne Telemetry • Cruising at 34,000 ft</span><br>
-        <span>Speed: <strong>820 km/h</strong> • ETA: <strong>${arrTime}</strong></span>
-      </div>
-    `);
-
   // Fit bounds to show entire route
   const bounds = L.latLngBounds([
     [startLat, startLng],
-    [endLat, endLng],
-    [planeLat, planeLng]
+    [endLat, endLng]
   ]);
   window.popupFlightOsmMap.fitBounds(bounds, { padding: [45, 45] });
 
@@ -1536,7 +1500,6 @@ function initPopupOsmMap(flightNo, airline, originHub, destHub, depTime, arrTime
   setTimeout(() => {
     if (window.popupFlightOsmMap) {
       window.popupFlightOsmMap.invalidateSize();
-      planeMarker.openPopup();
     }
   }, 200);
 }

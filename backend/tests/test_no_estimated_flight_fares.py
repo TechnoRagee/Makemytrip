@@ -207,4 +207,4 @@ def test_unknown_seat_count_is_not_shown_as_seats_left():
       await triggerSearch();
       console.log(JSON.stringify({{ avail: searchResults[0].availability_summary }}));
     """, SEARCH_PRE))
-    assert out["avail"] == "Live fare"  # was "null seats left"
+    assert out["avail"] == "Published fare"  # was "null seats left"

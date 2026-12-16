@@ -150,7 +150,7 @@
 
       <!-- Heading -->
       <h1 class="hero-title">Metropolitan City Buses &amp; Local Transit Routes</h1>
-      <p class="hero-subtitle">Search live timetables, stops, depot origins, route maps, and operational schedules
+      <p class="hero-subtitle">Search timetables, stops, depot origins, route maps, and operational schedules
         across Delhi DTC, Mumbai BEST, Bengaluru BMTC &amp; Chennai MTC.</p>
 
       <!-- Main Floating Search Card -->
@@ -633,12 +633,11 @@
   <div class="modal-backdrop" id="radar-modal" style="display: none;">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>Live Transit GPS Tracker</h3>
+        <h3>Service Timetable Lookup</h3>
         <button class="modal-close" onclick="closeRadarModal()">×</button>
       </div>
       <div class="modal-body">
-        <p style="color: #64748b; font-size: 13px; margin-bottom: 12px;">Track any flight, express train, intercity
-          coach, or city bus in real-time.</p>
+        <p style="color: #64748b; font-size: 13px; margin-bottom: 12px;">Look up the scheduled timetable of a flight, train or city bus. Live tracking is not available.</p>
         <div class="radar-mode-tabs">
           <button type="button" class="radar-tab active" data-mode="auto" onclick="setRadarMode('auto', this)">⚡
             Auto-Detect</button>
@@ -653,7 +652,7 @@
         </div>
         <div class="modal-search-row">
           <input type="text" id="radar-input" placeholder="City Bus Route (e.g. 813, 100, 543)" value="813">
-          <button class="modal-btn" onclick="trackTransit()">Track Now</button>
+          <button class="modal-btn" onclick="trackTransit()">Look Up</button>
         </div>
         <div class="radar-chips-row">
           <span>Popular:</span>
@@ -664,7 +663,7 @@
         </div>
         <div id="radar-result" class="radar-box">
           <p style="color: #64748b;">Enter any city bus route (e.g. <strong>813</strong>), train number (e.g.
-            <strong>12951</strong>), or flight code to ping live satellite telemetry.
+            <strong>12951</strong>), or flight code to see its timetable.
           </p>
         </div>
       </div>
@@ -710,7 +709,7 @@
     </div>
 
     <script src="js/metro_bus_data.js?v=20261116_rev4"></script>
-    <script src="js/app.js?v=20261216_fares"></script>
+    <script src="js/app.js?v=20261216_status"></script>
 </body>
 
 </html>

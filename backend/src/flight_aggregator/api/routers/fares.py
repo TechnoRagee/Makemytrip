@@ -6,10 +6,12 @@ from datetime import date
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, Query, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from flight_aggregator.core.database import get_db_session
 from flight_aggregator.api.dependencies import get_current_client, require_admin_role
 from flight_aggregator.services.metadata_service import MetadataService
+from flight_aggregator.services.transit_status_service import LIVE_UNAVAILABLE, NOT_FOUND, TransitStatusService
 
 router = APIRouter(tags=["Fares & Status"])
 
@@ -25,46 +27,29 @@ async def get_fares(
     return {"flight_number": flight_number, "history": fares}
 
 
-@router.get("/flight-status", summary="Get Real-time Flight Status")
+@router.get("/flight-status", summary="Get Scheduled Flight Times (live status unavailable)")
 async def get_flight_status(
     flight_number: str = Query(..., description="Flight number (e.g. 6E-204)"),
     date: Optional[date] = Query(None, description="Departure date"),
     session: AsyncSession = Depends(get_db_session),
     client: dict = Depends(get_current_client),
 ):
-    statuses = await MetadataService.get_flight_status(session, flight_number, date)
-    if not statuses:
-        # Fallback to multi-modal flight status
-        f_stat = await MetadataService.get_transit_status(session, flight_number, "flight")
-        return {
-            "flight_number": flight_number,
-            "results": [{
-                "flight_number": flight_number,
-                "airline": f_stat.get("operator", "Scheduled Airline"),
-                "origin": "DEL",
-                "destination": "BOM",
-                "scheduled_departure": "06:00:00",
-                "scheduled_arrival": "08:15:00",
-                "status": f_stat.get("status", "ON TIME"),
-                "delay_minutes": 0,
-                "terminal_origin": f_stat.get("terminal", "T3"),
-                "terminal_destination": "T2",
-                "gate": f_stat.get("gate", "14"),
-                "baggage_belt": f_stat.get("baggage_belt", "04"),
-            }]
-        }
-    return {"flight_number": flight_number, "results": statuses}
+    results = await MetadataService.get_flight_status(session, flight_number, date)
+    return {
+        "flight_number": flight_number,
+        "live_available": False,
+        "message": LIVE_UNAVAILABLE if results else NOT_FOUND,
+        "results": results,
+    }
 
 
-@router.get("/transit-status", summary="Get Multi-Modal Transit Real-time Status")
+@router.get("/transit-status", summary="Look Up a Service's Timetable (live status unavailable)")
 async def get_transit_status(
-    query: str = Query(..., description="Service identifier: Flight, Train number, or Bus route"),
+    query: str = Query(..., max_length=80, description="Service identifier: Flight, Train number, or Bus route"),
     mode: Optional[str] = Query("auto", description="auto, flight, train, citybus, intercity"),
-    session: AsyncSession = Depends(get_db_session),
     client: dict = Depends(get_current_client),
 ):
-    status_data = await MetadataService.get_transit_status(session, query, mode)
-    return status_data
+    return await run_in_threadpool(TransitStatusService.get_status, query, mode or "auto")
 
 
 @router.get("/search-history", summary="Get Search History Audit Log")

@@ -446,7 +446,7 @@
           <!-- Simulated Loading State View -->
           <div class="fs-state-view" id="fs-loading-view">
             <div style="font-size: 14px; font-weight: 700; color: #1d4ed8; margin-bottom: 20px;">
-              ⚡ Querying Live Airport Telemetry & Airline Fares...
+              Searching flights...
             </div>
             <div class="fs-skeleton-card">
               <div class="fs-skeleton-line" style="width: 40%;"></div>
@@ -473,7 +473,7 @@
           <!-- Simulated Error State View -->
           <div class="fs-state-view" id="fs-error-view">
             <div style="font-size: 48px; margin-bottom: 12px;">⚠️</div>
-            <h3 style="color: #dc2626; margin-bottom: 6px; font-size: 18px;">Unable to Fetch Real-Time Flight Telemetry</h3>
+            <h3 style="color: #dc2626; margin-bottom: 6px; font-size: 18px;">Unable to Load Flights</h3>
             <p style="color: var(--slate-500); font-size: 13.5px; max-width: 420px; margin: 0 auto 20px auto;">
               We couldn't connect to the airline reservation engine. Please check your internet connection or retry in a few moments.
             </p>
@@ -638,11 +638,11 @@
   <div class="modal-backdrop" id="radar-modal" style="display: none;">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>Live Transit GPS Tracker</h3>
+        <h3>Service Timetable Lookup</h3>
         <button class="modal-close" onclick="closeRadarModal()">×</button>
       </div>
       <div class="modal-body">
-        <p style="color: #64748b; font-size: 13px; margin-bottom: 12px;">Track any flight, express train, intercity coach, or city bus in real-time.</p>
+        <p style="color: #64748b; font-size: 13px; margin-bottom: 12px;">Look up the scheduled timetable of a flight, train or city bus. Live tracking is not available.</p>
         <div class="radar-mode-tabs">
           <button type="button" class="radar-tab active" data-mode="auto" onclick="setRadarMode('auto', this)">⚡ Auto-Detect</button>
           <button type="button" class="radar-tab" data-mode="citybus" onclick="setRadarMode('citybus', this)">🚌 City Buses (DTC/BEST)</button>
@@ -652,7 +652,7 @@
         </div>
         <div class="modal-search-row">
           <input type="text" id="radar-input" placeholder="Flight, Train #, or Bus Route (e.g. 813, 12951, 6E-204)" value="813">
-          <button class="modal-btn" onclick="trackTransit()">Track Now</button>
+          <button class="modal-btn" onclick="trackTransit()">Look Up</button>
         </div>
         <div class="radar-chips-row">
           <span>Popular:</span>
@@ -662,7 +662,7 @@
           <span class="radar-chip" onclick="quickTrack('NG-Del-Mum-04', 'intercity')">🚍 NG-Del-Mum-04 (NueGo)</span>
         </div>
         <div id="radar-result" class="radar-box">
-          <p style="color: #64748b;">Enter any city bus route (e.g. <strong>813</strong>), train number (e.g. <strong>12951</strong>), or flight code to ping live satellite telemetry.</p>
+          <p style="color: #64748b;">Enter any city bus route (e.g. <strong>813</strong>), train number (e.g. <strong>12951</strong>), or flight code to see its timetable.</p>
         </div>
       </div>
     </div>
@@ -702,7 +702,7 @@
       <!-- Modal Header -->
       <div class="modal-header" style="padding: 16px 20px; background: #0f172a; color: white; display: flex; justify-content: space-between; align-items: center;">
         <div>
-          <div style="font-size: 11px; font-weight: 800; color: #60a5fa; letter-spacing: 0.5px;">● LIVE FLIGHT ROUTE RADAR (OPENSTREETMAP)</div>
+          <div style="font-size: 11px; font-weight: 800; color: #60a5fa; letter-spacing: 0.5px;">ROUTE MAP (OPENSTREETMAP)</div>
           <h3 id="flight-map-modal-title" style="margin: 2px 0 0; font-size: 17px; color: #ffffff; font-weight: 800;">Delhi (DEL) → Mumbai (BOM)</h3>
         </div>
         <button class="modal-close" style="color: white; opacity: 0.85; font-size: 24px; background: transparent; border: none; cursor: pointer;" onclick="closeFlightMapModal()">×</button>
@@ -716,7 +716,7 @@
         </div>
         <div>
           <span style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 2px;">STATUS</span>
-          <div id="fmm-status" style="font-size: 13.5px; font-weight: 800; color: #16a34a;">● AIRBORNE • ON TIME</div>
+          <div id="fmm-status" style="font-size: 13.5px; font-weight: 800; color: #92400e;">Live status unavailable</div>
         </div>
         <div>
           <span style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 2px;">DEP ➔ ARR</span>
@@ -724,7 +724,7 @@
         </div>
         <div>
           <span style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 2px;">SEARCH FARE</span>
-          <div id="fmm-price" style="font-size: 13.5px; font-weight: 800; color: #0f172a;">₹4,690</div>
+          <div id="fmm-price" style="font-size: 13.5px; font-weight: 800; color: #0f172a;">--</div>
         </div>
       </div>
 
@@ -734,7 +734,6 @@
       <!-- Modal Footer with Legend and Action -->
       <div style="background: #ffffff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2e8f0; flex-wrap: wrap; gap: 10px;">
         <div style="font-size: 11.5px; color: #475569; display: flex; align-items: center; gap: 14px;">
-          <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#1d4ed8;"></span> Aircraft Live</span>
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#0f172a;"></span> Point A (Origin)</span>
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#1e293b;"></span> Point B (Destination)</span>
         </div>
@@ -744,7 +743,7 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="js/app.js?v=20261216_fares"></script>
-  <script src="js/flight_search.js?v=20261216_fares"></script>
+  <script src="js/app.js?v=20261216_status"></script>
+  <script src="js/flight_search.js?v=20261216_status"></script>
 </body>
 </html>

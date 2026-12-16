@@ -244,7 +244,7 @@
         <div class="highlight-tile tile-cheapest">
           <span class="tile-badge">🏷 CHEAPEST AIRFARE</span>
           <div class="tile-val" id="hl-cheapest-price">₹--</div>
-          <div class="tile-sub" id="hl-cheapest-desc">Live low-cost carrier fare</div>
+          <div class="tile-sub" id="hl-cheapest-desc">Lowest published fare</div>
         </div>
         <div class="highlight-tile tile-fastest">
           <span class="tile-badge">⚡ FASTEST NON-STOP AIRWAY</span>
@@ -323,12 +323,12 @@
       <div class="section-header-row">
         <div>
           <div class="section-kicker">
-            <span class="blue-dot">●</span> LIVE AIR CORRIDOR FARE BENCHMARKS
+            <span class="blue-dot">●</span> POPULAR AIR CORRIDORS
           </div>
           <h2 class="section-title">Popular Domestic Flight Routes</h2>
         </div>
         <div class="compare-modes-badge">
-          <span class="green-check">✔</span> 100% Direct Airline API Live Fares
+          <span class="green-check">✔</span> Fares Shown Only When Published
         </div>
       </div>
 
@@ -545,8 +545,8 @@
 
         <div class="feature-card">
           <div class="feature-icon-box">📡</div>
-          <h3 class="feature-title">Live Aircraft Radar</h3>
-          <p class="feature-desc">Ping active altitudes, terminal gates, and baggage belts with sub-second ADS-B telemetry feeds.</p>
+          <h3 class="feature-title">Flight Timetables</h3>
+          <p class="feature-desc">Look up scheduled departure and arrival times and operating days. Live tracking is not available.</p>
         </div>
 
         <div class="feature-card">
@@ -576,7 +576,7 @@
       </div>
       <div class="cta-right">
         <button class="cta-primary-btn" onclick="triggerSearch()">Search Flight Deals</button>
-        <button class="cta-secondary-btn" onclick="openRadarModal()">Track Live Flight</button>
+        <button class="cta-secondary-btn" onclick="openRadarModal()">Flight Timetable Lookup</button>
       </div>
     </div>
   </section>
@@ -731,11 +731,11 @@
   <div class="modal-backdrop" id="radar-modal" style="display: none;">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>Live Transit GPS Tracker</h3>
+        <h3>Service Timetable Lookup</h3>
         <button class="modal-close" onclick="closeRadarModal()">×</button>
       </div>
       <div class="modal-body">
-        <p style="color: #64748b; font-size: 13px; margin-bottom: 12px;">Track any flight, express train, intercity coach, or city bus in real-time.</p>
+        <p style="color: #64748b; font-size: 13px; margin-bottom: 12px;">Look up the scheduled timetable of a flight, train or city bus. Live tracking is not available.</p>
         <div class="radar-mode-tabs">
           <button type="button" class="radar-tab active" data-mode="auto" onclick="setRadarMode('auto', this)">⚡ Auto-Detect</button>
           <button type="button" class="radar-tab" data-mode="citybus" onclick="setRadarMode('citybus', this)">🚌 City Buses (DTC/BEST)</button>
@@ -745,7 +745,7 @@
         </div>
         <div class="modal-search-row">
           <input type="text" id="radar-input" placeholder="Flight, Train #, or Bus Route (e.g. 813, 12951, 6E-204)" value="813">
-          <button class="modal-btn" onclick="trackTransit()">Track Now</button>
+          <button class="modal-btn" onclick="trackTransit()">Look Up</button>
         </div>
         <div class="radar-chips-row">
           <span>Popular:</span>
@@ -755,7 +755,7 @@
           <span class="radar-chip" onclick="quickTrack('NG-Del-Mum-04', 'intercity')">🚍 NG-Del-Mum-04 (NueGo)</span>
         </div>
         <div id="radar-result" class="radar-box">
-          <p style="color: #64748b;">Enter any city bus route (e.g. <strong>813</strong>), train number (e.g. <strong>12951</strong>), or flight code to ping live satellite telemetry.</p>
+          <p style="color: #64748b;">Enter any city bus route (e.g. <strong>813</strong>), train number (e.g. <strong>12951</strong>), or flight code to see its timetable.</p>
         </div>
       </div>
     </div>
@@ -796,6 +796,6 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="js/app.js?v=20261216_fares"></script>
+  <script src="js/app.js?v=20261216_status"></script>
 </body>
 </html>

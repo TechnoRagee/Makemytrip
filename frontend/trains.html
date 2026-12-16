@@ -6,7 +6,7 @@
   <link rel="icon" type="image/png" href="/assets/M%2050%20x%2050.png">
   <link rel="shortcut icon" type="image/png" href="/assets/M%2050%20x%2050.png">
   <link rel="apple-touch-icon" href="/assets/M%2050%20x%2050.png">
-  <title>Maps of India Trains - Authorized IRCTC Train Ticket Booking & Live PNR</title>
+  <title>Maps of India Trains - Train Timetables & Routes</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -245,7 +245,7 @@
         <div class="highlight-tile tile-total">
           <span class="tile-badge">🚆 SCHEDULED TRAINS</span>
           <div class="tile-val" id="hl-total-count">0</div>
-          <div class="tile-sub" id="hl-total-breakdown">With live berth availability</div>
+          <div class="tile-sub" id="hl-total-breakdown">Scheduled services</div>
         </div>
       </div>
 
@@ -314,12 +314,12 @@
       <div class="section-header-row">
         <div>
           <div class="section-kicker">
-            <span class="blue-dot">●</span> INDIAN RAILWAYS LIVE BERTH TELEMETRY
+            <span class="blue-dot">●</span> INDIAN RAILWAYS ROUTES
           </div>
           <h2 class="section-title">Popular Train Routes Across India</h2>
         </div>
         <div class="compare-modes-badge">
-          <span class="green-check">✔</span> Verified IRCTC Live PNR & Berth Status
+          <span class="green-check">✔</span> Scheduled Train Timetables
         </div>
       </div>
 
@@ -515,8 +515,8 @@
 
         <div class="feature-card">
           <div class="feature-icon-box">🚆</div>
-          <h3 class="feature-title">Live Running & Platform</h3>
-          <p class="feature-desc">Real-time GPS train location, upcoming stations, delay telemetry, and verified platform numbers.</p>
+          <h3 class="feature-title">Train Timetables</h3>
+          <p class="feature-desc">Scheduled stops, arrival and departure times and running days. Live running status is not available.</p>
         </div>
 
         <div class="feature-card">
@@ -540,7 +540,7 @@
       </div>
       <div class="cta-right">
         <button class="cta-primary-btn" onclick="triggerSearch()">Check Seat Availability</button>
-        <button class="cta-secondary-btn" onclick="openRadarModal()">Live PNR Tracker</button>
+        <button class="cta-secondary-btn" onclick="openRadarModal()">Train Timetable Lookup</button>
       </div>
     </div>
   </section>
@@ -695,11 +695,11 @@
   <div class="modal-backdrop" id="radar-modal" style="display: none;">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>Live Transit GPS Tracker</h3>
+        <h3>Service Timetable Lookup</h3>
         <button class="modal-close" onclick="closeRadarModal()">×</button>
       </div>
       <div class="modal-body">
-        <p style="color: #64748b; font-size: 13px; margin-bottom: 12px;">Track any flight, express train, intercity coach, or city bus in real-time.</p>
+        <p style="color: #64748b; font-size: 13px; margin-bottom: 12px;">Look up the scheduled timetable of a flight, train or city bus. Live tracking is not available.</p>
         <div class="radar-mode-tabs">
           <button type="button" class="radar-tab active" data-mode="auto" onclick="setRadarMode('auto', this)">⚡ Auto-Detect</button>
           <button type="button" class="radar-tab" data-mode="train" onclick="setRadarMode('train', this)">🚆 Trains (IRCTC)</button>
@@ -708,8 +708,8 @@
           <button type="button" class="radar-tab" data-mode="flight" onclick="setRadarMode('flight', this)">✈ Flights</button>
         </div>
         <div class="modal-search-row">
-          <input type="text" id="radar-input" placeholder="Train Number / PNR (e.g. 12951, 12926, 20902)" value="12951">
-          <button class="modal-btn" onclick="trackTransit()">Track Now</button>
+          <input type="text" id="radar-input" placeholder="Train Number (e.g. 12951, 12926, 20902)" value="12951">
+          <button class="modal-btn" onclick="trackTransit()">Look Up</button>
         </div>
         <div class="radar-chips-row">
           <span>Popular:</span>
@@ -719,7 +719,7 @@
           <span class="radar-chip" onclick="quickTrack('6E-204', 'flight')">✈ 6E-204 (IndiGo)</span>
         </div>
         <div id="radar-result" class="radar-box">
-          <p style="color: #64748b;">Enter train number or 10-digit PNR to ping live IRCTC running telemetry.</p>
+          <p style="color: #64748b;">Enter a train number to see its timetable. Live running status and PNR status are not available.</p>
         </div>
       </div>
     </div>
@@ -766,7 +766,7 @@
       <!-- Modal Header -->
       <div class="modal-header" style="padding: 16px 20px; background: #0f172a; color: white; display: flex; justify-content: space-between; align-items: center;">
         <div>
-          <div id="tmm-kicker" style="font-size: 11px; font-weight: 800; color: #2dd4bf; letter-spacing: 0.5px;">● LIVE RAILWAY ROUTE TRACKING (OPENSTREETMAP)</div>
+          <div id="tmm-kicker" style="font-size: 11px; font-weight: 800; color: #2dd4bf; letter-spacing: 0.5px;">ROUTE MAP (OPENSTREETMAP)</div>
           <h3 id="tmm-title" style="margin: 2px 0 0; font-size: 17px; color: #ffffff; font-weight: 800;">Origin → Destination</h3>
         </div>
         <button class="modal-close" style="color: white; opacity: 0.85; font-size: 24px; background: transparent; border: none; cursor: pointer;" onclick="closeTransitMapModal()">×</button>
@@ -780,7 +780,7 @@
         </div>
         <div>
           <span style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 2px;">STATUS</span>
-          <div id="tmm-status" style="font-size: 13.5px; font-weight: 800; color: #16a34a;">● ON TIME</div>
+          <div id="tmm-status" style="font-size: 13.5px; font-weight: 800; color: #92400e;">Live status unavailable</div>
         </div>
         <div>
           <span style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 2px;">DEP ➔ ARR</span>
@@ -798,7 +798,6 @@
       <!-- Modal Footer with Legend and Action -->
       <div style="background: #ffffff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2e8f0; flex-wrap: wrap; gap: 10px;">
         <div style="font-size: 11.5px; color: #475569; display: flex; align-items: center; gap: 14px;">
-          <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#0f766e;"></span> Vehicle Live</span>
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#0f172a;"></span> Point A (Origin)</span>
           <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#1e293b;"></span> Point B (Destination)</span>
         </div>
@@ -808,6 +807,6 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="js/app.js?v=20261216_fares"></script>
+  <script src="js/app.js?v=20261216_status"></script>
 </body>
 </html>

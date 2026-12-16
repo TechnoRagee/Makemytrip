@@ -672,7 +672,7 @@ async function triggerSearch() {
 
   const feed = document.getElementById("results-feed-list");
   const tripSummaryLabel = retDate ? `${_escHtml(origin)} ⇄ ${_escHtml(dest)} (Round Trip)` : `${_escHtml(origin)} → ${_escHtml(dest)} (One Way)`;
-  feed.innerHTML = `<div style="text-align: center; padding: 40px; color: #64748b; font-size: 14px;">⚡ Querying real-time transit telemetry for <strong>${tripSummaryLabel}</strong>...</div>`;
+  feed.innerHTML = `<div style="text-align: center; padding: 40px; color: #64748b; font-size: 14px;">Searching for <strong>${tripSummaryLabel}</strong>...</div>`;
 
   try {
     let url = "";
@@ -714,7 +714,7 @@ function handleAllResponse(data) {
   const s = data.summary || {};
 
   document.getElementById("hl-cheapest-price").textContent = _fareText(Number(s.cheapest_price));
-  document.getElementById("hl-cheapest-desc").textContent = s.cheapest_mode ? `Via ${s.cheapest_mode}` : "No live fares";
+  document.getElementById("hl-cheapest-desc").textContent = s.cheapest_mode ? `Via ${s.cheapest_mode}` : "No published fares";
 
   document.getElementById("hl-fastest-time").textContent = _durText(s.fastest_duration_minutes);
   document.getElementById("hl-fastest-desc").textContent = s.fastest_mode ? `Via ${s.fastest_mode}` : "—";
@@ -748,7 +748,7 @@ function handleFlightOnly(data) {
     starting_price: _minFare(f.fares),
     availability_summary: (f.fares && f.fares[0] && typeof f.fares[0].seats_available === "number")
       ? `${f.fares[0].seats_available} seats left`
-      : (_minFare(f.fares) ? "Live fare" : "Fare unavailable")
+      : (_minFare(f.fares) ? "Published fare" : "Fare unavailable")
   }));
   searchResults = _sortOptionsLocally(searchResults, window._activeSort || "price");
   updateHighlightsBar(searchResults);
@@ -811,7 +811,7 @@ function updateHighlightsBar(options) {
   const fastest = timed.length ? timed.reduce((a, b) => (b.duration_minutes < a.duration_minutes ? b : a)) : null;
 
   document.getElementById("hl-cheapest-price").textContent = cheapest ? _fareText(cheapest.starting_price) : "Fare unavailable";
-  document.getElementById("hl-cheapest-desc").textContent = cheapest ? `Via ${cheapest.mode}` : "No live fares";
+  document.getElementById("hl-cheapest-desc").textContent = cheapest ? `Via ${cheapest.mode}` : "No published fares";
 
   document.getElementById("hl-fastest-time").textContent = fastest ? _durText(fastest.duration_minutes) : "—";
   document.getElementById("hl-fastest-desc").textContent = fastest ? `Via ${fastest.mode}` : "—";
@@ -1020,7 +1020,7 @@ function renderTrainFareDrawer(item, trainId) {
           <span class="train-fd-icon">🚆</span> Select IRCTC Travel Class for <strong>${item.provider_name}</strong> (${item.service_identifier})
           ${quotaBadgeHtml}
         </div>
-        <span class="train-fd-sub">Live berth telemetry • All fares include IRCTC base fare${currentQuota === 'TATKAL' ? ', Tatkal premium surcharge' : ''}, catering & GST</span>
+        <span class="train-fd-sub">All fares include IRCTC base fare${currentQuota === 'TATKAL' ? ', Tatkal premium surcharge' : ''}, catering & GST</span>
       </div>
 
       <div class="train-fare-grid">
@@ -1463,12 +1463,7 @@ function filterAndRender() {
             <span class="live-amenity-item">🚌 AC Coach</span>
             <span class="live-amenity-item">⚡ USB Charging</span>
             <span class="live-amenity-item">💧 Water Bottle</span>
-            <span class="live-amenity-item">📍 Live GPS Track</span>
-          ` : `
-            <span class="live-amenity-item">✈ Cabin Baggage 7kg</span>
-            <span class="live-amenity-item">🧳 Check-in 15kg</span>
-            <span class="live-amenity-item">☕ In-Flight Service</span>
-          `}
+          ` : ""}
         </div>
         ${isTrain ? `
           <div>
@@ -1608,7 +1603,7 @@ function closeBookingModal() {
   unlockPageScroll();
 }
 
-// 9. Multi-Modal Live Radar & Admin Modals
+// 9. Timetable Lookup & Admin Modals
 let activeRadarMode = "auto";
 
 function openRadarModal() {
@@ -1639,7 +1634,7 @@ function setRadarMode(mode, btn) {
     inp.placeholder = "Flight Number (e.g. 6E-204, AI-805, QP-1102)";
     if (!inp.value || inp.value === "813" || inp.value === "12951") inp.value = "6E-204";
   } else if (mode === "train") {
-    inp.placeholder = "Train Number or PNR (e.g. 12951, 12926, 20902)";
+    inp.placeholder = "Train Number (e.g. 12951, 12926, 20902)";
     if (!inp.value || inp.value === "813" || inp.value === "6E-204") inp.value = "12951";
   } else if (mode === "citybus") {
     inp.placeholder = "City Bus Route (e.g. 813, 100, 543, C-514)";
@@ -1662,24 +1657,13 @@ function quickTrack(query, mode) {
   trackTransit();
 }
 
-async function trackFlight() {
-  // Full backward compatibility for any existing onclick="trackFlight()"
-  await trackTransit();
-}
-
 async function trackTransit() {
   const inp = document.getElementById("radar-input");
-  let query = (inp ? inp.value.trim() : "") || "813";
+  const query = inp ? inp.value.trim() : "";
   const box = document.getElementById("radar-result");
-  if (!box) return;
+  if (!box || !query) return;
 
-  box.innerHTML = `
-    <div style="text-align: center; padding: 18px 12px; color: #64748b;">
-      <div style="font-size: 22px; margin-bottom: 6px;">📡</div>
-      <p style="font-weight: 600; font-size: 13px; color: #1e293b;">Pinging Live Telemetry for ${_escHtml(query)}...</p>
-      <span style="font-size: 11px;">Connecting to Multi-Modal Satellite & GPS Relay</span>
-    </div>
-  `;
+  box.innerHTML = `<div style="text-align: center; padding: 18px 12px; color: #64748b; font-size: 13px;">Looking up ${_escHtml(query)}...</div>`;
 
   try {
     const authHeaders = await getPublicClientHeaders();
@@ -1687,710 +1671,35 @@ async function trackTransit() {
       headers: authHeaders
     });
     if (!res.ok) throw new Error("API status lookup failed");
-    const d = await res.json();
-    renderRadarTelemetry(box, d, query);
+    box.innerHTML = renderServiceTimetable(await res.json());
   } catch (err) {
-    const fallbackData = synthesizeClientTelemetry(query, activeRadarMode);
-    renderRadarTelemetry(box, fallbackData, query);
+    // Never make up a position or status when the lookup fails
+    console.warn("Status lookup failed:", err);
+    box.innerHTML = _liveUnavailableHtml("The timetable could not be loaded right now. Live status is not available.");
   }
 }
 
-function synthesizeClientTelemetry(rawQuery, preferredMode) {
-  const q = rawQuery.trim().toUpperCase();
-  let mode = preferredMode;
-
-  if (mode === "auto") {
-    const digits = q.replace(/\D/g, "");
-    if (q.startsWith("6E") || q.startsWith("AI") || q.startsWith("QP") || q.startsWith("UK") || q.startsWith("SG") || q.startsWith("IX")) {
-      mode = "flight";
-    } else if (q.startsWith("ZB-") || q.startsWith("IC-") || q.startsWith("VRL-") || q.startsWith("NG-") || q.includes("ZING") || q.includes("NUEGO")) {
-      mode = "intercity";
-    } else if (digits.length === 5 || q.includes("RAJDHANI") || q.includes("VANDE") || q.includes("EXP")) {
-      mode = "train";
-    } else {
-      mode = "citybus";
-    }
-  }
-
-  if (mode === "citybus") {
-    const is813 = q.includes("813");
-    return {
-      mode: "CITY_BUS",
-      identifier: rawQuery || "813",
-      title: `City Bus Route ${rawQuery || "813"}`,
-      operator: "Delhi Transport Corporation (DTC) & DIMTS",
-      corridor: is813 ? "Uttam Nagar Terminal ➔ Badarpur Border" : `Central Hub ➔ Terminal Junction (Route ${rawQuery})`,
-      route_via: is813 ? "Janakpuri, Tilak Nagar, Raja Garden, Punjabi Bagh, Ashram" : "Key Metropolitan Metro Corridors & Ring Road",
-      bus_type: "Electric Low-Floor AC",
-      speed_kmh: 28,
-      next_stop: is813 ? "Punjabi Bagh Club (1.2 km away, ETA 3 mins)" : "Approaching Scheduled Metro Station",
-      fleet_id: "DL-1PD-4921",
-      status: "LIVE ON ROUTE",
-      occupancy: "Moderate (~55% Occupancy)",
-      frequency: "Every 8-10 mins",
-      telemetry: "NavIC Satellites Locked • GPS Active"
-    };
-  }
-
-  if (mode === "train") {
-    const tnum = q.replace(/\D/g, "") || "12951";
-    const isRajdhani = tnum === "12951" || q.includes("RAJDHANI");
-    const isVande = tnum === "22436" || q.includes("VANDE");
-    const isPaschim = tnum === "12926" || q.includes("PASCHIM");
-    return {
-      mode: "TRAIN",
-      identifier: tnum,
-      title: `${tnum} · ${isVande ? "Vande Bharat Express (Semi-High Speed)" : isRajdhani ? "Tejas Rajdhani Express" : isPaschim ? "Paschim Superfast Express" : "Superfast Express"}`,
-      operator: "Indian Railways (IRCTC / Northern Railway)",
-      corridor: isVande ? "New Delhi (NDLS) ➔ Varanasi Jn (BSB)" : isPaschim ? "Amritsar (ASR) ➔ Mumbai Bandra Terminus (BDTS)" : "New Delhi (NDLS) ➔ Mumbai Central (MMCT)",
-      speed_kmh: isVande ? 130 : 114,
-      current_station: isVande ? "Passing Kanpur Central (Platform 1)" : "Approaching Kota Junction (Platform 1)",
-      next_halt: isVande ? "Prayagraj Jn (ETA 42 mins)" : "Sawai Madhopur Jn (ETA 38 mins)",
-      loco: isVande ? "Vande Bharat Trainset 16-Car V3" : "WAP-7 High-Speed Electric Loco #30491",
-      status: "RUNNING ON TIME",
-      distance_covered: isVande ? "440 km of 755 km" : "462 km of 1,386 km",
-      telemetry: "ISRO NavIC Real-Time Train Information System (RTIS)"
-    };
-  }
-
-  if (mode === "intercity") {
-    const isBlrHyd = q.includes("BLR") || q.includes("HYD");
-    return {
-      mode: "INTERCITY_BUS",
-      identifier: rawQuery || "NG-Del-Mum-04",
-      title: `Highway Coach · ${rawQuery || "NG-Del-Mum-04"}`,
-      operator: isBlrHyd ? "Zingbus Electric Intercity" : "NueGo / Zingbus Express Mobility",
-      corridor: isBlrHyd ? "Bengaluru (Majestic) ➔ Hyderabad (Ameerpet)" : "Delhi ➔ Mumbai (NH-48 National Highway Corridor)",
-      speed_kmh: 78,
-      current_location: isBlrHyd ? "Cruising on NH-44 Corridor (Near Anantapur)" : "Cruising on Express Highway Corridor (Near Behror)",
-      next_halt: isBlrHyd ? "Kurnool Highway Oasis (ETA 35 mins)" : "Behror Highway Oasis Food Court (ETA 22 mins)",
-      bus_type: "Electric AC Multi-Axle",
-      status: "ON HIGHWAY • ON SCHEDULE",
-      telemetry: "FASTag Telematics & Fleet GPS Online"
-    };
-  }
-
-  // Flight
-  const isDELBLR = q.includes("BLR") || q.includes("955");
-  return {
-    mode: "FLIGHT",
-    identifier: rawQuery || "6E-204",
-    title: `IndiGo Flight · ${rawQuery || "6E-204"}`,
-    operator: "IndiGo Airlines (Domestic Express)",
-    corridor: isDELBLR ? "DEL (Delhi T3) ➔ BLR (Bengaluru T2)" : "DEL (Delhi T3) ➔ BOM (Mumbai T2)",
-    terminal: "T3",
-    gate: "14",
-    baggage_belt: "04",
-    altitude: 34000,
-    speed_kmh: 820,
-    status: "AIRBORNE • ON TIME",
-    telemetry: "ADS-B Radar Live Feed Locked"
-  };
+function _liveUnavailableHtml(message) {
+  return `<div class="live-unavailable" style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 8px; padding: 12px 14px; font-size: 13px; font-weight: 600;">${_escHtml(message)}</div>`;
 }
 
-function getRoutePoints(d, query) {
-  const mode = d.mode || "CITY_BUS";
-  const idStr = String(d.identifier || query || "").toUpperCase();
-
-  if (mode === "CITY_BUS") {
-    const is100 = idStr.includes("100");
-    const is543 = idStr.includes("543");
-
-    if (is100) {
-      return {
-        origin: "Adarsh Nagar",
-        dest: "Kendriya Terminal",
-        originTime: "05:45 AM",
-        etaTime: "07:15 AM",
-        currentLoc: "Model Town Metro",
-        nextStop: "Kingsway Camp • 06:28 AM",
-        speedText: "26 km/h",
-        badgeLetter: "B",
-        stops: [
-          { name: "Adarsh Nagar Terminal", sub: "Departed 05:45 AM", status: "passed" },
-          { name: "Azadpur Metro", sub: "Passed 06:05 AM", status: "passed" },
-          { name: "Model Town", sub: "Current 06:18 AM", status: "current" },
-          { name: "Kingsway Camp", sub: "Next 06:28 AM", status: "upcoming" },
-          { name: "ISBT Kashmere Gate", sub: "ETA 06:45 AM", status: "upcoming" },
-          { name: "Kendriya Terminal", sub: "Destination 07:15 AM", status: "upcoming" }
-        ]
-      };
-    }
-
-    if (is543) {
-      return {
-        origin: "Anand Vihar ISBT",
-        dest: "Kapashera Border",
-        originTime: "06:00 AM",
-        etaTime: "08:15 AM",
-        currentLoc: "Lajpat Nagar Ring Road",
-        nextStop: "AIIMS Ring Road • 06:58 AM",
-        speedText: "31 km/h",
-        badgeLetter: "B",
-        stops: [
-          { name: "Anand Vihar ISBT", sub: "Departed 06:00 AM", status: "passed" },
-          { name: "Mayur Vihar Phase-1", sub: "Passed 06:22 AM", status: "passed" },
-          { name: "Lajpat Nagar", sub: "Current 06:45 AM", status: "current" },
-          { name: "AIIMS Ring Road", sub: "Next 06:58 AM", status: "upcoming" },
-          { name: "Dhaula Kuan Metro", sub: "ETA 07:25 AM", status: "upcoming" },
-          { name: "Kapashera Border", sub: "Destination 08:15 AM", status: "upcoming" }
-        ]
-      };
-    }
-
-    // Default Route 813
-    return {
-      origin: "Uttam Nagar Terminal",
-      dest: "ISBT Kashmere Gate",
-      originTime: "06:00 AM",
-      etaTime: "07:15 AM",
-      currentLoc: "Punjabi Bagh Club",
-      nextStop: "Tilak Nagar • 06:46 AM",
-      speedText: "28 km/h",
-      badgeLetter: "B",
-      stops: [
-        { name: "Uttam Nagar Terminal", sub: "Departed 06:00 AM", status: "passed" },
-        { name: "Janakpuri West", sub: "Passed 06:14 AM", status: "passed" },
-        { name: "Tilak Nagar", sub: "Passed 06:26 AM", status: "passed" },
-        { name: "Punjabi Bagh Club", sub: "Current 06:38 AM", status: "current" },
-        { name: "Netaji Subhash Place", sub: "Next 06:49 AM", status: "upcoming" },
-        { name: "ISBT Kashmere Gate", sub: "Destination 07:15 AM", status: "upcoming" }
-      ]
-    };
-  }
-
-  if (mode === "TRAIN") {
-    if (idStr.includes("22436") || idStr.includes("VANDE")) {
-      return {
-        origin: "New Delhi (NDLS)",
-        dest: "Varanasi Jn (BSB)",
-        originTime: "06:00 AM",
-        etaTime: "02:00 PM",
-        currentLoc: "Kanpur Central • Passed",
-        nextStop: "Prayagraj Jn • 12:08 PM",
-        speedText: "130 km/h",
-        badgeLetter: "T",
-        stops: [
-          { name: "New Delhi (NDLS)", sub: "Departed 06:00 AM", status: "passed" },
-          { name: "Aligarh Outer", sub: "Passed 07:15 AM", status: "passed" },
-          { name: "Kanpur Central", sub: "Current 10:08 AM", status: "current" },
-          { name: "Prayagraj Jn", sub: "Next 12:08 PM", status: "upcoming" },
-          { name: "Varanasi Jn (BSB)", sub: "Destination 02:00 PM", status: "upcoming" }
-        ]
-      };
-    }
-
-    if (idStr.includes("12926") || idStr.includes("PASCHIM")) {
-      return {
-        origin: "Amritsar (ASR)",
-        dest: "Bandra Terminus (BDTS)",
-        originTime: "07:20 AM",
-        etaTime: "02:45 PM (+1)",
-        currentLoc: "Ludhiana Jn • Pf 1",
-        nextStop: "Ambala Cantt • 11:10 AM",
-        speedText: "105 km/h",
-        badgeLetter: "T",
-        stops: [
-          { name: "Amritsar (ASR)", sub: "Departed 07:20 AM", status: "passed" },
-          { name: "Jalandhar City", sub: "Passed 08:35 AM", status: "passed" },
-          { name: "Ludhiana Jn", sub: "Current 09:50 AM", status: "current" },
-          { name: "Ambala Cantt", sub: "Next 11:10 AM", status: "upcoming" },
-          { name: "New Delhi (NDLS)", sub: "ETA 04:30 PM", status: "upcoming" },
-          { name: "Bandra Terminus", sub: "Destination 02:45 PM", status: "upcoming" }
-        ]
-      };
-    }
-
-    // Default 12951 Rajdhani (NDLS -> MMCT)
-    return {
-      origin: "New Delhi (NDLS)",
-      dest: "Mumbai Central (MMCT)",
-      originTime: "06:00 AM",
-      etaTime: "06:15 PM",
-      currentLoc: "Vapi bypass • passed",
-      nextStop: "Surat • 11:05 AM",
-      speedText: "114 km/h",
-      badgeLetter: "T",
-      stops: [
-        { name: "New Delhi (NDLS)", sub: "Departed 06:00 AM", status: "passed" },
-        { name: "Kota Jn", sub: "Passed 09:10 AM", status: "passed" },
-        { name: "Vadodara Jn", sub: "Passed 10:15 AM", status: "passed" },
-        { name: "Vapi Bypass", sub: "Current 10:42 AM", status: "current" },
-        { name: "Surat", sub: "Next 11:05 AM", status: "upcoming" },
-        { name: "Mumbai Central (MMCT)", sub: "Destination 06:15 PM", status: "upcoming" }
-      ]
-    };
-  }
-
-  if (mode === "INTERCITY_BUS") {
-    if (idStr.includes("BLR") || idStr.includes("HYD")) {
-      return {
-        origin: "Bengaluru (Majestic)",
-        dest: "Hyderabad (Ameerpet)",
-        originTime: "09:30 PM",
-        etaTime: "06:45 AM",
-        currentLoc: "Anantapur Bypass (NH-44)",
-        nextStop: "Kurnool Oasis • 03:30 AM",
-        speedText: "82 km/h",
-        badgeLetter: "B",
-        stops: [
-          { name: "Bengaluru (Majestic)", sub: "Departed 09:30 PM", status: "passed" },
-          { name: "Hebbal Flyover", sub: "Passed 10:15 PM", status: "passed" },
-          { name: "Anantapur Bypass", sub: "Current 01:45 AM", status: "current" },
-          { name: "Kurnool Highway Oasis", sub: "Next 03:30 AM", status: "upcoming" },
-          { name: "Hyderabad (Ameerpet)", sub: "Destination 06:45 AM", status: "upcoming" }
-        ]
-      };
-    }
-
-    return {
-      origin: "Delhi (Kashmere Gate)",
-      dest: "Mumbai (Borivali East)",
-      originTime: "06:00 AM",
-      etaTime: "09:15 AM (+1)",
-      currentLoc: "Vadodara bypass",
-      nextStop: "Surat • 07:40 AM",
-      speedText: "78 km/h",
-      badgeLetter: "B",
-      stops: [
-        { name: "Delhi (Kashmere Gate)", sub: "Departed 06:00 AM", status: "passed" },
-        { name: "Jaipur Bypass", sub: "Passed 09:10 AM", status: "passed" },
-        { name: "Vadodara Bypass", sub: "Current 07:12 AM", status: "current" },
-        { name: "Surat Highway Oasis", sub: "Next 07:40 AM", status: "upcoming" },
-        { name: "Vapi Toll Plaza", sub: "ETA 08:25 AM", status: "upcoming" },
-        { name: "Mumbai (Borivali)", sub: "Destination 09:15 AM", status: "upcoming" }
-      ]
-    };
-  }
-
-  // FLIGHT
-  if (idStr.includes("BLR") || idStr.includes("955")) {
-    return {
-      origin: "Delhi (DEL T3)",
-      dest: "Bengaluru (BLR T2)",
-      originTime: "08:15 AM",
-      etaTime: "11:00 AM",
-      currentLoc: "Airborne at 36,000 ft",
-      nextStop: "Bengaluru Terminal Control • 10:40 AM",
-      speedText: "840 km/h",
-      badgeLetter: "✈",
-      stops: [
-        { name: "Delhi (DEL T3)", sub: "Departed 08:15 AM", status: "passed" },
-        { name: "Bhopal Airway Waypoint", sub: "Passed 09:10 AM", status: "passed" },
-        { name: "Nagpur Upper Airspace", sub: "Current 09:55 AM (840 km/h)", status: "current" },
-        { name: "Bengaluru Radar Control", sub: "Next 10:40 AM", status: "upcoming" },
-        { name: "Bengaluru (BLR T2)", sub: "Destination 11:00 AM", status: "upcoming" }
-      ]
-    };
-  }
-
-  return {
-    origin: "Delhi (DEL T3)",
-    dest: "Mumbai (BOM T2)",
-    originTime: "06:00 AM",
-    etaTime: "08:15 AM",
-    currentLoc: "Airborne at 34,000 ft",
-    nextStop: "Mumbai Terminal Control • 07:55 AM",
-    speedText: "820 km/h",
-    badgeLetter: "✈",
-    stops: [
-      { name: "Delhi (DEL T3)", sub: "Departed 06:00 AM", status: "passed" },
-      { name: "Rajasthan Air Corridor", sub: "Passed 06:35 AM", status: "passed" },
-      { name: "Gujarat Airspace Waypoint", sub: "Current 07:15 AM (820 km/h)", status: "current" },
-      { name: "Mumbai Radar Control", sub: "Next 07:55 AM", status: "upcoming" },
-      { name: "Mumbai (BOM T2)", sub: "Destination 08:15 AM", status: "upcoming" }
-    ]
-  };
-}
-
-function generateRouteMapSvg(routeInfo) {
-  const originCode = routeInfo.origin.split(" ")[0];
-  const destCode = routeInfo.dest.split(" ")[0];
-  const badgeLetter = routeInfo.badgeLetter;
-
-  return `
-    <svg viewBox="0 0 560 210" xmlns="http://www.w3.org/2000/svg" style="width: 100%; height: auto; max-height: 230px;">
-      <defs>
-        <pattern id="radarGrid" width="28" height="28" patternUnits="userSpaceOnUse">
-          <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#e2e8f0" stroke-width="0.75"/>
-        </pattern>
-        <filter id="badgeShadow" x="-25%" y="-25%" width="150%" height="150%">
-          <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="rgba(15, 23, 42, 0.25)"/>
-        </filter>
-      </defs>
-
-      <!-- Background Grid -->
-      <rect width="560" height="210" fill="url(#radarGrid)" />
-
-      <!-- Future Dotted Route Track (Point Vehicle to B) -->
-      <path d="M 275 105 Q 380 75 490 55" fill="none" stroke="#93c5fd" stroke-width="4.5" stroke-dasharray="6,6" stroke-linecap="round" />
-
-      <!-- Passed Solid Route Track (Point A to Vehicle) -->
-      <path d="M 60 160 Q 165 135 275 105" fill="none" stroke="#1d4ed8" stroke-width="5" stroke-linecap="round" />
-
-      <!-- Point A Pin -->
-      <g transform="translate(60, 160)">
-        <circle r="14" fill="#0f172a" />
-        <text y="4" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800">A</text>
-        <rect x="-45" y="18" width="90" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
-        <text x="0" y="32" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="700">${originCode}</text>
-      </g>
-
-      <!-- Passed Intermediate Stop -->
-      <g transform="translate(165, 132)">
-        <circle r="7.5" fill="#16a34a" stroke="#ffffff" stroke-width="2.5" />
-        <rect x="-35" y="-25" width="70" height="18" rx="3" fill="#f0fdf4" stroke="#86efac" stroke-width="1"/>
-        <text x="0" y="-13" text-anchor="middle" fill="#166534" font-size="9" font-weight="700">Passed</text>
-      </g>
-
-      <!-- Live Vehicle Position (Point on Route) -->
-      <g transform="translate(275, 105)">
-        <circle r="26" fill="rgba(37, 99, 235, 0.15)">
-          <animate attributeName="r" values="16;30;16" dur="2s" repeatCount="indefinite"/>
-          <animate attributeName="opacity" values="0.8;0;0.8" dur="2s" repeatCount="indefinite"/>
-        </circle>
-        <circle r="16" fill="#1d4ed8" filter="url(#badgeShadow)"/>
-        <text y="4.5" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="800">${badgeLetter}</text>
-        
-        <rect x="-46" y="-34" width="92" height="22" rx="4" fill="#1d4ed8" />
-        <text x="0" y="-20" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700">● LIVE VEHICLE</text>
-      </g>
-
-      <!-- Upcoming Intermediate Stop -->
-      <g transform="translate(390, 78)">
-        <circle r="7.5" fill="#ffffff" stroke="#2563eb" stroke-width="2.5" />
-        <rect x="-35" y="14" width="70" height="18" rx="3" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
-        <text x="0" y="26" text-anchor="middle" fill="#1e40af" font-size="9" font-weight="700">Next Halt</text>
-      </g>
-
-      <!-- Point B Pin -->
-      <g transform="translate(490, 55)">
-        <circle r="14" fill="#0f172a" />
-        <text y="4" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800">B</text>
-        <rect x="-45" y="18" width="90" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
-        <text x="0" y="32" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="700">${destCode}</text>
-      </g>
-    </svg>
-  `;
-}
-
-function renderLiveTrackerHTML(d, query) {
-  const routeInfo = getRoutePoints(d, query);
-  const svgMap = generateRouteMapSvg(routeInfo);
-
-  let statusBadgeColor = "#15803d";
-  let statusBadgeBg = "#dcfce7";
-  let statusText = d.status || "IN TRANSIT";
-
-  return `
-    <div class="live-tracker-panel" style="margin-top: 10px;">
-      <!-- Top Stat Strip (Page 13 & 14 of Design Spec) -->
-      <div class="live-tracker-header-strip">
-        <div class="live-tracker-stat-item">
-          <span class="live-tracker-stat-label">Journey Status</span>
-          <span style="background: ${statusBadgeBg}; color: ${statusBadgeColor}; font-weight: 800; padding: 4px 10px; border-radius: 9999px; font-size: 11px; display: inline-block;">
-            ● ${_escHtml(statusText)}
-          </span>
-        </div>
-
-        <div class="live-tracker-stat-item">
-          <span class="live-tracker-stat-label">Estimated Arrival</span>
-          <span class="live-tracker-stat-val">${_escHtml(routeInfo.etaTime)}</span>
-        </div>
-
-        <div class="live-tracker-stat-item">
-          <span class="live-tracker-stat-label">Current Location</span>
-          <span class="live-tracker-stat-val" style="color: #1d4ed8;">${_escHtml(routeInfo.currentLoc)}</span>
-        </div>
-
-        <div class="live-tracker-stat-item">
-          <span class="live-tracker-stat-label">Next Stop / Halt</span>
-          <span class="live-tracker-stat-val">${_escHtml(routeInfo.nextStop)}</span>
-        </div>
-
-        <div class="live-tracker-stat-item">
-          <span class="live-tracker-stat-label">Last Updated</span>
-          <span class="live-tracker-stat-val" style="color: #64748b; font-size: 12px;">Live NavIC GPS</span>
-        </div>
+// The stored timetable of a service. No live source is connected, so nothing here may suggest a position,
+// speed, delay, gate or that the service is on time.
+function renderServiceTimetable(d) {
+  const rows = (d.scheduled || []).map(s => `
+    <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-top: 10px; font-size: 13px; text-align: left;">
+      <div style="font-weight: 800; color: #0f172a;">${_escHtml(s.number)} · ${_escHtml(s.name)}</div>
+      <div style="margin-top: 4px; color: #334155;">
+        ${_escHtml(s.origin)}${s.departure ? ` <strong>${_escHtml(s.departure)}</strong>` : ""} → ${_escHtml(s.destination)}${s.arrival ? ` <strong>${_escHtml(s.arrival)}</strong>` : ""}
       </div>
-
-      <!-- Main 2-Column Layout (Journey Progress on Left, Live Route Map on Right) -->
-      <div class="live-tracker-body-grid">
-        
-        <!-- Left: Journey progress timeline -->
-        <div class="journey-progress-card">
-          <h4>Journey progress</h4>
-          <span class="journey-origin-sub">Origin: ${routeInfo.originTime} • ${routeInfo.origin}</span>
-
-          <ul class="journey-timeline-list">
-            ${routeInfo.stops.map(s => `
-              <li class="journey-timeline-item">
-                <span class="journey-timeline-dot ${s.status}"></span>
-                <div class="journey-stop-name">
-                  <span>${s.name}</span>
-                </div>
-                <div class="journey-stop-status">${s.sub}</div>
-              </li>
-            `).join('')}
-          </ul>
-        </div>
-
-        <!-- Right: Live route map -->
-        <div class="live-map-card">
-          <h4>Live route map</h4>
-          <span class="live-map-sub">Vehicle position, route and upcoming stops from Point A to Point B</span>
-
-          <div class="live-map-canvas-wrap">
-            ${svgMap}
-          </div>
-
-          <div class="live-map-footer">
-            <div class="live-map-legend">
-              <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#1d4ed8;"></span> Blue: current vehicle</span>
-              <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;"></span> Green: passed stop</span>
-              <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;border:2px solid #2563eb;background:white;"></span> Hollow: upcoming</span>
-            </div>
-            <button class="modal-btn" style="background: #0866d9; padding: 6px 14px; font-size: 12px;" onclick="trackTransit()">⚡ Refresh status</button>
-          </div>
-        </div>
-
-      </div>
+      ${s.days ? `<div style="margin-top: 4px; color: #64748b;">Scheduled days: ${_escHtml(s.days.split(",").join(", "))}</div>` : ""}
+      ${s.url ? `<a href="${_escHtml(s.url)}" style="display: inline-block; margin-top: 6px; color: #0866d9; font-weight: 700;">View full timetable</a>` : ""}
     </div>
-  `;
+  `).join("");
+  return _liveUnavailableHtml(d.message || "Live status is not available.") + rows;
 }
 
-function renderRadarTelemetry(box, d, query) {
-  box.innerHTML = renderLiveTrackerHTML(d, query);
-}
-
-function switchInlineRouteMap(routeId) {
-  document.querySelectorAll(".type-pill[id^='btn-map-']").forEach(b => b.classList.remove("active"));
-  const btn = document.getElementById(`btn-map-${routeId.replace(/[^a-zA-Z0-9]/g, "")}`);
-  if (btn) btn.classList.add("active");
-
-  const container = document.getElementById("inline-live-route-map-container");
-  if (!container) return;
-
-  const data = synthesizeClientTelemetry(routeId, "auto");
-  container.innerHTML = renderLiveTrackerHTML(data, routeId);
-}
-
-// ================= OPENSTREETMAP (OSM) FLIGHT RADAR =================
-let currentFlightOsmRoute = "6E-204";
-
-const OSM_FLIGHT_ROUTES = {
-  "6E-204": {
-    name: "IndiGo 6E-204",
-    corridor: "Delhi (DEL T3) ➔ Mumbai (BOM T2)",
-    status: "● AIRBORNE • ON TIME",
-    statusClass: "text-green",
-    eta: "08:15 AM",
-    altitude: "34,000 ft",
-    speed: "820 km/h",
-    origin: { name: "Delhi (DEL T3)", coords: [28.5562, 77.1000] },
-    dest: { name: "Mumbai (BOM T2)", coords: [19.0896, 72.8656] },
-    plane: { coords: [23.1800, 72.6300], note: "Gujarat Airspace • Cruising 34,000 ft" },
-    passedWaypoints: [
-      [28.5562, 77.1000],
-      [26.9124, 75.7873],
-      [23.1800, 72.6300]
-    ],
-    futureWaypoints: [
-      [23.1800, 72.6300],
-      [20.5000, 72.9000],
-      [19.0896, 72.8656]
-    ]
-  },
-  "UK-955": {
-    name: "Vistara UK-955",
-    corridor: "Delhi (DEL T3) ➔ Bengaluru (BLR T2)",
-    status: "● AIRBORNE • ON TIME",
-    statusClass: "text-green",
-    eta: "11:00 AM",
-    altitude: "36,000 ft",
-    speed: "840 km/h",
-    origin: { name: "Delhi (DEL T3)", coords: [28.5562, 77.1000] },
-    dest: { name: "Bengaluru (BLR T2)", coords: [13.1986, 77.7066] },
-    plane: { coords: [21.1458, 79.0882], note: "Nagpur Airspace • Cruising 36,000 ft" },
-    passedWaypoints: [
-      [28.5562, 77.1000],
-      [23.2599, 77.4126],
-      [21.1458, 79.0882]
-    ],
-    futureWaypoints: [
-      [21.1458, 79.0882],
-      [16.5000, 78.0000],
-      [13.1986, 77.7066]
-    ]
-  },
-  "AI-101": {
-    name: "Air India AI-101",
-    corridor: "Delhi (DEL T3) ➔ Mumbai (BOM T2)",
-    status: "● AIRBORNE • ON TIME",
-    statusClass: "text-green",
-    eta: "09:15 AM",
-    altitude: "32,000 ft",
-    speed: "805 km/h",
-    origin: { name: "Delhi (DEL T3)", coords: [28.5562, 77.1000] },
-    dest: { name: "Mumbai (BOM T2)", coords: [19.0896, 72.8656] },
-    plane: { coords: [24.5854, 73.7125], note: "Udaipur Sector • Cruising 32,000 ft" },
-    passedWaypoints: [
-      [28.5562, 77.1000],
-      [26.8289, 75.8056],
-      [24.5854, 73.7125]
-    ],
-    futureWaypoints: [
-      [24.5854, 73.7125],
-      [21.1702, 72.8311],
-      [19.0896, 72.8656]
-    ]
-  }
-};
-
-function initFlightOsmMap(routeId = "6E-204") {
-  currentFlightOsmRoute = routeId;
-  const mapDiv = document.getElementById("osm-flight-map");
-  if (!mapDiv || typeof L === "undefined") return;
-
-  const r = OSM_FLIGHT_ROUTES[routeId] || OSM_FLIGHT_ROUTES["6E-204"];
-
-  // Update Telemetry Header Strip
-  const statusEl = document.getElementById("osm-stat-status");
-  const etaEl = document.getElementById("osm-stat-eta");
-  const altEl = document.getElementById("osm-stat-alt");
-  const speedEl = document.getElementById("osm-stat-speed");
-  if (statusEl) {
-    statusEl.textContent = r.status;
-    statusEl.className = `osm-stat-val ${r.statusClass || 'text-green'}`;
-  }
-  if (etaEl) etaEl.textContent = r.eta;
-  if (altEl) altEl.textContent = r.altitude;
-  if (speedEl) speedEl.textContent = r.speed;
-
-  // Cleanup old map instance if it exists
-  if (window.flightOsmMap) {
-    window.flightOsmMap.remove();
-    window.flightOsmMap = null;
-  }
-
-  // Initialize Leaflet Map
-  window.flightOsmMap = L.map("osm-flight-map", {
-    zoomControl: true,
-    scrollWheelZoom: false,
-    attributionControl: true
-  });
-
-  // OpenStreetMap Tile Layer
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 18,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>'
-  }).addTo(window.flightOsmMap);
-
-  // Passed Track (Solid Blue Line)
-  L.polyline(r.passedWaypoints, {
-    color: "#1d4ed8",
-    weight: 4,
-    opacity: 0.95,
-    lineCap: "round"
-  }).addTo(window.flightOsmMap);
-
-  // Future Approach Track (Dashed Blue Line)
-  L.polyline(r.futureWaypoints, {
-    color: "#60a5fa",
-    weight: 4,
-    opacity: 0.85,
-    dashArray: "6, 8",
-    lineCap: "round"
-  }).addTo(window.flightOsmMap);
-
-  // Point A Origin Marker
-  const pinA = L.divIcon({
-    className: "custom-osm-pin",
-    html: '<div class="osm-point-pin">A</div>',
-    iconSize: [24, 24],
-    iconAnchor: [12, 12]
-  });
-  L.marker(r.origin.coords, { icon: pinA })
-    .addTo(window.flightOsmMap)
-    .bindPopup(`<b>Point A (Origin)</b><br>${r.origin.name}`);
-
-  // Point B Destination Marker
-  const pinB = L.divIcon({
-    className: "custom-osm-pin",
-    html: '<div class="osm-point-pin osm-pin-dest">B</div>',
-    iconSize: [24, 24],
-    iconAnchor: [12, 12]
-  });
-  L.marker(r.dest.coords, { icon: pinB })
-    .addTo(window.flightOsmMap)
-    .bindPopup(`<b>Point B (Destination)</b><br>${r.dest.name}`);
-
-  // Live Plane Marker
-  const planeIcon = L.divIcon({
-    className: "custom-osm-plane",
-    html: '<div class="osm-plane-icon">✈</div>',
-    iconSize: [30, 30],
-    iconAnchor: [15, 15]
-  });
-  const planeMarker = L.marker(r.plane.coords, { icon: planeIcon })
-    .addTo(window.flightOsmMap)
-    .bindPopup(`
-      <div style="font-size:12px; line-height:1.4;">
-        <strong style="color:#1d4ed8;">${r.name}</strong><br>
-        <span>${r.plane.note}</span><br>
-        <span>Speed: <strong>${r.speed}</strong> • ETA: <strong>${r.eta}</strong></span>
-      </div>
-    `);
-
-  // Fit bounds to show entire flight route
-  const bounds = L.latLngBounds([r.origin.coords, r.dest.coords, r.plane.coords]);
-  window.flightOsmMap.fitBounds(bounds, { padding: [35, 35] });
-
-  // Auto open plane popup on load
-  setTimeout(() => {
-    planeMarker.openPopup();
-  }, 400);
-}
-
-function switchFlightOsmMap(routeId) {
-  document.querySelectorAll(".osm-route-pills .type-pill").forEach(p => p.classList.remove("active"));
-  const btn = document.getElementById(`btn-osm-${routeId.replace(/[^a-zA-Z0-9]/g, "")}`);
-  if (btn) btn.classList.add("active");
-  initFlightOsmMap(routeId);
-}
-
-function refreshFlightOsmMap() {
-  const btn = document.querySelector(".osm-card-footer button");
-  if (btn) {
-    const orig = btn.innerHTML;
-    btn.innerHTML = "Pinging...";
-    setTimeout(() => {
-      initFlightOsmMap(currentFlightOsmRoute);
-      btn.innerHTML = orig;
-    }, 350);
-  } else {
-    initFlightOsmMap(currentFlightOsmRoute);
-  }
-}
-
-// Auto init on page load
-document.addEventListener("DOMContentLoaded", () => {
-  const container = document.getElementById("inline-live-route-map-container");
-  if (container) {
-    const defaultRoute = container.getAttribute("data-default-route") || "813";
-    switchInlineRouteMap(defaultRoute);
-  }
-
-  // Initialize upper side OSM flight radar if present
-  if (document.getElementById("osm-flight-map")) {
-    // Delay slightly to ensure Leaflet DOM layout is ready
-    setTimeout(() => {
-      initFlightOsmMap("6E-204");
-    }, 150);
-  }
-});
-
-// ================= LIVE TRANSIT OSM MAP POPUP (TRAINS, BUSES, FLIGHTS) =================
+// ================= ROUTE MAP POPUP (TRAINS, BUSES, FLIGHTS) =================
 const TRANSIT_STATION_COORDINATES = {
   "DEL": { name: "New Delhi (NDLS / DEL)", coords: [28.6143, 77.2090] },
   "NDLS": { name: "New Delhi Railway Station (NDLS)", coords: [28.6430, 77.2190] },
@@ -2494,8 +1803,8 @@ function openTransitMapModal(itemJson) {
   const isTrain = mode === "TRAIN";
   const isBus = mode === "BUS" || mode === "CITY_BUS";
 
-  const originHub = getTransitCoords(item.origin_code || item.origin_display, TRANSIT_STATION_COORDINATES["DEL"]);
-  const destHub = getTransitCoords(item.destination_code || item.destination_display, TRANSIT_STATION_COORDINATES["BOM"]);
+  const originHub = getTransitCoords(item.origin_code || item.origin_display, null);
+  const destHub = getTransitCoords(item.destination_code || item.destination_display, null);
 
   // Update Modal Header & Telemetry
   const kicker = document.getElementById("tmm-kicker");
@@ -2506,10 +1815,10 @@ function openTransitMapModal(itemJson) {
   const price = document.getElementById("tmm-price");
 
   if (kicker) {
-    kicker.textContent = isTrain ? "● LIVE RAILWAY ROUTE TRACKING (OPENSTREETMAP)" : isBus ? "● LIVE HIGHWAY GPS ROUTE TRACKING (OPENSTREETMAP)" : "● LIVE TRANSIT ROUTE (OPENSTREETMAP)";
+    kicker.textContent = "ROUTE MAP (OPENSTREETMAP)";
     kicker.style.color = isTrain ? "#2dd4bf" : isBus ? "#fbbf24" : "#60a5fa";
   }
-  if (title) title.textContent = `${item.origin_display || originHub.name} ➔ ${item.destination_display || destHub.name}`;
+  if (title) title.textContent = `${item.origin_display || ""} ➔ ${item.destination_display || ""}`;
 
   if (service) {
     const logoUrl = getTransitProviderLogo(mode, item.provider_name, item.service_identifier);
@@ -2518,8 +1827,8 @@ function openTransitMapModal(itemJson) {
   }
   
   if (status) {
-    status.textContent = isTrain ? "● RUNNING • ON SCHEDULE" : "● EN ROUTE • ON TIME";
-    status.style.color = "#16a34a";
+    status.textContent = "Live status unavailable";
+    status.style.color = "#92400e";
   }
 
   const dep = new Date(item.departure_time);
@@ -2547,12 +1856,18 @@ function closeTransitMapModal() {
 
 function initTransitOsmMap(originHub, destHub, mode, item) {
   const mapDiv = document.getElementById("transit-popup-osm-map");
-  if (!mapDiv || typeof L === "undefined") return;
+  if (!mapDiv) return;
 
   if (transitOsmMapInstance) {
     transitOsmMapInstance.remove();
     transitOsmMapInstance = null;
   }
+
+  if (!originHub || !destHub || typeof L === "undefined") {
+    mapDiv.innerHTML = _liveUnavailableHtml("A map is not available for this route.");
+    return;
+  }
+  mapDiv.innerHTML = "";
 
   transitOsmMapInstance = L.map("transit-popup-osm-map", {
     zoomControl: true,
@@ -2570,36 +1885,9 @@ function initTransitOsmMap(originHub, destHub, mode, item) {
   const latB = destHub.coords[0];
   const lngB = destHub.coords[1];
 
-  const progressRatio = 0.52;
-  const midLat = latA + (latB - latA) * progressRatio + (lngB > lngA ? 0.35 : -0.35);
-  const midLng = lngA + (lngB - lngA) * progressRatio - (latB > latA ? 0.25 : -0.25);
-
-  const passedWaypoints = [
-    [latA, lngA],
-    [latA + (midLat - latA) * 0.5, lngA + (midLng - lngA) * 0.5 + 0.08],
-    [midLat, midLng]
-  ];
-
-  const futureWaypoints = [
-    [midLat, midLng],
-    [midLat + (latB - midLat) * 0.5, midLng + (lngB - midLng) * 0.5 - 0.08],
-    [latB, lngB]
-  ];
-
-  const trackColor = mode === "TRAIN" ? "#0f766e" : mode === "BUS" ? "#d97706" : "#1d4ed8";
-  const trackFutureColor = mode === "TRAIN" ? "#2dd4bf" : mode === "BUS" ? "#fcd34d" : "#60a5fa";
-
-  // Passed track
-  L.polyline(passedWaypoints, {
-    color: trackColor,
-    weight: 4.5,
-    opacity: 0.95,
-    lineCap: "round"
-  }).addTo(transitOsmMapInstance);
-
-  // Future track
-  L.polyline(futureWaypoints, {
-    color: trackFutureColor,
+  // A straight line between the two places: neither the track nor a vehicle's position is known
+  L.polyline([[latA, lngA], [latB, lngB]], {
+    color: mode === "TRAIN" ? "#0f766e" : mode === "BUS" ? "#d97706" : "#1d4ed8",
     weight: 4,
     opacity: 0.85,
     dashArray: "6, 8",
@@ -2628,33 +1916,7 @@ function initTransitOsmMap(originHub, destHub, mode, item) {
     .addTo(transitOsmMapInstance)
     .bindPopup(`<b>Point B (Destination)</b><br>${item.destination_display || destHub.name}`);
 
-  // Live Vehicle Marker
-  const vehicleEmoji = mode === "TRAIN" ? "🚆" : mode === "BUS" ? "🚌" : "✈";
-  const vehicleClass = mode === "TRAIN" ? "osm-train-icon" : mode === "BUS" ? "osm-bus-icon" : "osm-plane-icon";
-
-  const vIcon = L.divIcon({
-    className: "custom-osm-transit-vehicle",
-    html: `<div class="${vehicleClass}" style="width:32px;height:32px;border-radius:50%;">${vehicleEmoji}</div>`,
-    iconSize: [32, 32],
-    iconAnchor: [16, 16]
-  });
-
-  const speedText = mode === "TRAIN" ? "130 km/h · Mainline Railway Corridor" : mode === "BUS" ? "78 km/h · National Highway Express Corridor" : "810 km/h · Cruising 34,000 ft";
-
-  const vMarker = L.marker([midLat, midLng], { icon: vIcon })
-    .addTo(transitOsmMapInstance)
-    .bindPopup(`
-      <div style="font-size: 12px; line-height: 1.4;">
-        <strong style="color: #0f172a;">${_escHtml(item.provider_name)} (${_escHtml(item.service_identifier)})</strong><br>
-        <span style="color: #16a34a; font-weight: 700;">● Live GPS Telemetry</span><br>
-        Speed: <strong>${speedText}</strong><br>
-        Status: <strong>On Schedule</strong>
-      </div>
-    `);
-
-  vMarker.openPopup();
-
-  const allPoints = [[latA, lngA], [midLat, midLng], [latB, lngB]];
+  const allPoints = [[latA, lngA], [latB, lngB]];
   transitOsmMapInstance.fitBounds(L.latLngBounds(allPoints), { padding: [50, 50] });
 }
 
@@ -3296,10 +2558,8 @@ function renderMetroRouteCards(routes) {
             <strong>${_escHtml(r.route_number)}</strong>
           </div>
           
-          <!-- Live Allocated Bus Count Badge with Pulse -->
-          <div class="bus-count-badge" title="Active buses deployed on this specific corridor right now">
-            <span class="pulse-dot"></span>
-            <span>${Number(r.bus_count) || 0} Active Buses</span>
+          <div class="bus-count-badge" title="Buses assigned to this route in the published route data (not a live count)">
+            <span>${Number(r.bus_count) || 0} Buses Assigned</span>
           </div>
         </div>
 

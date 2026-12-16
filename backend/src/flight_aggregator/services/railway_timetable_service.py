@@ -508,6 +508,15 @@ class RailwayTimetableService:
         return tuple(row[d] == "Y" for d in WEEK)
 
     @staticmethod
+    def _train_rows(conn, trainno: str) -> List[Any]:
+        return conn.execute(f"SELECT id, {TRAIN_COLUMNS} FROM rail_time WHERE trainno = ? ORDER BY id", (trainno,)).fetchall()
+
+    @classmethod
+    def timetable_rows(cls, conn, trainno: str) -> List[Any]:
+        """A train's rail_time rows, without one that repeats the same times and days."""
+        return _without_repeats(cls._train_rows(conn, trainno), lambda r: (r["dept_time"], r["arrv_time"], cls._days_key(r)))
+
+    @staticmethod
     def _timetables(conn, trainno: str) -> List[Dict[str, Any]]:
         """
         Every timetable stored for a train: {"train", "halts", "train_type", "matched"}. The first one is
@@ -518,7 +527,7 @@ class RailwayTimetableService:
         row with the same first departure and last arrival. A copy may be an exact repeat, a real
         second timetable, or a different route; callers drop only what looks identical.
         """
-        trains = conn.execute(f"SELECT id, {TRAIN_COLUMNS} FROM rail_time WHERE trainno = ? ORDER BY id", (trainno,)).fetchall()
+        trains = RailwayTimetableService._train_rows(conn, trainno)
         if not trains:
             return []
         rows = conn.execute("""
