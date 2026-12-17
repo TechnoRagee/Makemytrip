@@ -23,6 +23,7 @@ from flight_aggregator.services.auth_service import AuthService
 def main():
     parser = argparse.ArgumentParser(description="Create or reset a Maps of India Admin Portal user.")
     parser.add_argument("--username", "-u", type=str, help="Admin User ID (min 3 characters)")
+    parser.add_argument("--email", "-e", type=str, default=None, help="Unique admin email address")
     parser.add_argument("--password", "-p", type=str, help="Admin Password (min 8 characters; omit for hidden prompt)")
     parser.add_argument("--display-name", "-n", type=str, default=None, help="Display Name")
     parser.add_argument("--role", "-r", type=str, default="admin", choices=["admin", "superadmin"], help="Role")
@@ -33,6 +34,11 @@ def main():
     username = args.username
     if not username:
         username = input("Enter Admin User ID (min 3 chars): ").strip()
+
+    email = args.email
+    if email is None and sys.stdin.isatty():
+        entered_email = input("Enter Admin Email (optional if updating legacy account): ").strip()
+        email = entered_email or None
 
     password = args.password
     if not password:
@@ -48,6 +54,7 @@ def main():
             plain_password=password,
             display_name=args.display_name,
             role=args.role,
+            email=email,
         )
         print(f"Success: Admin user '{result['username']}' ({result['role']}) {result['action']}.")
     except Exception as err:

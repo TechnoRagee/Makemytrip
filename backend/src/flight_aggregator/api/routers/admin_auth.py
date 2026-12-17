@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api/v1/admin/auth", tags=["Admin Authentication"])
 
 
 class AdminLoginRequest(BaseModel):
-    username: str = Field(..., min_length=1, max_length=100, description="Admin User ID")
+    username: str = Field(..., min_length=1, max_length=254, description="Admin User ID or Registered Email")
     password: str = Field(..., min_length=1, max_length=200, description="Admin Password")
 
 
@@ -35,7 +35,7 @@ class ChangePasswordRequest(BaseModel):
 
 
 class ForgotPasswordRequest(BaseModel):
-    username: str = Field(..., min_length=1, max_length=100)
+    email: str = Field(..., min_length=3, max_length=254, description="Registered Admin Email Address")
 
 
 class ResetPasswordRequest(BaseModel):
@@ -45,12 +45,14 @@ class ResetPasswordRequest(BaseModel):
 
 class CreateAdminUserRequest(BaseModel):
     username: str = Field(..., min_length=3, max_length=50, pattern=r"^[A-Za-z0-9._-]+$")
+    email: str = Field(..., min_length=5, max_length=254)
     display_name: Optional[str] = Field(None, max_length=150)
     role: str = Field("admin", pattern=r"^(superadmin|admin|editor|viewer)$")
     password: str = Field(..., min_length=8, max_length=200)
 
 
 class UpdateAdminUserRequest(BaseModel):
+    email: Optional[str] = Field(None, max_length=254)
     display_name: Optional[str] = Field(None, max_length=150)
     role: Optional[str] = Field(None, pattern=r"^(superadmin|admin|editor|viewer)$")
     is_active: Optional[bool] = None
@@ -93,18 +95,22 @@ async def admin_login(payload: AdminLoginRequest, request: Request, response: Re
 
 @router.post("/forgot-password")
 async def admin_forgot_password(payload: ForgotPasswordRequest, request: Request, background: BackgroundTasks):
-    """Sends a reset link to the account's recovery address. The answer never tells whether the account exists."""
+    """
+    Accepts a registered admin email address and dispatches a one-time password reset link.
+    Always returns the same generic message to prevent email enumeration.
+    """
     await run_in_threadpool(_validate_same_origin_csrf, request, require_token=False)
+    clean_email = AuthService.validate_email_address(payload.email)
     client_ip = resolve_client_ip(request)
-    PasswordResetService.check_request_limit(client_ip, payload.username)
-    background.add_task(PasswordResetService.handle_request, payload.username, client_ip)
-    if PasswordResetService.email_configured():
-        message = (f"If this account exists and has a recovery email address, a reset link has been sent to it. "
-                   f"It is valid for {settings.ADMIN_RESET_EXPIRE_MINUTES} minutes.")
-    else:
-        message = ("Password reset by email is not set up on this server. Ask another admin to set a new password for you "
-                   "under Users, or ask whoever runs the server to create a reset link.")
-    return {"status": "success", "email_enabled": PasswordResetService.email_configured(), "message": message}
+    PasswordResetService.check_request_limit(client_ip, clean_email)
+    background.add_task(PasswordResetService.handle_request, clean_email, client_ip)
+    return {
+        "status": "success",
+        "message": (
+            f"If an active admin account is registered with that email address, "
+            f"a password reset link has been sent. It is valid for {settings.ADMIN_RESET_EXPIRE_MINUTES} minutes."
+        ),
+    }
 
 
 @router.post("/reset-password")
@@ -157,6 +163,7 @@ async def admin_me(request: Request, response: Response, admin_user: dict = Depe
         "user": {
             "id": admin_user["id"],
             "username": admin_user["username"],
+            "email": admin_user.get("email"),
             "display_name": admin_user["display_name"],
             "role": admin_user["role"],
             "last_login": admin_user.get("last_login"),
@@ -210,6 +217,7 @@ async def create_admin_user(
     created = await run_in_threadpool(
         AuthService.create_admin_user,
         username=payload.username,
+        email=payload.email,
         plain_password=payload.password,
         display_name=payload.display_name,
         role=payload.role,
@@ -234,6 +242,7 @@ async def update_admin_user(
     updated = await run_in_threadpool(
         AuthService.update_admin_user,
         user_id=user_id,
+        email=payload.email,
         display_name=payload.display_name,
         role=payload.role,
         is_active=payload.is_active,

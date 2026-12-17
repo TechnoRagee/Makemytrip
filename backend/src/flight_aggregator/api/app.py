@@ -21,6 +21,7 @@ from flight_aggregator.api.routers import flights, metadata, fares, health, admi
 from flight_aggregator.api.dependencies import try_get_admin_user_from_request
 from flight_aggregator.services.auth_service import AuthService
 from flight_aggregator.services.audit_service import AuditService
+from flight_aggregator.services.password_reset_service import PasswordResetService
 from flight_aggregator.services.refresher_service import FareRefresherService
 from flight_aggregator.workers import get_job_queue
 
@@ -30,8 +31,9 @@ async def lifespan(app: FastAPI):
     # Startup: Initialize Database Tables
     logger.info("Initializing enterprise flight aggregator service...")
     await init_db()
-    # Ensure admin auth & immutable audit_logs schemas (blocking pymysql -> worker thread)
+    # Ensure admin auth, reset token, & immutable audit_logs schemas (blocking pymysql -> worker thread)
     await run_in_threadpool(AuthService.ensure_admin_users_table)
+    await run_in_threadpool(PasswordResetService.ensure_reset_tokens_table)
     await run_in_threadpool(AuthService.bootstrap_initial_admin_from_env)
     await run_in_threadpool(AuditService.ensure_audit_logs_table)
     if settings.is_weak_secret_key:

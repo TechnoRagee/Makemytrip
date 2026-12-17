@@ -296,7 +296,7 @@
           </span>
         </div>
         <h1 id="pageTitle">Admin Portal Sign In</h1>
-        <p id="pageIntro">Authorized personnel only. Enter your User ID and Password.</p>
+        <p id="pageIntro">Authorized personnel only. Enter your User ID or Email and Password.</p>
       </div>
 
       <div class="login-body">
@@ -307,7 +307,7 @@
 
         <form id="adminLoginForm" novalidate>
           <div class="form-group">
-            <label class="form-label" for="usernameInput">User ID</label>
+            <label class="form-label" for="usernameInput">User ID or Email</label>
             <div class="input-wrap">
               <span class="input-icon">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -317,7 +317,7 @@
                 id="usernameInput"
                 name="username"
                 class="form-input"
-                placeholder="Enter your admin User ID"
+                placeholder="Enter your admin User ID or email"
                 autocomplete="username"
                 required
                 autofocus
@@ -354,32 +354,47 @@
         </form>
 
         <form id="forgotForm" novalidate hidden>
-          <p class="form-note">Enter your User ID. If a recovery email address is set up for it, you will receive a link to choose a new password.</p>
+          <p class="form-note">Enter your registered admin email address. If it matches an active account, you will receive a link to create a new password.</p>
           <div class="form-group">
-            <label class="form-label" for="forgotUsernameInput">User ID</label>
+            <label class="form-label" for="forgotEmailInput">Registered Email Address</label>
             <div class="input-wrap">
-              <input type="text" id="forgotUsernameInput" class="form-input" placeholder="Enter your admin User ID" autocomplete="username" required>
+              <span class="input-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              </span>
+              <input type="email" id="forgotEmailInput" class="form-input" placeholder="admin@company.com" autocomplete="email" required>
             </div>
           </div>
-          <button type="submit" class="btn-login" id="forgotSubmit">Send reset link</button>
+          <button type="submit" class="btn-login" id="forgotSubmit">Send Reset Link</button>
           <div class="forgot-row"><button type="button" class="link-btn" data-show-login>Back to sign in</button></div>
         </form>
 
         <form id="resetForm" novalidate hidden>
-          <p class="form-note">At least 8 characters, with an upper-case letter, a lower-case letter and a number. You will be signed out on all devices.</p>
+          <p class="form-note">Use at least 8 characters with an uppercase letter, a lowercase letter, and a number. All existing sessions will be signed out.</p>
           <div class="form-group">
             <label class="form-label" for="newPasswordInput">New password</label>
             <div class="input-wrap">
-              <input type="password" id="newPasswordInput" class="form-input" autocomplete="new-password" required>
+              <span class="input-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              <input type="password" id="newPasswordInput" class="form-input" autocomplete="new-password" placeholder="Create new strong password" required>
+              <button type="button" class="toggle-pw-btn" data-toggle-target="newPasswordInput" aria-label="Show password" title="Show/Hide Password">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label" for="repeatPasswordInput">Repeat new password</label>
+            <label class="form-label" for="repeatPasswordInput">Confirm new password</label>
             <div class="input-wrap">
-              <input type="password" id="repeatPasswordInput" class="form-input" autocomplete="new-password" required>
+              <span class="input-icon">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              <input type="password" id="repeatPasswordInput" class="form-input" autocomplete="new-password" placeholder="Re-enter new password" required>
+              <button type="button" class="toggle-pw-btn" data-toggle-target="repeatPasswordInput" aria-label="Show password" title="Show/Hide Password">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
             </div>
           </div>
-          <button type="submit" class="btn-login" id="resetSubmit">Set new password</button>
+          <button type="submit" class="btn-login" id="resetSubmit">Reset Password</button>
           <div class="forgot-row"><button type="button" class="link-btn" data-show-login>Back to sign in</button></div>
         </form>
       </div>
@@ -423,9 +438,9 @@
       const forgotForm = document.getElementById('forgotForm');
       const resetForm = document.getElementById('resetForm');
       const titles = {
-        login: ['Admin Portal Sign In', 'Authorized personnel only. Enter your User ID and Password.'],
-        forgot: ['Forgot Your Password?', 'Request a link to choose a new one.'],
-        reset: ['Choose a New Password', 'This link works once.'],
+        login: ['Admin Portal Sign In', 'Authorized personnel only. Enter your User ID or Email and Password.'],
+        forgot: ['Forgot Your Password?', 'Enter your registered email to receive a reset link.'],
+        reset: ['Choose a New Password', 'This link can only be used once.'],
       };
 
       function showForm(name) {
@@ -455,29 +470,33 @@
         }
       }
 
-      // The token stays after '#' and is removed from the address and history at once
+      // The token stays after '#' and is removed from the address bar and history at once
       let resetToken = window.location.pathname === '/admin/reset-password' ? window.location.hash.slice(1) : '';
       if (resetToken) {
         window.history.replaceState(null, '', '/admin/reset-password');
         showForm('reset');
       } else if (window.location.pathname === '/admin/reset-password') {
         showForm('forgot');
+        showMessage('Reset link token is missing or invalid. Enter your email below to request a new link.', 'info');
       }
 
       document.getElementById('showForgotBtn').addEventListener('click', () => {
         showForm('forgot');
-        document.getElementById('forgotUsernameInput').value = usernameInput.value.trim();
+        const currentIdentifier = usernameInput.value.trim();
+        if (currentIdentifier.includes('@')) {
+          document.getElementById('forgotEmailInput').value = currentIdentifier;
+        }
       });
       document.querySelectorAll('[data-show-login]').forEach((b) => b.addEventListener('click', () => showForm('login')));
 
       forgotForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const username = document.getElementById('forgotUsernameInput').value.trim();
-        if (!username) {
-          showMessage('Please enter your User ID.', 'danger');
+        const email = document.getElementById('forgotEmailInput').value.trim();
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          showMessage('Please enter a valid registered email address.', 'danger');
           return;
         }
-        const res = await postJson('/api/v1/admin/auth/forgot-password', { username }, document.getElementById('forgotSubmit'));
+        const res = await postJson('/api/v1/admin/auth/forgot-password', { email }, document.getElementById('forgotSubmit'));
         showMessage(res.message, res.ok ? 'info' : 'danger');
       });
 
@@ -485,11 +504,11 @@
         e.preventDefault();
         const password = document.getElementById('newPasswordInput').value;
         if (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
-          showMessage('Use at least 8 characters with an upper-case letter, a lower-case letter and a number.', 'danger');
+          showMessage('Use at least 8 characters with an uppercase letter, a lowercase letter, and a number.', 'danger');
           return;
         }
         if (password !== document.getElementById('repeatPasswordInput').value) {
-          showMessage('The two passwords are not the same.', 'danger');
+          showMessage('The two passwords do not match.', 'danger');
           return;
         }
         const res = await postJson('/api/v1/admin/auth/reset-password', { token: resetToken, new_password: password }, document.getElementById('resetSubmit'));
@@ -501,11 +520,20 @@
         showMessage(res.message, res.ok ? 'info' : 'danger');
       });
 
-      // Password visibility toggle
+      // Password visibility toggles (login + reset form)
       togglePwBtn.addEventListener('click', () => {
         const isPw = passwordInput.type === 'password';
         passwordInput.type = isPw ? 'text' : 'password';
         togglePwBtn.setAttribute('aria-label', isPw ? 'Hide password' : 'Show password');
+      });
+      document.querySelectorAll('[data-toggle-target]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = document.getElementById(btn.getAttribute('data-toggle-target'));
+          if (!target) return;
+          const isPw = target.type === 'password';
+          target.type = isPw ? 'text' : 'password';
+          btn.setAttribute('aria-label', isPw ? 'Hide password' : 'Show password');
+        });
       });
 
       form.addEventListener('submit', async (e) => {
@@ -516,7 +544,7 @@
         const password = passwordInput.value;
 
         if (!username || !password) {
-          showMessage('Please enter both User ID and Password.', 'danger');
+          showMessage('Please enter both User ID / Email and Password.', 'danger');
           return;
         }
 

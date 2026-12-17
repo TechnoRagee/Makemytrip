@@ -51,8 +51,9 @@ class AuthService:
     _schema_initialized: bool = False
 
     @classmethod
+    @classmethod
     def ensure_admin_users_table(cls) -> None:
-        """Create admin_users table if it does not already exist (MySQL)."""
+        """Create admin_users table if needed and ensure unique nullable email column exists (MySQL)."""
         with get_db_connection("flight_aggregator") as conn:
             cur = conn.cursor()
             cur.execute(
@@ -60,6 +61,7 @@ class AuthService:
                 CREATE TABLE IF NOT EXISTS admin_users (
                     id INT AUTO_INCREMENT PRIMARY KEY,
                     username VARCHAR(100) UNIQUE NOT NULL,
+                    email VARCHAR(254) UNIQUE NULL,
                     display_name VARCHAR(150) NULL,
                     password_hash VARCHAR(255) NOT NULL,
                     role VARCHAR(50) NOT NULL DEFAULT 'admin',
@@ -71,6 +73,21 @@ class AuthService:
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
                 """
             )
+            cur.execute(
+                """
+                SELECT COUNT(*) AS cnt
+                FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = 'admin_users'
+                  AND COLUMN_NAME = 'email'
+                """
+            )
+            col_row = cur.fetchone()
+            has_email = int((col_row.get("cnt") if isinstance(col_row, dict) else col_row[0]) or 0) > 0
+            if not has_email:
+                cur.execute(
+                    "ALTER TABLE admin_users ADD COLUMN email VARCHAR(254) NULL AFTER username, ADD UNIQUE INDEX uq_admin_users_email (email)"
+                )
             conn.commit()
             cls._schema_initialized = True
 
@@ -118,30 +135,44 @@ class AuthService:
         plain_password: str,
         display_name: Optional[str] = None,
         role: str = "admin",
+        email: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Creates a new admin user or resets password/role if username already exists."""
+        """Creates a new admin user or resets password/role/email if username already exists."""
         cls._ensure_schema()
         clean_user = cls._validate_username(username)
         clean_role = cls._validate_role(role)
         validate_password_policy(plain_password)
+        clean_email = cls.validate_email_address(email) if (email is not None and email.strip()) else None
 
         pw_hash = hash_password(plain_password)
         display = ((display_name or "").strip() or clean_user)[:150]
 
         with get_db_connection("flight_aggregator") as conn:
             cur = conn.cursor()
-            cur.execute("SELECT id, token_version FROM admin_users WHERE username = ? LIMIT 1", (clean_user,))
+            cur.execute("SELECT id, email, token_version FROM admin_users WHERE username = ? LIMIT 1", (clean_user,))
             existing = cur.fetchone()
             if existing:
                 uid = existing.get("id") if isinstance(existing, dict) else existing[0]
-                ver = int((existing.get("token_version") if isinstance(existing, dict) else existing[1]) or 1) + 1
+                existing_email = existing.get("email") if isinstance(existing, dict) else existing[1]
+                ver = int((existing.get("token_version") if isinstance(existing, dict) else existing[2]) or 1) + 1
+                next_email = clean_email if clean_email is not None else existing_email
+                if next_email:
+                    cur.execute(
+                        "SELECT id FROM admin_users WHERE LOWER(email) = LOWER(?) AND id != ? LIMIT 1",
+                        (next_email, uid),
+                    )
+                    if cur.fetchone():
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail="An admin account with this email address already exists.",
+                        )
                 cur.execute(
                     """
                     UPDATE admin_users
-                    SET password_hash = ?, display_name = ?, role = ?, is_active = 1, token_version = ?
+                    SET email = ?, password_hash = ?, display_name = ?, role = ?, is_active = 1, token_version = ?
                     WHERE id = ?
                     """,
-                    (pw_hash, display, clean_role, ver, uid),
+                    (next_email, pw_hash, display, clean_role, ver, uid),
                 )
                 conn.commit()
                 logger.info(f"Audit: Admin credentials updated for user='{clean_user}' (token_version={ver}).")
@@ -155,16 +186,30 @@ class AuthService:
                     actor_role="SYSTEM",
                     resource_type="ADMIN_USER",
                     resource_id=str(uid),
-                    metadata={"username": clean_user, "role": clean_role, "token_version": ver},
+                    metadata={"username": clean_user, "email": next_email, "role": clean_role, "token_version": ver},
                 )
-                return {"id": uid, "username": clean_user, "display_name": display, "role": clean_role, "action": "updated"}
+                return {
+                    "id": uid,
+                    "username": clean_user,
+                    "email": next_email,
+                    "display_name": display,
+                    "role": clean_role,
+                    "action": "updated",
+                }
             else:
+                if clean_email:
+                    cur.execute("SELECT id FROM admin_users WHERE LOWER(email) = LOWER(?) LIMIT 1", (clean_email,))
+                    if cur.fetchone():
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail="An admin account with this email address already exists.",
+                        )
                 cur.execute(
                     """
-                    INSERT INTO admin_users (username, display_name, password_hash, role, is_active, token_version)
-                    VALUES (?, ?, ?, ?, 1, 1)
+                    INSERT INTO admin_users (username, email, display_name, password_hash, role, is_active, token_version)
+                    VALUES (?, ?, ?, ?, ?, 1, 1)
                     """,
-                    (clean_user, display, pw_hash, clean_role),
+                    (clean_user, clean_email, display, pw_hash, clean_role),
                 )
                 uid = cur.lastrowid
                 conn.commit()
@@ -179,9 +224,16 @@ class AuthService:
                     actor_role="SYSTEM",
                     resource_type="ADMIN_USER",
                     resource_id=str(uid),
-                    metadata={"username": clean_user, "role": clean_role},
+                    metadata={"username": clean_user, "email": clean_email, "role": clean_role},
                 )
-                return {"id": uid, "username": clean_user, "display_name": display, "role": clean_role, "action": "created"}
+                return {
+                    "id": uid,
+                    "username": clean_user,
+                    "email": clean_email,
+                    "display_name": display,
+                    "role": clean_role,
+                    "action": "created",
+                }
 
     @classmethod
     def check_login_rate_limit(cls, client_ip: str, username: str) -> None:
@@ -273,20 +325,21 @@ class AuthService:
     @classmethod
     def authenticate_admin(cls, username: str, password: str, client_ip: str) -> Dict[str, Any]:
         """
-        Authenticates admin credentials with brute-force protection, timing-safe bcrypt,
-        and generic error messages to prevent user enumeration.
+        Authenticates admin credentials (by username OR registered email) with
+        brute-force protection, timing-safe bcrypt, and generic error messages.
         """
         cls._ensure_schema()
-        clean_user = (username or "").strip()
-        cls.check_login_rate_limit(client_ip, clean_user)
+        clean_identifier = (username or "").strip()
+        rate_key = clean_identifier.lower()
+        cls.check_login_rate_limit(client_ip, rate_key)
 
         invalid_exc = HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid User ID or password",
+            detail="Invalid User ID, email, or password",
         )
 
-        if not clean_user or not password:
-            cls.record_failed_attempt(client_ip, clean_user)
+        if not clean_identifier or not password:
+            cls.record_failed_attempt(client_ip, rate_key)
             verify_password("timing-pad", _DUMMY_BCRYPT_HASH)
             logger.warning(f"Audit: Failed admin login (empty credentials) from ip='{client_ip}'")
             AuditService.log_event(
@@ -295,7 +348,7 @@ class AuthService:
                 event_category="AUTHENTICATION",
                 outcome="FAILURE",
                 severity="MEDIUM",
-                actor_username=clean_user or "EMPTY",
+                actor_username=clean_identifier or "EMPTY",
                 source_ip=client_ip,
                 failure_reason="empty_credentials",
             )
@@ -305,28 +358,29 @@ class AuthService:
             cur = conn.cursor()
             cur.execute(
                 """
-                SELECT id, username, display_name, password_hash, role, is_active, token_version
+                SELECT id, username, email, display_name, password_hash, role, is_active, token_version
                 FROM admin_users
-                WHERE username = ?
+                WHERE LOWER(username) = LOWER(?)
+                   OR (email IS NOT NULL AND LOWER(email) = LOWER(?))
                 LIMIT 1
                 """,
-                (clean_user,),
+                (clean_identifier, clean_identifier),
             )
             row = cur.fetchone()
 
             if not row:
-                cls.record_failed_attempt(client_ip, clean_user)
+                cls.record_failed_attempt(client_ip, rate_key)
                 verify_password(password, _DUMMY_BCRYPT_HASH)
-                logger.warning(f"Audit: Failed admin login for unknown user='{clean_user}' from ip='{client_ip}'")
+                logger.warning(f"Audit: Failed admin login for unknown identifier='{clean_identifier}' from ip='{client_ip}'")
                 AuditService.log_event(
                     action="LOGIN_FAILED",
                     module="ADMIN_AUTH",
                     event_category="AUTHENTICATION",
                     outcome="FAILURE",
                     severity="MEDIUM",
-                    actor_username=clean_user,
+                    actor_username=clean_identifier,
                     resource_type="ADMIN_USER",
-                    resource_id=clean_user,
+                    resource_id=clean_identifier,
                     source_ip=client_ip,
                     failure_reason="unknown_user",
                 )
@@ -334,17 +388,18 @@ class AuthService:
 
             uid = int(row.get("id") if isinstance(row, dict) else row[0])
             uname = row.get("username") if isinstance(row, dict) else row[1]
-            dname = row.get("display_name") if isinstance(row, dict) else row[2]
-            pw_hash = row.get("password_hash") if isinstance(row, dict) else row[3]
-            role = row.get("role") if isinstance(row, dict) else row[4]
-            is_active = bool(row.get("is_active") if isinstance(row, dict) else row[5])
-            token_version = int((row.get("token_version") if isinstance(row, dict) else row[6]) or 1)
+            uemail = row.get("email") if isinstance(row, dict) else row[2]
+            dname = row.get("display_name") if isinstance(row, dict) else row[3]
+            pw_hash = row.get("password_hash") if isinstance(row, dict) else row[4]
+            role = row.get("role") if isinstance(row, dict) else row[5]
+            is_active = bool(row.get("is_active") if isinstance(row, dict) else row[6])
+            token_version = int((row.get("token_version") if isinstance(row, dict) else row[7]) or 1)
 
             password_ok = verify_password(password, pw_hash)
             if not password_ok or not is_active:
-                cls.record_failed_attempt(client_ip, clean_user)
+                cls.record_failed_attempt(client_ip, rate_key)
                 reason = "inactive_account" if (password_ok and not is_active) else "bad_password"
-                logger.warning(f"Audit: Failed admin login ({reason}) for user='{clean_user}' from ip='{client_ip}'")
+                logger.warning(f"Audit: Failed admin login ({reason}) for user='{uname}' from ip='{client_ip}'")
                 AuditService.log_event(
                     action="LOGIN_FAILED",
                     module="ADMIN_AUTH",
@@ -352,7 +407,7 @@ class AuthService:
                     outcome="FAILURE",
                     severity="MEDIUM",
                     actor_id=uid,
-                    actor_username=clean_user,
+                    actor_username=uname,
                     actor_role=role,
                     resource_type="ADMIN_USER",
                     resource_id=str(uid),
@@ -362,7 +417,9 @@ class AuthService:
                 raise invalid_exc
 
             # Success: clear failed counters & stamp last_login
-            cls.clear_failed_attempts(client_ip, clean_user)
+            cls.clear_failed_attempts(client_ip, rate_key)
+            if uname:
+                cls.clear_failed_attempts(client_ip, uname.lower())
             now_str = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
             cur.execute("UPDATE admin_users SET last_login = ? WHERE id = ?", (now_str, uid))
             conn.commit()
@@ -386,13 +443,17 @@ class AuthService:
             resource_type="ADMIN_SESSION",
             resource_id=str(uid),
             source_ip=client_ip,
-            metadata={"token_version": token_version},
+            metadata={
+                "token_version": token_version,
+                "login_identifier_type": "email" if "@" in clean_identifier else "username",
+            },
         )
         return {
             "token": token,
             "user": {
                 "id": uid,
                 "username": uname,
+                "email": uemail,
                 "display_name": dname or uname,
                 "role": role,
                 "last_login": now_str,
@@ -409,7 +470,7 @@ class AuthService:
             cur = conn.cursor()
             cur.execute(
                 """
-                SELECT id, username, display_name, role, is_active, token_version, last_login
+                SELECT id, username, email, display_name, role, is_active, token_version, last_login
                 FROM admin_users
                 WHERE username = ?
                 LIMIT 1
@@ -420,18 +481,19 @@ class AuthService:
             if not row:
                 return None
 
-            is_active = bool(row.get("is_active") if isinstance(row, dict) else row[4])
-            db_ver = int((row.get("token_version") if isinstance(row, dict) else row[5]) or 1)
+            is_active = bool(row.get("is_active") if isinstance(row, dict) else row[5])
+            db_ver = int((row.get("token_version") if isinstance(row, dict) else row[6]) or 1)
             if not is_active or db_ver != int(token_version):
                 return None
 
             return {
                 "id": int(row.get("id") if isinstance(row, dict) else row[0]),
                 "username": row.get("username") if isinstance(row, dict) else row[1],
-                "display_name": (row.get("display_name") if isinstance(row, dict) else row[2]) or username,
-                "role": row.get("role") if isinstance(row, dict) else row[3],
+                "email": row.get("email") if isinstance(row, dict) else row[2],
+                "display_name": (row.get("display_name") if isinstance(row, dict) else row[3]) or username,
+                "role": row.get("role") if isinstance(row, dict) else row[4],
                 "token_version": db_ver,
-                "last_login": row.get("last_login") if isinstance(row, dict) else row[6],
+                "last_login": row.get("last_login") if isinstance(row, dict) else row[7],
             }
 
     @classmethod
@@ -580,6 +642,33 @@ class AuthService:
             )
         return clean
 
+    @staticmethod
+    def validate_email_address(email: str) -> str:
+        """Validate and normalize an admin email address cleanly."""
+        raw = (email or "").strip()
+        if not raw or len(raw) > 254 or any(c.isspace() or ord(c) < 32 for c in raw):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Please enter a valid email address.",
+            )
+        normalized = raw.lower()
+        local_part, sep, domain_part = normalized.partition("@")
+        if (
+            not sep
+            or not local_part
+            or len(local_part) > 64
+            or ".." in normalized
+            or not re.match(
+                r"^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$",
+                normalized,
+            )
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Please enter a valid email address.",
+            )
+        return normalized
+
     @classmethod
     def _validate_role(cls, role: str) -> str:
         clean_role = (role or "").strip().lower()
@@ -598,6 +687,7 @@ class AuthService:
         return {
             "id": int(row["id"]),
             "username": row["username"],
+            "email": row.get("email"),
             "display_name": row.get("display_name") or row["username"],
             "role": row.get("role") or "admin",
             "is_active": bool(row.get("is_active")),
@@ -615,7 +705,7 @@ class AuthService:
             cur = conn.cursor()
             cur.execute(
                 """
-                SELECT id, username, display_name, role, is_active, token_version,
+                SELECT id, username, email, display_name, role, is_active, token_version,
                        last_login, created_at, updated_at
                 FROM admin_users
                 ORDER BY id ASC
@@ -628,15 +718,17 @@ class AuthService:
     def create_admin_user(
         cls,
         username: str,
+        email: str,
         plain_password: str,
         display_name: Optional[str],
         role: str,
         actor_user: Dict[str, Any],
         client_ip: str = "unknown",
     ) -> Dict[str, Any]:
-        """Create a new admin account with policy checks, privilege-escalation protection, and audit logging."""
+        """Create a new admin account with policy checks, unique email, privilege-escalation protection, and audit logging."""
         cls._ensure_schema()
         clean_user = cls._validate_username(username)
+        clean_email = cls.validate_email_address(email)
         clean_role = cls._validate_role(role)
         validate_password_policy(plain_password)
 
@@ -673,18 +765,24 @@ class AuthService:
                     status_code=status.HTTP_409_CONFLICT,
                     detail=f"Username '{clean_user}' already exists.",
                 )
+            cur.execute("SELECT id FROM admin_users WHERE LOWER(email) = LOWER(?) LIMIT 1", (clean_email,))
+            if cur.fetchone():
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Email '{clean_email}' is already registered to another admin account.",
+                )
             cur.execute(
                 """
-                INSERT INTO admin_users (username, display_name, password_hash, role, is_active, token_version)
-                VALUES (?, ?, ?, ?, 1, 1)
+                INSERT INTO admin_users (username, email, display_name, password_hash, role, is_active, token_version)
+                VALUES (?, ?, ?, ?, ?, 1, 1)
                 """,
-                (clean_user, display, pw_hash, clean_role),
+                (clean_user, clean_email, display, pw_hash, clean_role),
             )
             uid = int(cur.lastrowid)
             conn.commit()
             cur.execute(
                 """
-                SELECT id, username, display_name, role, is_active, token_version,
+                SELECT id, username, email, display_name, role, is_active, token_version,
                        last_login, created_at, updated_at
                 FROM admin_users WHERE id = ?
                 """,
@@ -706,6 +804,7 @@ class AuthService:
             source_ip=client_ip,
             after_values={
                 "username": clean_user,
+                "email": clean_email,
                 "display_name": display,
                 "role": clean_role,
                 "is_active": True,
@@ -723,8 +822,9 @@ class AuthService:
         new_password: Optional[str],
         actor_user: Dict[str, Any],
         client_ip: str = "unknown",
+        email: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Update an existing admin user's profile, role, active state, or reset password."""
+        """Update an existing admin user's profile, unique email, role, active state, or reset password."""
         cls._ensure_schema()
         actor_id = int(actor_user.get("id") or 0)
         actor_role = str(actor_user.get("role") or "admin").lower()
@@ -733,7 +833,7 @@ class AuthService:
             cur = conn.cursor()
             cur.execute(
                 """
-                SELECT id, username, display_name, role, is_active, token_version,
+                SELECT id, username, email, display_name, role, is_active, token_version,
                        last_login, created_at, updated_at
                 FROM admin_users WHERE id = ? LIMIT 1
                 """,
@@ -746,6 +846,7 @@ class AuthService:
             target = dict(row)
             target_role = str(target.get("role") or "admin").lower()
             before_state = {
+                "email": target.get("email"),
                 "display_name": target.get("display_name"),
                 "role": target_role,
                 "is_active": bool(target.get("is_active")),
@@ -814,6 +915,26 @@ class AuthService:
                         detail="Cannot deactivate or demote the last active administrator.",
                     )
 
+            next_email = target.get("email")
+            if email is not None:
+                stripped_email = email.strip()
+                if stripped_email:
+                    next_email = cls.validate_email_address(stripped_email)
+                    cur.execute(
+                        "SELECT id FROM admin_users WHERE LOWER(email) = LOWER(?) AND id != ? LIMIT 1",
+                        (next_email, user_id),
+                    )
+                    if cur.fetchone():
+                        raise HTTPException(
+                            status_code=status.HTTP_409_CONFLICT,
+                            detail=f"Email '{next_email}' is already registered to another admin account.",
+                        )
+                elif target.get("email"):
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Email address cannot be cleared once assigned.",
+                    )
+
             next_display = (
                 (display_name.strip() or target["username"])[:150]
                 if display_name is not None
@@ -821,8 +942,8 @@ class AuthService:
             )
 
             next_token_version = int(target.get("token_version") or 1)
-            set_clauses = ["display_name = ?", "role = ?", "is_active = ?"]
-            params: List[Any] = [next_display, next_role, 1 if next_active else 0]
+            set_clauses = ["email = ?", "display_name = ?", "role = ?", "is_active = ?"]
+            params: List[Any] = [next_email, next_display, next_role, 1 if next_active else 0]
 
             pw_reset = False
             if new_password:
@@ -842,7 +963,7 @@ class AuthService:
             conn.commit()
             cur.execute(
                 """
-                SELECT id, username, display_name, role, is_active, token_version,
+                SELECT id, username, email, display_name, role, is_active, token_version,
                        last_login, created_at, updated_at
                 FROM admin_users WHERE id = ?
                 """,
@@ -872,6 +993,7 @@ class AuthService:
             source_ip=client_ip,
             before_values=before_state,
             after_values={
+                "email": next_email,
                 "display_name": next_display,
                 "role": next_role,
                 "is_active": next_active,

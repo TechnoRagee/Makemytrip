@@ -34,6 +34,7 @@ _EXEMPT_EXACT_PATHS = frozenset({
     "/admin/login",
     "/admin/login.html",
     "/admin-login.html",
+    "/admin/reset-password",
     "/admin/dashboard",
 })
 

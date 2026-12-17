@@ -279,47 +279,105 @@ class SecurityAuditVerificationTests(unittest.TestCase):
             "/api/v1/admin/auth/users",
             cookies=self._auth_cookies(),
             headers={"Origin": "https://evil.example"},
-            json={"username": "__sec_temp_editor__", "display_name": "Temp", "role": "editor", "password": "StrongPass1"},
+            json={
+                "username": "__sec_temp_editor__",
+                "email": "sec.temp.editor@example.com",
+                "display_name": "Temp",
+                "role": "editor",
+                "password": "StrongPass1",
+            },
         )
         self.assertEqual(r_csrf.status_code, 403)
 
-        # Weak password rejected
+        # Weak password or invalid email rejected
         r_weak = self.client.post(
             "/api/v1/admin/auth/users",
             cookies=self._auth_cookies(),
-            json={"username": "__sec_temp_editor__", "display_name": "Temp", "role": "editor", "password": "weak"},
+            json={
+                "username": "__sec_temp_editor__",
+                "email": "sec.temp.editor@example.com",
+                "display_name": "Temp",
+                "role": "editor",
+                "password": "weak",
+            },
         )
         self.assertIn(r_weak.status_code, (400, 422))
+
+        r_bad_email = self.client.post(
+            "/api/v1/admin/auth/users",
+            cookies=self._auth_cookies(),
+            json={
+                "username": "__sec_temp_editor__",
+                "email": "not-an-email",
+                "display_name": "Temp",
+                "role": "editor",
+                "password": "StrongPass1",
+            },
+        )
+        self.assertIn(r_bad_email.status_code, (400, 422))
 
         # Non-superadmin cannot create superadmin (privilege escalation guard)
         if self.admin_role.lower() != "superadmin":
             r_esc = self.client.post(
                 "/api/v1/admin/auth/users",
                 cookies=self._auth_cookies(),
-                json={"username": "__sec_temp_editor__", "display_name": "Temp", "role": "superadmin", "password": "StrongPass1"},
+                json={
+                    "username": "__sec_temp_editor__",
+                    "email": "sec.temp.editor@example.com",
+                    "display_name": "Temp",
+                    "role": "superadmin",
+                    "password": "StrongPass1",
+                },
             )
             self.assertEqual(r_esc.status_code, 403)
 
         created_id = None
         try:
-            # Create valid editor user
+            # Create valid editor user with unique email
             r_create = self.client.post(
                 "/api/v1/admin/auth/users",
                 cookies=self._auth_cookies(),
-                json={"username": "__sec_temp_editor__", "display_name": "Temp Editor", "role": "editor", "password": "StrongPass1"},
+                json={
+                    "username": "__sec_temp_editor__",
+                    "email": "Sec.Temp.Editor@Example.com",
+                    "display_name": "Temp Editor",
+                    "role": "editor",
+                    "password": "StrongPass1",
+                },
             )
             self.assertEqual(r_create.status_code, 201, r_create.text)
             created_user = r_create.json()["user"]
             created_id = created_user["id"]
+            self.assertEqual(created_user["email"], "sec.temp.editor@example.com")
             self.assertNotIn("password_hash", created_user)
 
             # Duplicate username rejected with 409
             r_dup = self.client.post(
                 "/api/v1/admin/auth/users",
                 cookies=self._auth_cookies(),
-                json={"username": "__sec_temp_editor__", "display_name": "Temp Editor", "role": "editor", "password": "StrongPass1"},
+                json={
+                    "username": "__sec_temp_editor__",
+                    "email": "other.editor@example.com",
+                    "display_name": "Temp Editor",
+                    "role": "editor",
+                    "password": "StrongPass1",
+                },
             )
             self.assertEqual(r_dup.status_code, 409)
+
+            # Duplicate email rejected with 409 even for new username
+            r_dup_email = self.client.post(
+                "/api/v1/admin/auth/users",
+                cookies=self._auth_cookies(),
+                json={
+                    "username": "__sec_temp_editor_2__",
+                    "email": "sec.temp.editor@example.com",
+                    "display_name": "Temp Editor 2",
+                    "role": "editor",
+                    "password": "StrongPass1",
+                },
+            )
+            self.assertEqual(r_dup_email.status_code, 409)
 
             # List users omits password_hash
             r_list = self.client.get("/api/v1/admin/auth/users", cookies=self._auth_cookies())
@@ -488,6 +546,7 @@ class SecurityAuditVerificationTests(unittest.TestCase):
                 cookies=self._auth_cookies(),
                 json={
                     "username": "__sec_rbac_probe__",
+                    "email": "sec.rbac.probe@example.com",
                     "display_name": "RBAC Probe",
                     "role": "viewer",
                     "password": "StrongPass123",

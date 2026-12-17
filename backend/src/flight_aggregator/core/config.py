@@ -100,7 +100,7 @@ class Settings(BaseSettings):
     ADMIN_LOGIN_LOCKOUT_MINUTES: int = 15
     # Forgotten password: "user:address" pairs, comma-separated. Links need SITE_BASE_URL.
     ADMIN_RECOVERY_EMAILS: str = ""
-    ADMIN_RESET_EXPIRE_MINUTES: int = Field(default=30, ge=5, le=1440)
+    ADMIN_RESET_EXPIRE_MINUTES: int = Field(default=20, ge=5, le=30)
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
     SMTP_SECURITY: str = "starttls"  # 'starttls', 'ssl' or 'none'

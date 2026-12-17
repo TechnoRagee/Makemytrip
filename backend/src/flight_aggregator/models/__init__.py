@@ -30,6 +30,7 @@ from flight_aggregator.models.intracity_bus import (
     IntracityBusRoute,
 )
 from flight_aggregator.models.security import (
+    AdminPasswordResetToken,
     AdminUser,
     AuditLog,
 )
@@ -61,4 +62,5 @@ __all__ = [
     "IntracityBusRoute",
     "AdminUser",
     "AuditLog",
+    "AdminPasswordResetToken",
 ]

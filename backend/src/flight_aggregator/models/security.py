@@ -5,7 +5,7 @@ Aligns runtime schemas with Alembic metadata tracking.
 
 from datetime import datetime, timezone
 from typing import Optional
-from sqlalchemy import BigInteger, Boolean, DateTime, Index, Integer, String, Text, text
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.mysql import DATETIME as MySQLDateTime
 from sqlalchemy.orm import Mapped, mapped_column
 from flight_aggregator.core.database import Base
@@ -16,6 +16,7 @@ class AdminUser(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     username: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    email: Mapped[Optional[str]] = mapped_column(String(254), unique=True, nullable=True)
     display_name: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(50), nullable=False, default="admin")
@@ -69,4 +70,29 @@ class AuditLog(Base):
         Index("idx_audit_module", "module"),
         Index("idx_audit_action", "action"),
         Index("idx_audit_request_id", "request_id"),
+    )
+
+
+class AdminPasswordResetToken(Base):
+    __tablename__ = "admin_password_reset_tokens"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    admin_user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("admin_users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(MySQLDateTime(fsp=6), nullable=False)
+    used_at: Mapped[Optional[datetime]] = mapped_column(MySQLDateTime(fsp=6), nullable=True)
+    requested_ip: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        MySQLDateTime(fsp=6),
+        server_default=text("CURRENT_TIMESTAMP(6)"),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        Index("idx_reset_user_used", "admin_user_id", "used_at"),
+        Index("idx_reset_expires", "expires_at"),
     )

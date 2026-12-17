@@ -2002,9 +2002,10 @@
 
       const filtered = allUsers.filter((u) => {
         const uname = String(u.username || '').toLowerCase();
+        const uemail = String(u.email || '').toLowerCase();
         const dname = String(u.display_name || '').toLowerCase();
         const uRole = String(u.role || 'admin').toLowerCase();
-        if (query && !uname.includes(query) && !dname.includes(query)) return false;
+        if (query && !uname.includes(query) && !uemail.includes(query) && !dname.includes(query)) return false;
         if (roleFilter && uRole !== roleFilter) return false;
         if (statusFilter === 'active' && !u.is_active) return false;
         if (statusFilter === 'disabled' && u.is_active) return false;
@@ -2058,7 +2059,7 @@
                     <span>${this.escapeHtml(displayName)}</span>
                     ${isSelf ? '<span class="badge badge-info" style="font-size:10px;padding:2px 7px;">You</span>' : ''}
                   </div>
-                  <div class="user-identity-handle">@${this.escapeHtml(u.username)}</div>
+                  <div class="user-identity-handle">@${this.escapeHtml(u.username)}${u.email ? ` &bull; ${this.escapeHtml(u.email)}` : ' &bull; <span style="color:#b45309;">No email set</span>'}</div>
                 </div>
               </div>
             </td>
@@ -2104,6 +2105,10 @@
       const usernameEl = document.getElementById('userUsername');
       usernameEl.value = '';
       usernameEl.disabled = false;
+      const emailEl = document.getElementById('userEmail');
+      if (emailEl) emailEl.value = '';
+      const emailReqEl = document.getElementById('userEmailReq');
+      if (emailReqEl) emailReqEl.style.display = '';
       document.getElementById('userDisplayName').value = '';
       document.getElementById('userRole').value = 'admin';
       this._configureSuperadminRoleOption();
@@ -2131,6 +2136,10 @@
       const usernameEl = document.getElementById('userUsername');
       usernameEl.value = user.username;
       usernameEl.disabled = true;
+      const emailEl = document.getElementById('userEmail');
+      if (emailEl) emailEl.value = user.email || '';
+      const emailReqEl = document.getElementById('userEmailReq');
+      if (emailReqEl) emailReqEl.style.display = user.email ? '' : 'none';
       document.getElementById('userDisplayName').value = user.display_name || '';
       document.getElementById('userRole').value = String(user.role || 'admin').toLowerCase();
       this._configureSuperadminRoleOption();
@@ -2156,21 +2165,30 @@
     async handleSaveUser() {
       const isEdit = this.state.editingUserId !== null;
       const username = document.getElementById('userUsername').value.trim();
+      const email = (document.getElementById('userEmail')?.value || '').trim().toLowerCase();
       const display_name = document.getElementById('userDisplayName').value.trim();
       const role = document.getElementById('userRole').value;
       const password = document.getElementById('userPassword').value;
       const confirmPw = document.getElementById('userConfirmPassword').value;
       const is_active = document.getElementById('userIsActive').checked;
 
+      const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
       if (!isEdit) {
         if (!/^[A-Za-z0-9._-]{3,50}$/.test(username)) {
           this.showToast('Username must be 3-50 characters (letters, numbers, ., _, -).', 'warning');
+          return;
+        }
+        if (!email || !emailValid) {
+          this.showToast('Please enter a valid unique email address.', 'warning');
           return;
         }
         if (!password) {
           this.showToast('Please enter a password for the new user.', 'warning');
           return;
         }
+      } else if (email && !emailValid) {
+        this.showToast('Please enter a valid email address.', 'warning');
+        return;
       }
 
       if (password) {
@@ -2191,11 +2209,12 @@
 
         let url = '/api/v1/admin/auth/users';
         let method = 'POST';
-        let payload = { username, display_name: display_name || username, role, password };
+        let payload = { username, email, display_name: display_name || username, role, password };
         if (isEdit) {
           url = `/api/v1/admin/auth/users/${this.state.editingUserId}`;
           method = 'PATCH';
           payload = { display_name: display_name || username, role, is_active };
+          if (email) payload.email = email;
           if (password) payload.new_password = password;
         }
 
