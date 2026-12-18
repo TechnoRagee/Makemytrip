@@ -73,6 +73,7 @@ async def railway_timetable_sitemap_alt(request: Request):
 
 @router.get("/hotels/sitemap.xml", include_in_schema=False)
 @router.get("/hotels/hotels-sitemap.xml", include_in_schema=False)
+@router.get("/hotels-india/sitemap.xml", include_in_schema=False)
 async def hotels_sitemap(request: Request):
     """Dedicated XML sitemap containing all state, city, and individual hotel URLs."""
     base_url = resolve_sitemap_base_url(request)

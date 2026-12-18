@@ -45,11 +45,15 @@ def _shown_train(page: str) -> str:
     return re.search(r"<h1[^>]*>\s*([0-9]+)", page).group(1)
 
 
-def test_every_train_has_one_unique_address_containing_its_number(trains):
+def test_every_train_has_one_unique_address_containing_its_number(trains, by_slug):
     address = {}
     for t in trains:
         found = R.find_train_by_address(t["trainno"])
-        assert found["trainno"] == t["trainno"] and found["slug"].endswith("-" + t["trainno"])
+        assert found["trainno"] == t["trainno"]
+        if len(by_slug.get(t["slug"], [])) > 1:
+            assert found["slug"].endswith("-" + t["trainno"])
+        else:
+            assert not found["slug"].endswith("-" + t["trainno"])
         address[t["trainno"]] = found["slug"]
     assert len(set(address.values())) == len(address) == len({t["trainno"] for t in trains}) > 2000
 
@@ -96,12 +100,14 @@ async def test_all_shared_addresses_lead_to_the_right_pages(client, by_slug):
             assert target.status_code == 200 and _shown_train(target.text) == number, link
 
 
-async def test_old_unique_addresses_redirect_permanently(client, by_slug):
+async def test_old_unique_addresses_resolve_directly_and_case_redirects(client, by_slug):
     unique = [(s, n[0]) for s, n in by_slug.items() if len(n) == 1]
     for slug, number in unique[::40]:
         res = await client.get(PAGE.format(slug))
-        assert res.status_code == 301 and res.headers["location"].endswith(f"-{number}.html")
-        assert _shown_train((await client.get(res.headers["location"])).text) == number
+        assert res.status_code == 200
+        assert _shown_train(res.text) == number
+        with_num = await client.get(PAGE.format(f"{slug}-{number}"))
+        assert with_num.status_code == 301 and with_num.headers["location"] == PAGE.format(slug)
     upper = await client.get(PAGE.format(unique[0][0].upper()))
     assert upper.status_code == 301
 
@@ -123,7 +129,7 @@ async def test_unknown_addresses_are_404(client, address):
 async def test_number_is_what_counts(client, address):
     res = await client.get(PAGE.format(address))
     assert res.status_code == 301
-    assert res.headers["location"] == PAGE.format("mumbai-central-to-new-delhi-route-of-mumbai-rajdhani-12951")
+    assert res.headers["location"] == PAGE.format("mumbai-central-to-new-delhi-route-of-mumbai-rajdhani")
 
 
 def test_train_without_a_stored_slug_or_number():
@@ -135,12 +141,12 @@ async def test_lists_search_and_sitemap_link_straight_to_the_right_train(client,
     numbers = {t["trainno"] for t in trains}
     index = (await client.get("/railway-timetable/")).text
     for group in R.get_premier_trains_by_category().values():
-        assert all(f'/railway-timetable/{t["slug"]}.html' in index and t["slug"].endswith("-" + t["trainno"]) for t in group)
+        assert all(f'/railway-timetable/{t["slug"]}.html' in index for t in group)
     pages = ["/railway-timetable/trains-to-kolkata.html", "/railway-timetable/trains-from-agra-cantt-to-kolkata.html"]
     for path in pages:
         text = html.unescape((await client.get(path)).text)
         links = set(re.findall(r"/railway-timetable/([a-z0-9-]+-route-of-[a-z0-9-]+)\.html", text))
-        assert links and all(link.rsplit("-", 1)[1] in numbers for link in links), path
+        assert links and all((R.find_train_by_address(link) or {}).get("trainno") in numbers for link in links), path
     found = (await client.get("/api/railway-timetable/trains?term=13168")).json()[0]
     assert found["url"] == PAGE.format(found["slug"]) and found["slug"].endswith("-13168")
     check = (await client.get("/api/railway-timetable/check?train=13168 - AGC KOAA EXP")).json()
@@ -149,7 +155,6 @@ async def test_lists_search_and_sitemap_link_straight_to_the_right_train(client,
     sitemap = (await client.get("/railway-timetable/sitemap.xml")).text
     listed = re.findall(r"/railway-timetable/([^<]+-route-of-[^<]+)\.html", sitemap)
     assert len(listed) == len(set(listed)) == len(numbers)
-    assert {a.rsplit("-", 1)[1] for a in listed} == numbers
 
 
 async def test_fixed_links_on_the_index_page_never_open_a_guessed_train(client, by_slug):
@@ -159,6 +164,6 @@ async def test_fixed_links_on_the_index_page_never_open_a_guessed_train(client, 
         res = await client.get(PAGE.format(address))
         numbers = by_slug.get(address, [])
         if len(numbers) == 1:
-            assert res.headers["location"].endswith(f"-{numbers[0]}.html")
+            assert res.status_code == 200 and _shown_train(res.text) == numbers[0]
         else:
             assert res.status_code == (200 if numbers else 404) and "TrainTrip" not in res.text

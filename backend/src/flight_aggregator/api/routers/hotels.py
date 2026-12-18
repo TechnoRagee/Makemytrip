@@ -108,7 +108,35 @@ CITY_SLUG_ALIASES: Dict[str, str] = {
     "alleppey": "alappuzha",
     "portblair": "port-blair",
     "havelock": "havelock-island",
-    "vizag": "visakhapatnam"
+    "vizag": "visakhapatnam",
+    "puttaparthy": "puttaparthi",
+    "pondicherry": "puducherry",
+    "ootacamund": "ooty",
+    "trivandrum": "thiruvananthapuram",
+    "cochin": "kochi",
+    "benares": "varanasi",
+    "baroda": "vadodara",
+    "allahabad": "prayagraj",
+    "gurgaon": "gurugram",
+    "mysore": "mysuru",
+    "mangalore": "mangaluru"
+}
+
+STATE_SLUG_ALIASES: Dict[str, str] = {
+    "andamanandnicobar": "andaman-and-nicobar",
+    "andhrapradesh": "andhra-pradesh",
+    "arunachalpradesh": "arunachal-pradesh",
+    "dadraandnagarhaveli": "dadra-and-nagar-haveli",
+    "damananddiu": "daman-and-diu",
+    "himachalpradesh": "himachal-pradesh",
+    "jammuandkashmir": "jammu-and-kashmir",
+    "madhyapradesh": "madhya-pradesh",
+    "tamilnadu": "tamil-nadu",
+    "uttarpradesh": "uttar-pradesh",
+    "westbengal": "west-bengal",
+    "orissa": "odisha",
+    "uttaranchal": "uttarakhand",
+    "pondicherry": "puducherry",
 }
 
 # Bidirectional spelling variants used ONLY for DB lookups (never for redirects):
@@ -261,7 +289,7 @@ def _query_hotel_item_detail_sync(hotel_identifier: str) -> Dict[str, Any]:
                        distance_km, phone, contact_phone, opening_hours, maps_url,
                        coordinate_source, category_source, aliases, source_file
                 FROM hotels
-                WHERE (LOWER(slug) = LOWER(?) OR LOWER(name) = LOWER(REPLACE(?, '-', ' '))) AND is_active = 1
+                WHERE (slug = ? OR name = REPLACE(?, '-', ' ')) AND is_active = 1
                 LIMIT 1
             """, (clean_id, clean_id))
             hotel = cur.fetchone()
@@ -314,7 +342,10 @@ def _query_hotel_item_detail_sync(hotel_identifier: str) -> Dict[str, Any]:
 @router.get("/item/{hotel_identifier}")
 async def get_hotel_item_detail(hotel_identifier: str):
     """Returns complete single property details and nearby hotels by numeric ID or by hotel name slug."""
-    return await run_in_threadpool(_query_hotel_item_detail_sync, hotel_identifier)
+    cache_key = f"hotels:item:{hotel_identifier.strip().lower()}"
+    return await get_or_load(
+        cache_key, 300, lambda: run_in_threadpool(_query_hotel_item_detail_sync, hotel_identifier)
+    )
 
 
 def _stored_slugs(cur, column: str, slug: str) -> List[str]:

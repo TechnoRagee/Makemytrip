@@ -182,8 +182,9 @@ class Settings(BaseSettings):
             problems.append("DEBUG must be false (it exposes internal error details)")
         if (self.MYSQL_PASSWORD or "").strip().lower() in INSECURE_DEFAULT_DB_PASSWORDS:
             problems.append("MYSQL_PASSWORD is empty or a default value")
-        if "change_me" in (self.SITE_BASE_URL or "").lower():
-            problems.append("SITE_BASE_URL still has the CHANGE_ME placeholder")
+        site_url = (self.SITE_BASE_URL or "").strip()
+        if not site_url or "change_me" in site_url.lower() or not site_url.startswith(("http://", "https://")):
+            problems.append("SITE_BASE_URL must be set to a valid http(s) origin in production")
         if self.MOCK_DATA_ENABLED:
             problems.append("MOCK_DATA_ENABLED must be false (it writes generated flights, trains, buses and fares)")
         return problems

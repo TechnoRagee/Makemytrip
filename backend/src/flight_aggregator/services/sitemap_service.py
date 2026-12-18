@@ -68,6 +68,17 @@ def _encode_path_segment(segment: str) -> str:
     return quote(str(segment or "").strip(), safe="-_.~")
 
 
+def _dedupe_entries(entries: List[UrlEntry]) -> List[UrlEntry]:
+    """Preserve first-seen order while removing duplicate URL paths."""
+    seen = set()
+    unique: List[UrlEntry] = []
+    for path, changefreq, priority in entries:
+        if path not in seen:
+            seen.add(path)
+            unique.append((path, changefreq, priority))
+    return unique
+
+
 def build_sitemap_index_xml(base_url: str, section_paths: Optional[List[str]] = None) -> str:
     """Generate valid Sitemaps 0.9 <sitemapindex> XML referencing all section sitemaps."""
     today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -150,11 +161,11 @@ class SitemapService:
             if city_slug:
                 entries.append((f"/flight-schedule/{city_slug}-flight-schedule.html", "daily", "0.7"))
                 entries.append((f"/flight-schedule/flights-to-{city_slug}.html", "daily", "0.7"))
-        return entries
+        return _dedupe_entries(entries)
 
     @classmethod
     def get_railway_timetable_urls(cls) -> List[UrlEntry]:
-        corridors = RailwayTimetableService.get_popular_corridors()
+        corridors = RailwayTimetableService.get_all_corridors()
         entries: List[UrlEntry] = [
             ("/railway-timetable/", "daily", "1.0"),
             ("/railway-timetable/index.html", "daily", "0.9"),
@@ -180,6 +191,7 @@ class SitemapService:
                 if st_slug:
                     entries.append((f"/railway-timetable/trains-to-{st_slug}.html", "weekly", "0.7"))
 
+            shared = RailwayTimetableService.shared_slugs(conn)
             cur.execute(
                 """
                 SELECT r.slug, r.trainno
@@ -190,15 +202,20 @@ class SitemapService:
                 """
             )
             for row in cur.fetchall():
-                tr_slug = _encode_path_segment(train_slug(row["slug"], row["trainno"]))
+                raw_slug = row["slug"] if isinstance(row, dict) else row[0]
+                raw_tno = row["trainno"] if isinstance(row, dict) else row[1]
+                tr_slug = _encode_path_segment(train_slug(raw_slug, raw_tno, shared=(raw_slug in shared)))
                 if tr_slug:
                     entries.append((f"/railway-timetable/{tr_slug}.html", "weekly", "0.8"))
 
-        return entries
+        return _dedupe_entries(entries)
 
     @classmethod
     def get_hotels_urls(cls) -> List[UrlEntry]:
-        entries: List[UrlEntry] = [("/hotels.html", "daily", "1.0")]
+        entries: List[UrlEntry] = [
+            ("/hotels-india/", "daily", "1.0"),
+            ("/hotels.html", "daily", "0.9"),
+        ]
         with get_db_connection("flight_aggregator") as conn:
             cur = conn.cursor()
             cur.execute(
@@ -224,17 +241,19 @@ class SitemapService:
                 h_slug = _encode_path_segment(str(h_raw))
                 if not (s_slug and c_slug and h_slug):
                     continue
-                if s_slug not in seen_states:
-                    seen_states.add(s_slug)
-                    entries.append((f"/hotels/{s_slug}", "daily", "0.9"))
-                city_key = (s_slug, c_slug)
+                s_legacy = s_slug.replace("-", "")
+                c_legacy = c_slug.replace("-", "")
+                if s_legacy not in seen_states:
+                    seen_states.add(s_legacy)
+                    entries.append((f"/hotels-india/{s_legacy}", "daily", "0.9"))
+                city_key = (s_legacy, c_legacy)
                 if city_key not in seen_cities:
                     seen_cities.add(city_key)
-                    entries.append((f"/hotels/{s_slug}/{c_slug}", "daily", "0.8"))
+                    entries.append((f"/hotels-india/{s_legacy}/{c_legacy}.html", "daily", "0.8"))
                 entries.append((f"/hotels/{s_slug}/{c_slug}/{h_slug}", "weekly", "0.7"))
 
         logger.info(f"Built hotels sitemap with {len(entries)} URLs")
-        return entries
+        return _dedupe_entries(entries)
 
     @classmethod
     def get_buses_hub_urls(cls) -> List[UrlEntry]:

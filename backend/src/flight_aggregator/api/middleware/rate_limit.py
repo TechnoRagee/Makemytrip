@@ -249,7 +249,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                     "detail": f"Rate limit of {limit} requests per minute exceeded. Please slow down.",
                     "retry_after_seconds": retry_after,
                 },
-                headers={"Retry-After": str(retry_after)},
+                headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"},
             )
 
         response = await call_next(request)

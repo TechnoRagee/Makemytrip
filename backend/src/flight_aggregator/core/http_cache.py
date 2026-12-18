@@ -110,8 +110,23 @@ def _etag_matches(if_none_match: Optional[str], etag: str) -> bool:
     return False
 
 
+def _merge_vary(existing_header: str | None) -> str:
+    """Merge Accept-Encoding into an existing Vary header without clobbering Vary: Origin."""
+    parts = [v.strip() for v in (existing_header or "").split(",") if v.strip()]
+    if not any(v.lower() == "accept-encoding" for v in parts):
+        parts.append("Accept-Encoding")
+    return ", ".join(parts)
+
+
+async def _chain_stream(prefix_chunks: list[bytes], iterator):
+    for chunk in prefix_chunks:
+        yield chunk
+    async for chunk in iterator:
+        yield chunk
+
+
 def _not_modified(etag: str, cache_control: str, response: Response) -> Response:
-    headers = {"etag": etag, "cache-control": cache_control, "vary": "Accept-Encoding"}
+    headers = {"etag": etag, "cache-control": cache_control, "vary": _merge_vary(response.headers.get("vary"))}
     if "last-modified" in response.headers:
         headers["last-modified"] = response.headers["last-modified"]
     return Response(status_code=304, headers=headers)
@@ -125,7 +140,7 @@ async def apply_http_cache(request: Request, response: Response) -> Response:
     response.headers["cache-control"] = policy
     if not policy.startswith("public") or response.status_code == 304:
         return response
-    response.headers["vary"] = "Accept-Encoding"
+    response.headers["vary"] = _merge_vary(response.headers.get("vary"))
 
     # Revalidation: reuse an existing validator (files) or compute one from the body.
     existing = response.headers.get("etag")
@@ -143,10 +158,22 @@ async def apply_http_cache(request: Request, response: Response) -> Response:
         return response
 
     body = getattr(response, "body", None)
-    if body is None:  # streaming response from the middleware chain: collect it once
-        chunks = []
+    if body is None:  # streaming response from the middleware chain: collect up to ETAG_MAX_BODY_BYTES
+        from starlette.responses import StreamingResponse
+        chunks: list[bytes] = []
+        total_bytes = 0
         async for chunk in response.body_iterator:
-            chunks.append(chunk if isinstance(chunk, bytes) else chunk.encode(response.charset or "utf-8"))
+            b = chunk if isinstance(chunk, bytes) else chunk.encode(response.charset or "utf-8")
+            chunks.append(b)
+            total_bytes += len(b)
+            if total_bytes > ETAG_MAX_BODY_BYTES:
+                headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
+                return StreamingResponse(
+                    _chain_stream(chunks, response.body_iterator),
+                    status_code=response.status_code,
+                    headers=headers,
+                    media_type=response.media_type,
+                )
         body = b"".join(chunks)
         headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
         response = Response(content=body, status_code=response.status_code, headers=headers)

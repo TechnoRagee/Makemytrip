@@ -102,7 +102,7 @@ async def admin_forgot_password(payload: ForgotPasswordRequest, request: Request
     await run_in_threadpool(_validate_same_origin_csrf, request, require_token=False)
     clean_email = AuthService.validate_email_address(payload.email)
     client_ip = resolve_client_ip(request)
-    PasswordResetService.check_request_limit(client_ip, clean_email)
+    await run_in_threadpool(PasswordResetService.check_request_limit, client_ip, clean_email)
     background.add_task(PasswordResetService.handle_request, clean_email, client_ip)
     return {
         "status": "success",

@@ -159,10 +159,11 @@ async def city_pair_flight_schedule_page(
         return await flight_schedule_index(request)
 
     import re
-    # Normalize slug: convert spaces, underscores, + to hyphens
-    normalized_slug = re.sub(r'[\s_+]+', '-', route_slug.strip()).lower()
+    # Strip parenthesized legacy aliases (e.g. kolkata(calcutta)) and normalize separators
+    cleaned_slug = re.sub(r'\([^)]*\)', '', route_slug.strip())
+    normalized_slug = re.sub(r'[\s_+]+', '-', cleaned_slug).strip('-').lower()
     if normalized_slug != route_slug:
-        q_str = f"?stops={stops}" if stops else ""
+        q_str = f"?stops={stops}" if stops in ("nonstop", "withstop") else ""
         return RedirectResponse(url=f"/flight-schedule/{normalized_slug}.html{q_str}", status_code=301)
 
     # Split slug by '-'
@@ -196,7 +197,7 @@ async def city_pair_flight_schedule_page(
     # 301 Redirect alias to canonical slug (e.g. mumbai-bangalore -> mumbai-bengaluru)
     canonical_slug = f"{schedule_data['source_slug']}-{schedule_data['destination_slug']}"
     if route_slug != canonical_slug:
-        q_str = f"?stops={stops}" if stops else ""
+        q_str = f"?stops={stops}" if stops in ("nonstop", "withstop") else ""
         return RedirectResponse(url=f"/flight-schedule/{canonical_slug}.html{q_str}", status_code=301)
 
     all_flights = schedule_data["flights"]

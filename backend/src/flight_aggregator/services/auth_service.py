@@ -243,20 +243,27 @@ class AuthService:
         cutoff = now - window_seconds
         max_attempts = settings.ADMIN_LOGIN_MAX_ATTEMPTS
 
-        acct_key = f"acct:{client_ip}:{(username or '').strip().lower()}"
-        ip_key = f"ip:{client_ip}"
+        acct_key = f"auth:fail:acct:{client_ip}:{(username or '').strip().lower()}"
+        ip_key = f"auth:fail:ip:{client_ip}"
 
-        with cls._attempts_lock:
-            if len(cls._failed_attempts) > 5000:
-                cls._failed_attempts = {
-                    k: [t for t in v if t > cutoff]
-                    for k, v in cls._failed_attempts.items()
-                    if any(t > cutoff for t in v)
-                }
-            acct_hits = [t for t in cls._failed_attempts.get(acct_key, []) if t > cutoff]
-            ip_hits = [t for t in cls._failed_attempts.get(ip_key, []) if t > cutoff]
-            cls._failed_attempts[acct_key] = acct_hits
-            cls._failed_attempts[ip_key] = ip_hits
+        from flight_aggregator.cache.sliding_window import redis_window_hits
+        acct_hits = redis_window_hits(acct_key, cutoff)
+        ip_hits = redis_window_hits(ip_key, cutoff)
+
+        if acct_hits is None or ip_hits is None:
+            with cls._attempts_lock:
+                if len(cls._failed_attempts) > 5000:
+                    cls._failed_attempts = {
+                        k: [t for t in v if t > cutoff]
+                        for k, v in cls._failed_attempts.items()
+                        if any(t > cutoff for t in v)
+                    }
+                if acct_hits is None:
+                    acct_hits = [t for t in cls._failed_attempts.get(acct_key, []) if t > cutoff]
+                    cls._failed_attempts[acct_key] = acct_hits
+                if ip_hits is None:
+                    ip_hits = [t for t in cls._failed_attempts.get(ip_key, []) if t > cutoff]
+                    cls._failed_attempts[ip_key] = ip_hits
 
         if len(acct_hits) >= max_attempts:
             retry_after = max(1, int(window_seconds - (now - acct_hits[0])))
@@ -305,20 +312,31 @@ class AuthService:
     @classmethod
     def record_failed_attempt(cls, client_ip: str, username: str) -> None:
         now = time.time()
-        acct_key = f"acct:{client_ip}:{(username or '').strip().lower()}"
-        ip_key = f"ip:{client_ip}"
-        with cls._attempts_lock:
-            cls._failed_attempts.setdefault(acct_key, []).append(now)
-            cls._failed_attempts.setdefault(ip_key, []).append(now)
+        window_seconds = settings.ADMIN_LOGIN_LOCKOUT_MINUTES * 60
+        acct_key = f"auth:fail:acct:{client_ip}:{(username or '').strip().lower()}"
+        ip_key = f"auth:fail:ip:{client_ip}"
+        from flight_aggregator.cache.sliding_window import redis_window_add
+        acct_ok = redis_window_add(acct_key, now, window_seconds)
+        ip_ok = redis_window_add(ip_key, now, window_seconds)
+        if not (acct_ok and ip_ok):
+            with cls._attempts_lock:
+                if not acct_ok:
+                    cls._failed_attempts.setdefault(acct_key, []).append(now)
+                if not ip_ok:
+                    cls._failed_attempts.setdefault(ip_key, []).append(now)
 
     @classmethod
     def clear_failed_attempts(cls, client_ip: str, username: str) -> None:
-        acct_key = f"acct:{client_ip}:{(username or '').strip().lower()}"
+        acct_key = f"auth:fail:acct:{client_ip}:{(username or '').strip().lower()}"
+        from flight_aggregator.cache.sliding_window import redis_window_clear
+        redis_window_clear(acct_key)
         with cls._attempts_lock:
             cls._failed_attempts.pop(acct_key, None)
 
     @classmethod
     def reset_rate_limits_for_testing(cls) -> None:
+        from flight_aggregator.cache.sliding_window import redis_window_clear_prefix
+        redis_window_clear_prefix("auth:fail:")
         with cls._attempts_lock:
             cls._failed_attempts.clear()
 
@@ -733,7 +751,7 @@ class AuthService:
         validate_password_policy(plain_password)
 
         actor_role = str(actor_user.get("role") or "admin").lower()
-        if clean_role == "superadmin" and actor_role != "superadmin":
+        if clean_role in ("superadmin", "admin") and actor_role != "superadmin":
             AuditService.log_event(
                 action="PRIVILEGE_ESCALATION_BLOCKED",
                 module="USER_MANAGEMENT",
@@ -747,11 +765,11 @@ class AuthService:
                 resource_id=clean_user,
                 source_ip=client_ip,
                 metadata={"requested_role": clean_role},
-                failure_reason="Non-superadmin attempted to create a superadmin user",
+                failure_reason="Non-superadmin attempted to create an admin/superadmin user",
             )
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only a superadmin can create a superadmin account.",
+                detail="Only a superadmin can create an admin or superadmin account.",
             )
 
         display = ((display_name or "").strip() or clean_user)[:150]
@@ -852,7 +870,7 @@ class AuthService:
                 "is_active": bool(target.get("is_active")),
             }
 
-            if target_role == "superadmin" and actor_role != "superadmin":
+            if target_role in ("superadmin", "admin") and actor_role != "superadmin":
                 AuditService.log_event(
                     action="PRIVILEGE_ESCALATION_BLOCKED",
                     module="USER_MANAGEMENT",
@@ -865,17 +883,17 @@ class AuthService:
                     resource_type="ADMIN_USER",
                     resource_id=str(user_id),
                     source_ip=client_ip,
-                    failure_reason="Non-superadmin attempted to modify a superadmin account",
+                    failure_reason="Non-superadmin attempted to modify an admin/superadmin account",
                 )
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Only a superadmin can modify a superadmin account.",
+                    detail="Only a superadmin can modify an admin or superadmin account.",
                 )
 
             next_role = target_role
             if role is not None:
                 next_role = cls._validate_role(role)
-                if next_role == "superadmin" and actor_role != "superadmin":
+                if next_role in ("superadmin", "admin") and actor_role != "superadmin":
                     AuditService.log_event(
                         action="PRIVILEGE_ESCALATION_BLOCKED",
                         module="USER_MANAGEMENT",
@@ -889,11 +907,11 @@ class AuthService:
                         resource_id=str(user_id),
                         source_ip=client_ip,
                         metadata={"requested_role": next_role},
-                        failure_reason="Non-superadmin attempted privilege escalation to superadmin",
+                        failure_reason="Non-superadmin attempted privilege escalation to admin/superadmin",
                     )
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
-                        detail="Only a superadmin can assign the superadmin role.",
+                        detail="Only a superadmin can assign the admin or superadmin role.",
                     )
 
             next_active = bool(target.get("is_active")) if is_active is None else bool(is_active)

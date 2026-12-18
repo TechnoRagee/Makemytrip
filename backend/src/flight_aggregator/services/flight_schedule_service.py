@@ -77,6 +77,8 @@ class FlightScheduleService:
         "ixd": "IXD",
         "ahmedabad": "AMD",
         "amd": "AMD",
+        "aizawal": "AJL",
+        "aizawl": "AJL",
         "hyderabad": "HYD",
         "hyd": "HYD",
         "goa": "GOI",
@@ -188,6 +190,7 @@ class FlightScheduleService:
         code = city_or_code.strip().upper()
         norm_key = re.sub(r'[^a-zA-Z0-9]', '', cleaned).lower()
 
+        airport_cols = "id, iata_code, icao_code, name, city, country, timezone, latitude, longitude, uuid, created_at, updated_at"
         conn = cls.get_connection()
         try:
             cursor = conn.cursor()
@@ -195,27 +198,27 @@ class FlightScheduleService:
             # 0. Check alias dictionary first (e.g. "bangalore" -> "BLR", "bombay" -> "BOM")
             if norm_key in cls.CITY_ALIASES:
                 alias_code = cls.CITY_ALIASES[norm_key]
-                row = cursor.execute("SELECT * FROM airports WHERE iata_code = ?", (alias_code,)).fetchone()
+                row = cursor.execute(f"SELECT {airport_cols} FROM airports WHERE iata_code = ?", (alias_code,)).fetchone()
                 if row:
                     return dict(row)
 
             # 1. Exact IATA
-            row = cursor.execute("SELECT * FROM airports WHERE iata_code = ?", (code,)).fetchone()
+            row = cursor.execute(f"SELECT {airport_cols} FROM airports WHERE iata_code = ?", (code,)).fetchone()
             if row:
                 return dict(row)
 
             # 2. Exact city
-            row = cursor.execute("SELECT * FROM airports WHERE city = ? ORDER BY id LIMIT 1", (cleaned,)).fetchone()
+            row = cursor.execute(f"SELECT {airport_cols} FROM airports WHERE city = ? ORDER BY id LIMIT 1", (cleaned,)).fetchone()
             if row:
                 return dict(row)
 
             # 3. City contains
-            row = cursor.execute("SELECT * FROM airports WHERE lower(city) LIKE ? ORDER BY length(city) ASC LIMIT 1", (f"%{cleaned.lower()}%",)).fetchone()
+            row = cursor.execute(f"SELECT {airport_cols} FROM airports WHERE city LIKE ? ORDER BY length(city) ASC LIMIT 1", (f"%{cleaned}%",)).fetchone()
             if row:
                 return dict(row)
 
             # 4. Name contains
-            row = cursor.execute("SELECT * FROM airports WHERE lower(name) LIKE ? LIMIT 1", (f"%{cleaned.lower()}%",)).fetchone()
+            row = cursor.execute(f"SELECT {airport_cols} FROM airports WHERE name LIKE ? LIMIT 1", (f"%{cleaned}%",)).fetchone()
             if row:
                 return dict(row)
 
@@ -1113,10 +1116,10 @@ class FlightScheduleService:
             rows = cursor.execute("""
                 SELECT city, iata_code, name
                 FROM airports
-                WHERE lower(city) LIKE ? ESCAPE '!' OR lower(iata_code) LIKE ? ESCAPE '!' OR lower(name) LIKE ? ESCAPE '!'
+                WHERE city LIKE ? ESCAPE '!' OR iata_code LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!'
                 ORDER BY 
-                    CASE WHEN lower(iata_code) = lower(?) THEN 1
-                         WHEN lower(city) LIKE ? ESCAPE '!' THEN 2
+                    CASE WHEN iata_code = ? THEN 1
+                         WHEN city LIKE ? ESCAPE '!' THEN 2
                          ELSE 3 END,
                     city ASC
                 LIMIT ?

@@ -76,15 +76,17 @@ TRAIN_COLUMNS = (
 )
 
 
-def train_slug(slug: Optional[str], trainno: Any) -> str:
+def train_slug(slug: Optional[str], trainno: Any, shared: bool = False) -> str:
     """
-    A train's own page address: the stored slug plus the train number. The stored slug alone is not
-    unique (71 of them belonged to two or three trains).
+    A train's own page address. Uses the bare stored slug when unique, and appends -{trainno}
+    only when multiple trains share the same slug (71 slugs in rail_time).
     """
     number = str(trainno)
-    if not number.isdigit():
-        return slug or number
-    return f"{slug}-{number}" if slug else number
+    if not slug:
+        return number if number.isdigit() else ""
+    if shared and number.isdigit():
+        return f"{slug}-{number}"
+    return slug
 
 
 WEEK = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -101,6 +103,15 @@ class RailwayTimetableService:
         from flight_aggregator.core.db_helper import get_db_connection
         return get_db_connection("railway_timetable")
 
+    @staticmethod
+    def shared_slugs(conn) -> set:
+        """Slugs shared by more than one distinct trainno in rail_time."""
+        rows = conn.execute(
+            "SELECT slug FROM rail_time WHERE slug IS NOT NULL AND CHAR_LENGTH(TRIM(slug)) > 0 "
+            "GROUP BY slug HAVING COUNT(DISTINCT trainno) > 1"
+        ).fetchall()
+        return {r["slug"] for r in rows}
+
     @classmethod
     def get_premier_trains_by_category(cls) -> Dict[str, List[Dict[str, Any]]]:
         """Returns categorized trains for Rajdhani, Shatabdi, Duronto, Garib Rath, and Jan Shatabdi."""
@@ -115,6 +126,7 @@ class RailwayTimetableService:
 
         result = {}
         with cls._get_connection() as conn:
+            shared = cls.shared_slugs(conn)
             for key, pattern in categories.items():
                 rows = conn.execute("""
                     SELECT 
@@ -149,7 +161,7 @@ class RailwayTimetableService:
                         "destination": r["destination_stationname"],
                         "arrv_time": r["arrv_time"],
                         "running_days_str": ",".join(days_active) if days_active else "Daily",
-                        "slug": train_slug(r["slug"], r["trainno"]),
+                        "slug": train_slug(r["slug"], r["trainno"], shared=(r["slug"] in shared)),
                     })
 
                 result[key] = trains_list
@@ -187,6 +199,26 @@ class RailwayTimetableService:
                     "route_url": f"/railway-timetable/trains-from-{r['origin_slug']}-to-{r['dest_slug']}.html",
                 })
             return corridors
+
+    @classmethod
+    def get_all_corridors(cls) -> List[Dict[str, Any]]:
+        """Return all distinct origin-destination corridor URLs for sitemap generation."""
+        with cls._get_connection() as conn:
+            rows = conn.execute("""
+                SELECT DISTINCT origin_slug, dest_slug
+                FROM rail_time
+                WHERE origin_slug IS NOT NULL AND CHAR_LENGTH(TRIM(origin_slug)) > 0
+                  AND dest_slug IS NOT NULL AND CHAR_LENGTH(TRIM(dest_slug)) > 0
+                ORDER BY origin_slug ASC, dest_slug ASC
+            """).fetchall()
+            return [
+                {
+                    "origin_slug": r["origin_slug"],
+                    "dest_slug": r["dest_slug"],
+                    "route_url": f"/railway-timetable/trains-from-{r['origin_slug']}-to-{r['dest_slug']}.html",
+                }
+                for r in rows
+            ]
 
     @classmethod
     def get_top_stations(cls, limit: int = 40) -> List[Dict[str, Any]]:
@@ -404,6 +436,7 @@ class RailwayTimetableService:
             ))
 
             trains = []
+            shared = cls.shared_slugs(conn)
             for r in rows:
                 days = {
                     "mon": r["mon"] == "Y",
@@ -430,8 +463,8 @@ class RailwayTimetableService:
                     "also_from": also_at.get(cls._journey_key(r), ([], []))[0],
                     "also_to": also_at.get(cls._journey_key(r), ([], []))[1],
                     "days": days,
-                    "slug": train_slug(r["slug"], r["trainno"]),
-                    "schedule_url": f"/railway-timetable/{train_slug(r['slug'], r['trainno'])}.html",
+                    "slug": train_slug(r["slug"], r["trainno"], shared=(r["slug"] in shared)),
+                    "schedule_url": f"/railway-timetable/{train_slug(r['slug'], r['trainno'], shared=(r['slug'] in shared))}.html",
                 })
 
             return {
@@ -486,6 +519,7 @@ class RailwayTimetableService:
             ))
 
             train_list = []
+            shared = cls.shared_slugs(conn)
             for r in trains_rows:
                 days = {
                     "mon": r["mon"] == "Y",
@@ -505,8 +539,8 @@ class RailwayTimetableService:
                     "dept_time": r["dept_time"],
                     "arrv_time": r["arrv_time"],
                     "days": days,
-                    "slug": train_slug(r["slug"], r["trainno"]),
-                    "schedule_url": f"/railway-timetable/{train_slug(r['slug'], r['trainno'])}.html",
+                    "slug": train_slug(r["slug"], r["trainno"], shared=(r["slug"] in shared)),
+                    "schedule_url": f"/railway-timetable/{train_slug(r['slug'], r['trainno'], shared=(r['slug'] in shared))}.html",
                 })
 
             return {
@@ -552,7 +586,8 @@ class RailwayTimetableService:
             if trainno is not None:
                 row = conn.execute("SELECT trainno, slug FROM rail_time WHERE trainno = ? ORDER BY id LIMIT 1", (trainno,)).fetchone()
                 if row:
-                    return {"trainno": str(row["trainno"]), "slug": train_slug(row["slug"], row["trainno"])}
+                    is_shared = (len(same_slug) > 1) or (row["slug"] in cls.shared_slugs(conn))
+                    return {"trainno": str(row["trainno"]), "slug": train_slug(row["slug"], row["trainno"], shared=is_shared)}
 
             route = re.fullmatch(r"(.+)-to-(.+)-route-of-.+", address)
             if route:
@@ -564,8 +599,9 @@ class RailwayTimetableService:
                     return {"known": False, "choices": cls._train_choices(conn, [r["trainno"] for r in on_route])}
         return None
 
-    @staticmethod
-    def _train_choices(conn, train_numbers: List[str]) -> List[Dict[str, Any]]:
+    @classmethod
+    def _train_choices(cls, conn, train_numbers: List[str]) -> List[Dict[str, Any]]:
+        shared = cls.shared_slugs(conn)
         choices = []
         for trainno in train_numbers:
             r = conn.execute(f"SELECT {TRAIN_COLUMNS} FROM rail_time WHERE trainno = ? ORDER BY id LIMIT 1", (trainno,)).fetchone()
@@ -576,7 +612,7 @@ class RailwayTimetableService:
                 "destination": r["destination_stationname"],
                 "dept_time": r["dept_time"],
                 "arrv_time": r["arrv_time"],
-                "url": f"/railway-timetable/{train_slug(r['slug'], r['trainno'])}.html",
+                "url": f"/railway-timetable/{train_slug(r['slug'], r['trainno'], shared=(r['slug'] in shared))}.html",
             })
         return choices
 
@@ -804,7 +840,8 @@ class RailwayTimetableService:
             h1_title = f"{tno} {tname_clean}: {from_stn} to {to_stn_paren} Route & Timetable"
             intro_text = f"Train {tno} is the {days_text} {tname_clean} from {from_stn} ({from_code}) to {to_stn} ({to_code}) in {to_city}. It departs at {dep_hh_mm}, arrives at {arr_hh_mm}{next_day_text}, covers {dist_formatted} km in {duration_words}, and stops at {stop_list}."
 
-            own_slug = train_slug(train_row["slug"], tno)
+            shared = cls.shared_slugs(conn)
+            own_slug = train_slug(train_row["slug"], tno, shared=(train_row["slug"] in shared))
             page_url = f"https://www.mapsofindia.com/railway-timetable/{own_slug}.html"
             route_page_url = f"https://www.mapsofindia.com/railway-timetable/trains-from-{train_row['origin_slug']}-to-{train_row['dest_slug']}.html"
             last_verified_date = "2026-11-04"
@@ -965,16 +1002,17 @@ class RailwayTimetableService:
             rows = conn.execute("""
                 SELECT trainno, trainname, origin_stationname, destination_stationname, slug
                 FROM rail_time
-                WHERE CAST(trainno AS CHAR) LIKE ? ESCAPE '!' OR trainname LIKE ? ESCAPE '!'
+                WHERE trainno LIKE ? ESCAPE '!' OR trainname LIKE ? ESCAPE '!'
                 ORDER BY 
-                    CASE WHEN CAST(trainno AS CHAR) = ? THEN 0
-                         WHEN CAST(trainno AS CHAR) LIKE ? ESCAPE '!' THEN 1
+                    CASE WHEN trainno = ? THEN 0
+                         WHEN trainno LIKE ? ESCAPE '!' THEN 1
                          WHEN trainname LIKE ? ESCAPE '!' THEN 2
                          ELSE 3 END,
                     trainno ASC
                 LIMIT ?
             """, (f"{esc_q}%", f"%{esc_q}%", q, f"{esc_q}%", f"{esc_q}%", limit * 2)).fetchall()
             rows = _without_repeats(rows, lambda r: r["trainno"])[:limit]  # both rows of a train open the same page
+            shared = cls.shared_slugs(conn)
 
             return [
                 {
@@ -982,8 +1020,8 @@ class RailwayTimetableService:
                     "trainname": r["trainname"],
                     "display": f"{r['trainno']} - {r['trainname']} ({r['origin_stationname']} -> {r['destination_stationname']})",
                     "value": f"{r['trainno']} - {r['trainname']}",
-                    "slug": train_slug(r["slug"], r["trainno"]),
-                    "url": f"/railway-timetable/{train_slug(r['slug'], r['trainno'])}.html"
+                    "slug": train_slug(r["slug"], r["trainno"], shared=(r["slug"] in shared)),
+                    "url": f"/railway-timetable/{train_slug(r['slug'], r['trainno'], shared=(r['slug'] in shared))}.html"
                 }
                 for r in rows
             ]

@@ -174,8 +174,23 @@ class PasswordResetService:
     def check_request_limit(cls, client_ip: str, email: str) -> None:
         """Enforce identical rate limit regardless of whether email matches an account."""
         now = time.time()
+        cutoff = now - WINDOW_SECONDS
         clean_email = (email or "").strip().lower()
-        keys = ((f"email:{clean_email}", MAX_PER_EMAIL), (f"ip:{client_ip}", MAX_PER_IP))
+        keys = ((f"auth:reset:email:{clean_email}", MAX_PER_EMAIL), (f"auth:reset:ip:{client_ip}", MAX_PER_IP))
+
+        from flight_aggregator.cache.sliding_window import redis_window_add, redis_window_hits
+        redis_hits = {key: redis_window_hits(key, cutoff) for key, _ in keys}
+        if all(v is not None for v in redis_hits.values()):
+            if any(len(redis_hits[key]) >= limit for key, limit in keys):
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Too many password reset requests. Please try again later.",
+                    headers={"Retry-After": str(WINDOW_SECONDS)},
+                )
+            for key, _ in keys:
+                redis_window_add(key, now, WINDOW_SECONDS)
+            return
+
         with cls._lock:
             if len(cls._requests) > 5000:
                 cls._requests = {

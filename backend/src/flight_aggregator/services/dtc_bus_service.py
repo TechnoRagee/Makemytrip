@@ -120,7 +120,7 @@ class DTCBusService:
             # 1. Exact match first, or matching slug
             if city_title:
                 row = cursor.execute(
-                    "SELECT id, bus_no, origin_stationname, destination_stationname, slug, city FROM bus_info WHERE city = ? AND (LOWER(bus_no) = ? OR slug = ?) LIMIT 1",
+                    "SELECT id, bus_no, origin_stationname, destination_stationname, slug, city FROM bus_info WHERE city = ? AND (bus_no = ? OR slug = ?) LIMIT 1",
                     (city_title, cleaned_no.lower(), bus_no_query.lower())
                 ).fetchone()
                 if not row and base_prefix:
@@ -130,7 +130,7 @@ class DTCBusService:
                     ).fetchone()
             else:
                 row = cursor.execute(
-                    "SELECT id, bus_no, origin_stationname, destination_stationname, slug, city FROM bus_info WHERE LOWER(bus_no) = ? OR slug = ? LIMIT 1",
+                    "SELECT id, bus_no, origin_stationname, destination_stationname, slug, city FROM bus_info WHERE bus_no = ? OR slug = ? LIMIT 1",
                     (cleaned_no.lower(), bus_no_query.lower())
                 ).fetchone()
                 if not row and base_prefix:

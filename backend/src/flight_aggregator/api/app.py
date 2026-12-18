@@ -354,7 +354,7 @@ def create_app() -> FastAPI:
 
             @app.get("/hotels/{state_slug}/{city_slug}", include_in_schema=False)
             @app.get("/hotels-india/{state_slug}/{city_slug}.html", include_in_schema=False)
-            async def serve_hotel_city_page(state_slug: str, city_slug: str):
+            async def serve_hotel_city_page(request: Request, state_slug: str, city_slug: str):
                 from starlette.responses import RedirectResponse
                 from urllib.parse import unquote
                 s_clean = unquote(state_slug).lower().strip()
@@ -362,13 +362,20 @@ def create_app() -> FastAPI:
                 if s_clean in ("null", "undefined", "") or c_clean in ("null", "undefined", ""):
                     return RedirectResponse(url="/hotels.html", status_code=302)
 
-                # Canonicalize spaces and aliases
+                is_hotels_india = request.url.path.startswith("/hotels-india/")
                 try:
-                    from flight_aggregator.api.routers.hotels import CITY_SLUG_ALIASES
+                    from flight_aggregator.api.routers.hotels import CITY_SLUG_ALIASES, STATE_SLUG_ALIASES
+                    s_clean_hyphen = s_clean.replace(" ", "-")
+                    resolved_s = STATE_SLUG_ALIASES.get(s_clean_hyphen, s_clean_hyphen)
                     c_clean_hyphen = c_clean.replace(" ", "-")
                     resolved_c = CITY_SLUG_ALIASES.get(c_clean_hyphen, c_clean_hyphen)
-                    if city_slug != resolved_c and (city_slug in CITY_SLUG_ALIASES or " " in city_slug or "%20" in city_slug or c_clean in CITY_SLUG_ALIASES):
-                        return RedirectResponse(url=f"/hotels/{s_clean}/{resolved_c}", status_code=301)
+                    if is_hotels_india:
+                        s_legacy = resolved_s.replace("-", "")
+                        c_legacy = resolved_c.replace("-", "")
+                        if s_clean != s_legacy or c_clean != c_legacy:
+                            return RedirectResponse(url=f"/hotels-india/{s_legacy}/{c_legacy}.html", status_code=301)
+                    elif state_slug != resolved_s or city_slug != resolved_c:
+                        return RedirectResponse(url=f"/hotels/{resolved_s}/{resolved_c}", status_code=301)
                 except Exception as alias_err:
                     logger.warning(f"City slug alias canonicalization error for '{city_slug}': {alias_err}")
 
@@ -377,12 +384,24 @@ def create_app() -> FastAPI:
             @app.get("/hotels/{state_slug}", include_in_schema=False)
             @app.get("/hotels-india/{state_slug}", include_in_schema=False)
             @app.get("/hotels-india/{state_slug}/", include_in_schema=False)
-            async def serve_hotel_state_page(state_slug: str):
-                s_clean = state_slug.lower().strip()
+            async def serve_hotel_state_page(request: Request, state_slug: str):
+                from starlette.responses import RedirectResponse
+                s_clean = state_slug.lower().strip().replace(" ", "-")
                 if s_clean in ("null", "undefined", ""):
-                    from starlette.responses import RedirectResponse
                     return RedirectResponse(url="/hotels.html", status_code=302)
-                if s_clean in ("delhi", "goa"):
+                is_hotels_india = request.url.path.startswith("/hotels-india/")
+                try:
+                    from flight_aggregator.api.routers.hotels import STATE_SLUG_ALIASES
+                    resolved_s = STATE_SLUG_ALIASES.get(s_clean, s_clean)
+                    if is_hotels_india:
+                        s_legacy = resolved_s.replace("-", "")
+                        if s_clean != s_legacy:
+                            return RedirectResponse(url=f"/hotels-india/{s_legacy}", status_code=301)
+                    elif state_slug != resolved_s:
+                        return RedirectResponse(url=f"/hotels/{resolved_s}", status_code=301)
+                except Exception:
+                    resolved_s = s_clean
+                if resolved_s in ("delhi", "goa"):
                     return FileResponse(str(frontend_dir / "hotel-city.html"))
                 return FileResponse(str(frontend_dir / "hotel-state.html"))
     except Exception as e:

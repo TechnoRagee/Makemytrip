@@ -84,6 +84,7 @@ class TransitStatusService:
             return []
         with get_db_connection() as conn:
             rows = RailwayTimetableService.timetable_rows(conn, str(int(number)))
+            shared = RailwayTimetableService.shared_slugs(conn) if rows else set()
         return [{
             "mode": "TRAIN",
             "number": str(r["trainno"]),
@@ -93,7 +94,7 @@ class TransitStatusService:
             "departure": _hhmm(r["dept_time"]),
             "arrival": _hhmm(r["arrv_time"]),
             "days": ",".join(d.title() for d in WEEK if r[d] == "Y"),
-            "url": f"/railway-timetable/{train_slug(rows[0]['slug'], r['trainno'])}.html",
+            "url": f"/railway-timetable/{train_slug(rows[0]['slug'], r['trainno'], shared=(rows[0]['slug'] in shared))}.html",
         } for r in rows]
 
     @staticmethod
